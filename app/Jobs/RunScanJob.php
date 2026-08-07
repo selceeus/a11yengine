@@ -18,6 +18,8 @@ class RunScanJob implements ShouldQueue
 {
     use Queueable;
 
+    public bool $deleteWhenMissingModels = true;
+
     /**
      * Maximum seconds this job may run before being killed by the queue worker.
      * Set slightly above CRAWLER_TIMEOUT so the crawler process exception is
@@ -66,7 +68,10 @@ class RunScanJob implements ShouldQueue
         CrawlerRunner $crawlerRunner,
     ): void {
         $fresh = Scan::withoutGlobalScopes()->find($this->scan->id);
-        if (! $fresh || $fresh->status !== ScanStatus::Running) {
+        if (! $fresh) {
+            return;
+        }
+        if ($fresh->status !== ScanStatus::Running) {
             $scanDomain->start($this->scan);
         }
 

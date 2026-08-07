@@ -4,6 +4,7 @@
 [![Tests](https://github.com/your-org/a11yengine/actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
 [![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php)](https://www.php.net)
 [![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel)](https://laravel.com)
+[![Laravel Forge Site Deployment Status](https://img.shields.io/endpoint?url=https%3A%2F%2Fforge.laravel.com%2Fsite-badges%2Fe66cf618-2348-46df-837d-cb190a6e22a8&style=plastic)](https://forge.laravel.com/matt-andrews/moonlit-mist-xnp/3275982)
 
 An enterprise web accessibility auditing and risk management platform. It automatically crawls digital properties, runs WCAG and Lighthouse audits, tracks violations as managed issues, generates AI-powered governance reports, risk advisories, content audits, and per-issue remediation guidance — and routes notifications to any email address or Slack/Teams/Discord webhook — all within a strict multi-tenant agency hierarchy.
 
