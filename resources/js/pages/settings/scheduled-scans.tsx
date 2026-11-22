@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 import { index as scheduledScansIndex } from '@/routes/scheduled-scans';
@@ -42,6 +43,7 @@ export default function ScheduledScansIndex({
     scheduledScans: ScheduledScan[];
     properties: SimpleProperty[];
 }) {
+    const { rememberOpener, restoreFocus } = useDialogFocusReturn();
     const [scans, setScans] = useState(initialScans);
     const [toggling, setToggling] = useState<number | null>(null);
     const [deleting, setDeleting] = useState<number | null>(null);
@@ -178,7 +180,7 @@ export default function ScheduledScansIndex({
                         <h1 className="text-2xl font-semibold">Scheduled Scans</h1>
                         <p className="text-sm text-muted-foreground">View and manage all automated scan schedules across your agency.</p>
                     </div>
-                    <Button size="sm" onClick={openScheduleDialog}>Schedule Scan</Button>
+                    <Button size="sm" onClick={(event) => { rememberOpener(event.currentTarget); openScheduleDialog(); }}>Schedule Scan</Button>
                 </div>
 
                     {scans.length === 0 ? (
@@ -278,7 +280,7 @@ export default function ScheduledScansIndex({
                     )}
             </div>
             <Dialog open={scheduleOpen} onOpenChange={(open) => { if (!open) setScheduleOpen(false); }}>
-                <DialogContent className="max-w-md">
+                <DialogContent className="max-w-md" onCloseAutoFocus={restoreFocus}>
                     <DialogHeader>
                         <DialogTitle>Schedule a scan</DialogTitle>
                     </DialogHeader>

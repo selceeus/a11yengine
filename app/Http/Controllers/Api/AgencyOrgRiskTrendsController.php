@@ -34,14 +34,14 @@ class AgencyOrgRiskTrendsController extends Controller
             return response()->json(['organizations' => [], 'days' => [], 'generated_at' => now()->toISOString()]);
         }
 
-        $snapshots = RiskSnapshot::query()
-            ->whereIn('organization_id', $orgIds->keys())
-            ->where('snapshot_date', '>=', $windowStart->toDateString())
-            ->orderBy('snapshot_date')
-            ->get(['organization_id', 'snapshot_date', 'total_risk_score', 'open_issue_count']);
-
-        // Build full date spine
-        $dateSpine = RiskTrendSpine::buildDateSpine($windowStart, $days);
+        $result = RiskTrendSpine::resolveSnapshots(
+            RiskSnapshot::query()->whereIn('organization_id', $orgIds->keys()),
+            $windowStart,
+            $days,
+            ['organization_id', 'snapshot_date', 'total_risk_score', 'open_issue_count'],
+        );
+        $snapshots = $result['snapshots'];
+        $dateSpine = $result['days'];
 
         // Index snapshots by [org_id][date]
         $indexed = [];
@@ -55,7 +55,7 @@ class AgencyOrgRiskTrendsController extends Controller
         // Build per-org series with zero-filled gaps
         $organizations = [];
         foreach ($orgIds as $id => $name) {
-            $series = RiskTrendSpine::buildSeries($indexed[$id] ?? [], $dateSpine);
+            $series = RiskTrendSpine::buildSeries($indexed[$id] ?? [], $dateSpine, $result['all_time']);
             $organizations[] = [
                 'id' => $id,
                 'name' => $name,
@@ -66,6 +66,7 @@ class AgencyOrgRiskTrendsController extends Controller
         return response()->json([
             'organizations' => $organizations,
             'days' => $dateSpine,
+            'all_time' => $result['all_time'],
             'generated_at' => now()->toISOString(),
         ]);
     }

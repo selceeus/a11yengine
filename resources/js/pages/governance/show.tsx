@@ -229,7 +229,7 @@ export default function Show({ report }: PageProps) {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Governance Report — ${scopeLabel}`} />
 
-            <div className="flex flex-col gap-6 p-6 print:gap-4 print:p-0">
+            <div className="flex flex-col gap-4 p-6 print:gap-4 print:p-0">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4 print:hidden">
                     <div className="flex items-center gap-3">
@@ -237,8 +237,9 @@ export default function Show({ report }: PageProps) {
                             <ArrowLeft className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="text-2xl font-semibold">Governance Report — {scopeLabel}</h1>
-                            <p className="text-sm text-muted-foreground">
+                            <h1 className="font-semibold">{scopeLabel}</h1>
+                            <h2>Governance Report</h2>
+                            <p className="text-sm">
                                 Period: {report.period_from} &rarr; {report.period_to}
                                 {report.is_scheduled && (
                                     <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs">scheduled</span>
@@ -290,14 +291,14 @@ export default function Show({ report }: PageProps) {
 
                 {/* Status */}
                 {isPending && (
-                    <div className="flex items-center gap-2 rounded border bg-muted/30 p-4">
+                    <div className="flex items-center gap-2 bg-muted/30 p-4">
                         <Spinner className="h-5 w-5" />
                         <p className="text-sm">Generating report… this may take up to a minute.</p>
                     </div>
                 )}
 
                 {report.status === 'failed' && (
-                    <div className="rounded border border-destructive/40 bg-destructive/5 p-4">
+                    <div className="border-destructive/40 bg-destructive/5 p-4">
                         <p className="text-sm font-medium text-destructive">Report generation failed.</p>
                         {report.error_message && (
                             <p className="mt-1 text-xs text-muted-foreground">{report.error_message}</p>
@@ -308,48 +309,76 @@ export default function Show({ report }: PageProps) {
                 {isCompleted && tab === 'summary' && (
                     <>
                         {/* KPI summary cards */}
-                        {report.summary_cards.length > 0 && (
-                            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
-                                {report.summary_cards.map((card, i) => (
-                                    <div key={i} className="rounded border bg-card p-4">
-                                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{card.title}</p>
-                                        <p className="mt-1 text-2xl font-bold tabular-nums">
-                                            {card.value}
-                                            {card.unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{card.unit}</span>}
-                                        </p>
-                                        <div className={`mt-1 flex items-center gap-1 text-xs ${card.trend === 'up' ? 'text-green-600 dark:text-green-400' : card.trend === 'down' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
-                                            {card.trend === 'up' && <TrendingUp className="h-3.5 w-3.5" />}
-                                            {card.trend === 'down' && <TrendingDown className="h-3.5 w-3.5" />}
-                                            {card.trend === 'stable' && <Minus className="h-3.5 w-3.5" />}
-                                            <span>{card.delta > 0 ? '+' : ''}{card.delta} vs previous</span>
+                        <section className="grid gap-4 sm:grid-cols-1 lg:grid-cols-4 print:grid-cols-4">
+
+                            {report.summary_cards.length > 0 && (
+                                <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-1 print:grid-cols-1 col-span-1justify-center">
+                                    {/* Legal risk + precedents */}
+                                    {report.legal_risk_rating && (
+                                        <div className="bg-card p-6">
+                                            <div className="flex items-center justify-between mt-4 mb-0">
+                                                <h4 className="font-weight-semibold">Legal Risk</h4>
+                                                <div className={`inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold capitalize ${legalRiskColor(report.legal_risk_rating)}`}>
+                                                    <Scale className="h-4 w-4" />
+                                                    {report.legal_risk_rating}
+                                                </div>
+                                            </div>
+
+                                            {report.legal_precedents.length > 0 && (
+                                                <div className="space-y-3">
+                                                    <p className="text-xs font-medium text-muted-foreground">Relevant Legal Precedents ({report.legal_precedents.length})</p>
+                                                    {report.legal_precedents.map((prec, i) => (
+                                                        <div key={i} className="p-4">
+                                                            <div className="flex items-start justify-between gap-3">
+                                                                <div className="min-w-0">
+                                                                    <p className="text-sm font-medium">{prec.case_name}</p>
+                                                                    {prec.year && (
+                                                                        <p className="mt-0.5 text-xs text-muted-foreground">{prec.year}</p>
+                                                                    )}
+                                                                </div>
+                                                                <Badge variant={outcomeVariant(prec.outcome)} className="shrink-0">
+                                                                    {outcomeLabel(prec.outcome)}
+                                                                </Badge>
+                                                            </div>
+                                                            <p className="mt-2 text-sm text-muted-foreground">{prec.relevance}</p>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        {/* Executive narrative */}
-                        {report.executive_narrative && (
-                            <div className="rounded border bg-card p-6 print:border-0 print:p-0">
-                                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Executive Summary</h2>
-                                <div className="space-y-3 text-sm leading-relaxed whitespace-pre-line">
-                                    {report.executive_narrative}
+                                    )}
+                                    {report.summary_cards.map((card, i) => (
+                                        <div key={i} className="bg-card p-4">
+                                            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{card.title}</p>
+                                            <p className="mt-1 text-2xl font-bold tabular-nums">
+                                                {card.value}
+                                                {card.unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{card.unit}</span>}
+                                            </p>
+                                            <div className={`mt-1 flex items-center gap-1 text-xs ${card.trend === 'up' ? 'text-green-600 dark:text-green-400' : card.trend === 'down' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
+                                                {card.trend === 'up' && <TrendingUp className="h-3.5 w-3.5" />}
+                                                {card.trend === 'down' && <TrendingDown className="h-3.5 w-3.5" />}
+                                                {card.trend === 'stable' && <Minus className="h-3.5 w-3.5" />}
+                                                <span>{card.delta > 0 ? '+' : ''}{card.delta} vs previous</span>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
-                            </div>
-                        )}
+                            )}
 
-                        {/* Risk trend chart */}
-                        {report.risk_trend.length > 0 && (
-                            <div className="rounded border bg-card p-6 print:border-0 print:p-0">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Risk Score Trend</h2>
-                                <RiskTrendMiniChart data={report.risk_trend} />
-                            </div>
-                        )}
-
+                            {/* Executive narrative */}
+                            {report.executive_narrative && (
+                                <div className="bg-card p-6 print:border-0 print:p-0 col-span-3">
+                                    <h2 className="mb-3 text-sm">Executive Summary</h2>
+                                    <div className="space-y-3 leading-relaxed whitespace-pre-line">
+                                        <p>{report.executive_narrative}</p>
+                                    </div>
+                                </div>
+                            )}
+                        </section>
                         {/* WCAG compliance grid */}
                         {Object.keys(report.compliance_status ?? {}).length > 0 && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">WCAG Compliance</h2>
+                            <div className="bg-card p-6">
+                                <h2 className="mb-4 text-sm font-semibold">WCAG Compliance</h2>
                                 <div className="grid gap-4 sm:grid-cols-3">
                                     {wcagLevels.map((level) => {
                                         const data = report.compliance_status[level] ?? {};
@@ -359,7 +388,7 @@ export default function Show({ report }: PageProps) {
                                         const total = pass + fail + partial;
                                         const pct = total > 0 ? Math.round((pass / total) * 100) : 0;
                                         return (
-                                            <div key={level} className="rounded border p-4 text-center">
+                                            <div key={level} className="p-4 text-center">
                                                 <p className="text-sm font-semibold">{wcagLabels[level] ?? level}</p>
                                                 <p className="mt-1 text-3xl font-bold tabular-nums">{pct}<span className="text-base font-normal text-muted-foreground">%</span></p>
                                                 <p className="mt-1 text-xs text-muted-foreground">pass rate</p>
@@ -374,22 +403,11 @@ export default function Show({ report }: PageProps) {
                                 </div>
                             </div>
                         )}
-
-                        {/* Legal risk rating */}
-                        {report.legal_risk_rating && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Legal Risk Assessment</h2>
-                                <div className="flex items-center gap-4">
-                                    <div className={`inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-semibold capitalize ${legalRiskColor(report.legal_risk_rating)}`}>
-                                        <Scale className="h-4 w-4" />
-                                        {report.legal_risk_rating} Risk
-                                    </div>
-                                    {report.legal_precedents.length > 0 && (
-                                        <p className="text-sm text-muted-foreground">
-                                            Based on {report.legal_precedents.length} relevant legal precedent{report.legal_precedents.length !== 1 ? 's' : ''}
-                                        </p>
-                                    )}
-                                </div>
+                        {/* Risk trend chart */}
+                        {report.risk_trend.length > 0 && (
+                            <div className="bg-card p-6 print:border-0 print:p-0">
+                                <h2 className="mb-4 text-sm font-semibold">Risk Score Trend</h2>
+                                <RiskTrendMiniChart data={report.risk_trend} />
                             </div>
                         )}
                     </>
@@ -399,42 +417,77 @@ export default function Show({ report }: PageProps) {
                 {isCompleted && tab === 'details' && (
                     <>
                         {/* KPI summary cards */}
-                        {report.summary_cards.length > 0 && (
-                            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
-                                {report.summary_cards.map((card, i) => (
-                                    <div key={i} className="rounded border bg-card p-4">
-                                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{card.title}</p>
-                                        <p className="mt-1 text-2xl font-bold tabular-nums">
-                                            {card.value}
-                                            {card.unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{card.unit}</span>}
-                                        </p>
-                                        <div className={`mt-1 flex items-center gap-1 text-xs ${card.trend === 'up' ? 'text-green-600 dark:text-green-400' : card.trend === 'down' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
-                                            {card.trend === 'up' && <TrendingUp className="h-3.5 w-3.5" />}
-                                            {card.trend === 'down' && <TrendingDown className="h-3.5 w-3.5" />}
-                                            {card.trend === 'stable' && <Minus className="h-3.5 w-3.5" />}
-                                            <span>{card.delta > 0 ? '+' : ''}{card.delta} vs previous</span>
+                        <section className="grid gap-4 sm:grid-cols-1 lg:grid-cols-4 print:grid-cols-4">
+                            {report.summary_cards.length > 0 && (
+                                <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-1 print:grid-cols-14 col-span-1">
+                                    {/* Legal risk + precedents */}
+                                    {report.legal_risk_rating && (
+                                        <div className="bg-card p-6">
+                                            <div className="flex items-center justify-between mt-4 mb-0">
+                                                <h4 className="font-weight-semibold">Legal Risk</h4>
+                                                <div className={`inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold capitalize ${legalRiskColor(report.legal_risk_rating)}`}>
+                                                    <Scale className="h-4 w-4" />
+                                                    {report.legal_risk_rating}
+                                                </div>
+                                            </div>
+
+                                            {report.legal_precedents.length > 0 && (
+                                                    <div className="space-y-3">
+                                                        <p className="text-xs font-medium text-muted-foreground">Relevant Legal Precedents ({report.legal_precedents.length})</p>
+                                                        {report.legal_precedents.map((prec, i) => (
+                                                            <div key={i} className="p-4">
+                                                                <div className="flex items-start justify-between gap-3">
+                                                                    <div className="min-w-0">
+                                                                        <p className="text-sm font-medium">{prec.case_name}</p>
+                                                                        {prec.year && (
+                                                                            <p className="mt-0.5 text-xs text-muted-foreground">{prec.year}</p>
+                                                                        )}
+                                                                    </div>
+                                                                    <Badge variant={outcomeVariant(prec.outcome)} className="shrink-0">
+                                                                        {outcomeLabel(prec.outcome)}
+                                                                    </Badge>
+                                                                </div>
+                                                                <p className="mt-2 text-sm text-muted-foreground">{prec.relevance}</p>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                    )}
+                                    {report.summary_cards.map((card, i) => (
+                                        <div key={i} className="bg-card p-4">
+                                            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{card.title}</p>
+                                            <p className="mt-1 text-2xl font-bold tabular-nums">
+                                                {card.value}
+                                                {card.unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{card.unit}</span>}
+                                            </p>
+                                            <div className={`mt-1 flex items-center gap-1 text-xs ${card.trend === 'up' ? 'text-green-600 dark:text-green-400' : card.trend === 'down' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
+                                                {card.trend === 'up' && <TrendingUp className="h-3.5 w-3.5" />}
+                                                {card.trend === 'down' && <TrendingDown className="h-3.5 w-3.5" />}
+                                                {card.trend === 'stable' && <Minus className="h-3.5 w-3.5" />}
+                                                <span>{card.delta > 0 ? '+' : ''}{card.delta} vs previous</span>
+                                            </div>
                                         </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        {/* Executive narrative */}
-                        {report.executive_narrative && (
-                            <div className="rounded border bg-card p-6 print:border-0 print:p-0">
-                                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Executive Summary</h2>
-                                <div className="space-y-3 text-sm leading-relaxed whitespace-pre-line">
-                                    {report.executive_narrative}
+                                    ))}
                                 </div>
-                            </div>
-                        )}
+                            )}
 
+                            {/* Executive narrative */}
+                            {report.executive_narrative && (
+                                <div className="bg-card p-6 print:border-0 print:p-0 col-span-3">
+                                    <h2 className="mb-3 text-sm">Executive Summary</h2>
+                                    <div className="space-y-3 leading-relaxed whitespace-pre-line">
+                                        <p>{report.executive_narrative}</p>
+                                    </div>
+                                </div>
+                            )}
+                        </section>
                         {/* Two-column: severity breakdown + remediation progress */}
                         <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
                             {/* Severity breakdown */}
                             {severities.length > 0 && (
-                                <div className="rounded border bg-card p-6">
-                                    <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Severity Breakdown</h2>
+                                <div className="bg-card p-6">
+                                    <h2 className="mb-4 text-sm font-semibold">Severity Breakdown</h2>
                                     <div className="space-y-3">
                                         {severities.map((sev) => {
                                             const data = report.severity_breakdown[sev] ?? {};
@@ -474,8 +527,8 @@ export default function Show({ report }: PageProps) {
 
                             {/* Remediation progress */}
                             {Object.keys(report.remediation_progress ?? {}).length > 0 && (
-                                <div className="rounded border bg-card p-6">
-                                    <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Remediation Progress</h2>
+                                <div className="bg-card p-6">
+                                    <h2 className="mb-4 text-sm font-semibold">Remediation Progress</h2>
                                     <div className="space-y-3">
                                         {Object.entries(report.remediation_progress).map(([sev, data]) => {
                                             const rate = data.rate ?? 0;
@@ -504,8 +557,8 @@ export default function Show({ report }: PageProps) {
 
                         {/* WCAG compliance grid */}
                         {Object.keys(report.compliance_status ?? {}).length > 0 && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">WCAG Compliance</h2>
+                            <div className="bg-card p-6">
+                                <h2 className="mb-4 text-sm font-semibold">WCAG Compliance</h2>
                                 <div className="grid gap-4 sm:grid-cols-3">
                                     {wcagLevels.map((level) => {
                                         const data = report.compliance_status[level] ?? {};
@@ -515,7 +568,7 @@ export default function Show({ report }: PageProps) {
                                         const total = pass + fail + partial;
                                         const pct = total > 0 ? Math.round((pass / total) * 100) : 0;
                                         return (
-                                            <div key={level} className="rounded border p-4 text-center">
+                                            <div key={level} className="p-4 text-center">
                                                 <p className="text-sm font-semibold">{wcagLabels[level] ?? level}</p>
                                                 <p className="mt-1 text-3xl font-bold tabular-nums">{pct}<span className="text-base font-normal text-muted-foreground">%</span></p>
                                                 <p className="mt-1 text-xs text-muted-foreground">pass rate</p>
@@ -531,86 +584,51 @@ export default function Show({ report }: PageProps) {
                             </div>
                         )}
 
-                        {/* Legal risk + precedents */}
-                        {report.legal_risk_rating && (
-                            <div className="rounded border bg-card p-6">
-                                <div className="mb-4 flex items-center justify-between">
-                                    <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Legal Risk Assessment</h2>
-                                    <div className={`inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm font-semibold capitalize ${legalRiskColor(report.legal_risk_rating)}`}>
-                                        <Scale className="h-4 w-4" />
-                                        {report.legal_risk_rating} Risk
-                                    </div>
-                                </div>
-
-                                {report.legal_precedents.length > 0 && (
-                                    <div className="space-y-3">
-                                        <p className="text-xs font-medium text-muted-foreground">Relevant Legal Precedents ({report.legal_precedents.length})</p>
-                                        {report.legal_precedents.map((prec, i) => (
-                                            <div key={i} className="rounded border p-4">
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm font-medium">{prec.case_name}</p>
-                                                        {prec.year && (
-                                                            <p className="mt-0.5 text-xs text-muted-foreground">{prec.year}</p>
-                                                        )}
-                                                    </div>
-                                                    <Badge variant={outcomeVariant(prec.outcome)} className="shrink-0">
-                                                        {outcomeLabel(prec.outcome)}
-                                                    </Badge>
-                                                </div>
-                                                <p className="mt-2 text-sm text-muted-foreground">{prec.relevance}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
                         {/* Recommendations */}
                         {report.recommendations.length > 0 && (
-                            <div className="rounded border bg-card p-6 print:border-0 print:p-0">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Recommendations</h2>
+                            <div className="bg-card p-6 print:border-0 print:p-0">
+                                <h3 className="mb-4 text-sm font-semibold">Recommendations</h3>
                                 <div className="space-y-3">
                                     {report.recommendations.map((rec, i) => {
                                         const isExpanded = expandedRec === i;
                                         return (
-                                            <div key={i} className="rounded border">
+                                            <div key={i} className="border">
                                                 <button
-                                                    className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left"
+                                                    className="flex w-full items-start justify-between gap-4 px-4 py-4 text-left"
                                                     onClick={() => setExpandedRec(isExpanded ? null : i)}
                                                     aria-expanded={isExpanded}
                                                 >
-                                                    <div className="flex min-w-0 items-start gap-2">
-                                                        <Badge variant={priorityVariant(rec.priority)} className="mt-0.5 shrink-0 capitalize">
+                                                    <div className="flex min-w-0 items-start gap-4">
+                                                        <Badge variant={priorityVariant(rec.priority)} className="mt-1 shrink-0 capitalize">
                                                             {rec.priority}
                                                         </Badge>
                                                         <div className="min-w-0">
-                                                            <p className="text-sm font-medium leading-snug">{rec.title}</p>
-                                                            <p className="mt-0.5 text-xs text-muted-foreground">{rec.category} &middot; {rec.due_by_quarter}</p>
+                                                            <p className="text-lg font-bold">{rec.title}</p>
+                                                            <p className="text-sm text-muted-foreground">{rec.category} &middot; {rec.due_by_quarter}</p>
                                                         </div>
                                                     </div>
-                                                    {isExpanded ? <ChevronUp className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+                                                    {isExpanded ? <ChevronUp className="mt-3 h-6 w-6 shrink-0 text-muted-foreground" /> : <ChevronDown className="mt-3 h-6 w-6 shrink-0 text-muted-foreground" />}
                                                 </button>
 
                                                 {isExpanded && (
-                                                    <div className="space-y-3 border-t px-4 py-3">
-                                                        <div>
-                                                            <p className="mb-1 text-xs font-medium text-muted-foreground">Rationale</p>
-                                                            <p className="text-sm">{rec.rationale}</p>
+                                                    <div className="space-y-3 border-t p-8">
+                                                        <div className="pb-4">
+                                                            <p className="pb-2 font-bold">Rationale:</p>
+                                                            <p>{rec.rationale}</p>
                                                         </div>
-                                                        <div>
-                                                            <p className="mb-1 text-xs font-medium text-muted-foreground">Action</p>
-                                                            <p className="text-sm">{rec.action}</p>
+                                                        <div className="pb-4">
+                                                            <p className="pb-2 font-bold">Action:</p>
+                                                            <p>{rec.action}</p>
                                                         </div>
                                                         {rec.source_refs.length > 0 && (
-                                                            <div>
-                                                                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Evidence</p>
-                                                                <div className="flex flex-wrap gap-1.5">
+                                                            <div className="pb-4">
+                                                                <p className="pb-2 font-bold">Evidence:</p>
+                                                                <div className="flex flex-wrap gap-2">
                                                                     {rec.source_refs.map((ref, ri) => (
                                                                         <a
                                                                             key={ri}
                                                                             href={ref.url}
-                                                                            className="inline-flex items-center gap-1 rounded-full border bg-muted px-2.5 py-0.5 text-xs hover:bg-muted/80"
+                                                                            className="inline-flex items-center gap-2 rounded-full border px-2 py-2 text-xs hover:bg-muted/80"
                                                                         >
                                                                             <span className="capitalize text-muted-foreground">{ref.type}</span>
                                                                             <span className="font-medium">#{ref.id}</span>

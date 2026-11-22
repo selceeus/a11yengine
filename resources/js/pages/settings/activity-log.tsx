@@ -168,7 +168,7 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
                     <p className="text-muted-foreground text-sm">No activity log entries found.</p>
                 ) : (
                     <>
-                        <div className="rounded border">
+                        <div className="overflow-x-auto rounded border" role="region" aria-label="Activity log" tabIndex={0}>
                             <table className="w-full text-sm data-table">
                                 <thead>
                                     <tr>

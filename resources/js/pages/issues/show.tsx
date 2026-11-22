@@ -168,7 +168,7 @@ export default function Show({ issue, assignableUsers, teamMembers }: { issue: I
                         )}
                         {issue.tags && issue.tags.length > 0 && (
                             <div className="flex flex-wrap gap-2 pt-4 pb-4">
-                            <h5>Tags:</h5>
+                            <span>Tags:</span>
                                 {issue.tags.map((tag) => (
                                     <Badge key={tag} variant="outline" className="text-xs">
                                         {tag}
@@ -194,7 +194,7 @@ export default function Show({ issue, assignableUsers, teamMembers }: { issue: I
                         </Badge>
 
                         <Select value={issue.status} onValueChange={handleStatusChange}>
-                            <SelectTrigger className="w-40">
+                            <SelectTrigger className="w-40" aria-label="Issue status">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -251,6 +251,7 @@ export default function Show({ issue, assignableUsers, teamMembers }: { issue: I
                                 <div className="flex items-center gap-1">
                                     <input
                                         type="date"
+                                        aria-label="Due date"
                                         value={dueDateInput}
                                         onChange={(e) => setDueDateInput(e.target.value)}
                                         className="rounded border px-1.5 py-0.5 text-sm"

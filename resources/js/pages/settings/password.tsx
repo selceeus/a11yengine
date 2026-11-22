@@ -22,6 +22,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function Password() {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
+    const confirmationInput = useRef<HTMLInputElement>(null);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -49,12 +50,12 @@ export default function Password() {
                         ]}
                         resetOnSuccess
                         onError={(errors) => {
-                            if (errors.password) {
-                                passwordInput.current?.focus();
-                            }
-
                             if (errors.current_password) {
                                 currentPasswordInput.current?.focus();
+                            } else if (errors.password) {
+                                passwordInput.current?.focus();
+                            } else if (errors.password_confirmation) {
+                                confirmationInput.current?.focus();
                             }
                         }}
                         className="space-y-6"
@@ -74,10 +75,15 @@ export default function Password() {
                                         className="mt-1 block w-full"
                                         autoComplete="current-password"
                                         placeholder="Current password"
+                                        required
+                                        aria-invalid={!!errors.current_password}
+                                        aria-describedby={errors.current_password ? 'current-password-error' : undefined}
                                     />
 
                                     <InputError
                                         message={errors.current_password}
+                                        id="current-password-error"
+                                        role="alert"
                                     />
                                 </div>
 
@@ -94,9 +100,12 @@ export default function Password() {
                                         className="mt-1 block w-full"
                                         autoComplete="new-password"
                                         placeholder="New password"
+                                        required
+                                        aria-invalid={!!errors.password}
+                                        aria-describedby={errors.password ? 'new-password-error' : undefined}
                                     />
 
-                                    <InputError message={errors.password} />
+                                    <InputError id="new-password-error" role="alert" message={errors.password} />
                                 </div>
 
                                 <div className="grid gap-2">
@@ -106,15 +115,21 @@ export default function Password() {
 
                                     <Input
                                         id="password_confirmation"
+                                        ref={confirmationInput}
                                         name="password_confirmation"
                                         type="password"
                                         className="mt-1 block w-full"
                                         autoComplete="new-password"
                                         placeholder="Confirm password"
+                                        required
+                                        aria-invalid={!!errors.password_confirmation}
+                                        aria-describedby={errors.password_confirmation ? 'password-confirmation-error' : undefined}
                                     />
 
                                     <InputError
                                         message={errors.password_confirmation}
+                                        id="password-confirmation-error"
+                                        role="alert"
                                     />
                                 </div>
 
@@ -126,6 +141,7 @@ export default function Password() {
                                         Save password
                                     </Button>
 
+                                    <div role="status">
                                     <Transition
                                         show={recentlySuccessful}
                                         enter="transition ease-in-out"
@@ -137,6 +153,7 @@ export default function Password() {
                                             Saved
                                         </p>
                                     </Transition>
+                                    </div>
                                 </div>
                             </>
                         )}

@@ -115,7 +115,8 @@ it('excludes non-completed scans', function (): void {
     expect(collect($response->json('days'))->sum('scans'))->toBe(0);
 });
 
-it('excludes scans older than 30 days', function (): void {
+it('shows all available scan history when there are no recent completed scans', function (): void {
+    $date = now()->subDays(31)->toDateString();
     Scan::factory()->completed()->create([
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
@@ -124,11 +125,44 @@ it('excludes scans older than 30 days', function (): void {
         'total_violations' => 99,
     ]);
 
-    $response = $this->actingAs($this->user)
-        ->getJson(route('api.agencies.scans.activity', $this->agency->id))
-        ->assertOk();
+    foreach ([
+        ['api.agencies.scans.activity', $this->agency->id],
+        ['api.organizations.scans.activity', $this->organization->id],
+        ['api.properties.scans.activity', $this->property->id],
+    ] as [$route, $id]) {
+        $this->actingAs($this->user)
+            ->getJson(route($route, $id))
+            ->assertOk()
+            ->assertJsonPath('all_time', true)
+            ->assertJsonPath('days', [['date' => $date, 'scans' => 1, 'violations' => 99]]);
+    }
+});
 
-    expect(collect($response->json('days'))->sum('scans'))->toBe(0);
+it('excludes old scans when recent completed scans exist', function (): void {
+    foreach ([31, 1] as $days) {
+        Scan::factory()->completed()->create([
+            'agency_id' => $this->agency->id,
+            'organization_id' => $this->organization->id,
+            'property_id' => $this->property->id,
+            'completed_at' => now()->subDays($days),
+            'total_violations' => $days,
+        ]);
+    }
+
+    foreach ([
+        ['api.agencies.scans.activity', $this->agency->id],
+        ['api.organizations.scans.activity', $this->organization->id],
+        ['api.properties.scans.activity', $this->property->id],
+    ] as [$route, $id]) {
+        $response = $this->actingAs($this->user)
+            ->getJson(route($route, $id))
+            ->assertOk()
+            ->assertJsonPath('all_time', false)
+            ->assertJsonCount(30, 'days');
+
+        expect(collect($response->json('days'))->sum('scans'))->toBe(1)
+            ->and(collect($response->json('days'))->sum('violations'))->toBe(1);
+    }
 });
 
 it('restricts prop_admin to their assigned properties', function (): void {
@@ -167,6 +201,37 @@ it('restricts prop_admin to their assigned properties', function (): void {
 
     expect(collect($response->json('days'))->sum('scans'))->toBe(1)
         ->and(collect($response->json('days'))->sum('violations'))->toBe(3);
+});
+
+it('restricts historical fallback to the prop admins assigned properties', function (): void {
+    $propAdmin = User::factory()->create(['agency_id' => $this->agency->id]);
+    UserRoleModel::factory()->create([
+        'user_id' => $propAdmin->id,
+        'role' => UserRole::PropAdmin,
+        'agency_id' => $this->agency->id,
+        'property_id' => $this->property->id,
+    ]);
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+
+    foreach ([[$this->property, 3], [$otherProperty, 99]] as [$property, $violations]) {
+        Scan::factory()->completed()->create([
+            'agency_id' => $this->agency->id,
+            'organization_id' => $this->organization->id,
+            'property_id' => $property->id,
+            'completed_at' => now()->subDays(31),
+            'total_violations' => $violations,
+        ]);
+    }
+
+    $this->actingAs($propAdmin)
+        ->getJson(route('api.agencies.scans.activity', $this->agency->id))
+        ->assertOk()
+        ->assertJsonPath('all_time', true)
+        ->assertJsonPath('days.0.scans', 1)
+        ->assertJsonPath('days.0.violations', 3);
 });
 
 it('allows super_user to see all scans', function (): void {

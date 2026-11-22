@@ -37,8 +37,11 @@ export default function ResetPassword({ token, email }: Props) {
                                 value={email}
                                 className="mt-1 block w-full"
                                 readOnly
+                                aria-invalid={!!errors.email}
+                                aria-describedby={errors.email ? 'email-error' : undefined}
                             />
                             <InputError
+                                id="email-error"
                                 message={errors.email}
                                 className="mt-2"
                             />
@@ -53,9 +56,12 @@ export default function ResetPassword({ token, email }: Props) {
                                 autoComplete="new-password"
                                 className="mt-1 block w-full"
                                 autoFocus
+                                required
+                                aria-invalid={!!errors.password}
+                                aria-describedby={errors.password ? 'password-error' : undefined}
                                 placeholder="Password"
                             />
-                            <InputError message={errors.password} />
+                            <InputError id="password-error" message={errors.password} />
                         </div>
 
                         <div className="grid gap-2">
@@ -69,8 +75,12 @@ export default function ResetPassword({ token, email }: Props) {
                                 autoComplete="new-password"
                                 className="mt-1 block w-full"
                                 placeholder="Confirm password"
+                                required
+                                aria-invalid={!!errors.password_confirmation}
+                                aria-describedby={errors.password_confirmation ? 'password-confirmation-error' : undefined}
                             />
                             <InputError
+                                id="password-confirmation-error"
                                 message={errors.password_confirmation}
                                 className="mt-2"
                             />

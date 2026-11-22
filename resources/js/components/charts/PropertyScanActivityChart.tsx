@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChartDataTable } from './ChartDataTable';
+import { historyDateScale } from './history-date-scale';
 
 type DayPoint = {
     date: string;
@@ -13,6 +15,7 @@ type DayPoint = {
 type ActivityData = {
     days: DayPoint[];
     generated_at: string;
+    all_time: boolean;
 };
 
 export function PropertyScanActivityChart({ propertyId }: { propertyId: number }) {
@@ -52,15 +55,20 @@ export function PropertyScanActivityChart({ propertyId }: { propertyId: number }
 
     const days = data?.days ?? [];
     const totalScans = days.reduce((s, d) => s + d.scans, 0);
+    const chartCaption = data?.all_time ? 'Property scan activity — all available history' : 'Property scan activity';
 
     const chartData = {
         labels: days.map((d) =>
-            new Date(d.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+            new Date(d.date + 'T00:00:00').toLocaleDateString(undefined, {
+                month: 'short', day: 'numeric', ...(data?.all_time && { year: 'numeric' }),
+            }),
         ),
         datasets: [
             {
                 label: 'Scans',
-                data: days.map((d) => d.scans),
+                data: data?.all_time
+                    ? days.map((d) => ({ x: new Date(d.date + 'T00:00:00').getTime(), y: d.scans }))
+                    : days.map((d) => d.scans),
                 borderColor: '#2563eb',
                 backgroundColor: 'rgba(37,99,235,0.1)',
                 fill: true,
@@ -80,6 +88,7 @@ export function PropertyScanActivityChart({ propertyId }: { propertyId: number }
             legend: { display: false },
             tooltip: {
                 callbacks: {
+                    ...(data?.all_time && { title: (items) => days[items[0]?.dataIndex]?.date ?? '' }),
                     label: (item) => {
                         const pt = days[item.dataIndex];
                         return [`Scans: ${pt.scans}`, `Violations: ${pt.violations}`];
@@ -88,7 +97,10 @@ export function PropertyScanActivityChart({ propertyId }: { propertyId: number }
             },
         },
         scales: {
-            x: { grid: { display: false } },
+            x: {
+                ...(data?.all_time && historyDateScale(days.map((day) => new Date(day.date + 'T00:00:00').getTime()))),
+                grid: { display: false },
+            },
             y: {
                 min: 0,
                 ticks: { color: 'var(--muted-foreground)' as string },
@@ -98,19 +110,25 @@ export function PropertyScanActivityChart({ propertyId }: { propertyId: number }
     };
 
     return (
-        <div className="flex h-full flex-col">
-            <div className="min-h-0 flex-1">
+        <div className="flex flex-col">
+            <div className="h-40">
                 <Line
                     data={chartData}
                     options={options}
-                    aria-label="Scan activity over the last 30 days"
+                    aria-label={data?.all_time ? chartCaption : 'Scan activity over the last 30 days'}
                     role="img"
                     style={{ height: '100%' }}
                 />
             </div>
             <p className="mt-1 shrink-0 text-right text-xs text-muted-foreground">
-                {totalScans} completed scan{totalScans !== 1 ? 's' : ''} in the last 30 days
+                {data?.all_time && 'No scans in the last 30 days. Showing all available history: '}
+                {totalScans} completed scan{totalScans !== 1 ? 's' : ''}{!data?.all_time && ' in the last 30 days'}
             </p>
+            <ChartDataTable
+                caption={chartCaption}
+                columns={['Date', 'Scans', 'Violations']}
+                rows={days.map((day) => ({ key: day.date, cells: [day.date, day.scans, day.violations] }))}
+            />
         </div>
     );
 }

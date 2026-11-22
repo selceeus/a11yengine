@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Bar } from 'react-chartjs-2';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChartDataTable } from './ChartDataTable';
 
 type RiskPage = {
     url: string;
@@ -107,12 +108,22 @@ export function AccessibilityRiskLandscapeBarChart({ siteId }: AccessibilityRisk
     };
 
     return (
-        <div className="w-full" style={{ height: chartHeight }}>
-            <Bar
-                data={chartData}
-                options={options}
-                aria-label="Accessibility risk landscape – horizontal bar chart"
-                role="img"
+        <div className="w-full">
+            <div style={{ height: chartHeight }}>
+                <Bar
+                    data={chartData}
+                    options={options}
+                    aria-label="Accessibility risk landscape – horizontal bar chart"
+                    role="img"
+                />
+            </div>
+            <ChartDataTable
+                caption="Accessibility risk landscape"
+                columns={['Page', 'Risk score', 'Issues', 'Lighthouse accessibility']}
+                rows={items.map((item) => ({
+                    key: item.url,
+                    cells: [item.url, item.riskScore, item.issueCount, item.lighthouseAccessibility],
+                }))}
             />
         </div>
     );

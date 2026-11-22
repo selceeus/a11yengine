@@ -116,7 +116,7 @@ export default function IssueAssigner({ issue, users, canAssign, onAssigned }: I
                 {submitting && <Spinner className="h-4 w-4 shrink-0" />}
 
                 <Select value={selectValue} onValueChange={handleAssign} disabled={submitting}>
-                    <SelectTrigger className="w-44">
+                    <SelectTrigger className="w-44" aria-label="Assignee">
                         <SelectValue placeholder="Unassigned" />
                     </SelectTrigger>
                     <SelectContent>

@@ -93,8 +93,10 @@ export function IssueSeverityChart({ agencyId, organizationId }: IssueSeverityCh
             legend: { display: false },
             tooltip: {
                 callbacks: {
-                    label: (item) =>
-                        `${item.dataset.label}: ${item.parsed.x} (${Math.round((item.parsed.x / data.total) * 100)}%)`,
+                    label: (item) => {
+                        const count = data[SEVERITIES[item.datasetIndex]];
+                        return `${item.dataset.label}: ${count} (${Math.round((count / data.total) * 100)}%)`;
+                    },
                 },
             },
         },
@@ -124,6 +126,7 @@ export function IssueSeverityChart({ agencyId, organizationId }: IssueSeverityCh
                         />
                         <span className="text-muted-foreground">{SEVERITY_LABELS[s]}</span>
                         <span className="font-medium tabular-nums">{data[s]}</span>
+                        <span>({Math.round((data[s] / data.total) * 100)}%)</span>
                     </div>
                 ))}
                 <div className="ml-auto text-xs text-muted-foreground">

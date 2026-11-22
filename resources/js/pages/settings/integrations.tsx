@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -55,6 +55,7 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
     const [connectingProvider, setConnectingProvider] = useState<Provider | null>(null);
     const [testingId, setTestingId] = useState<number | null>(null);
     const [testResult, setTestResult] = useState<{ id: number; ok: boolean; message: string } | null>(null);
+    const connectOpenerRef = useRef<HTMLButtonElement | null>(null);
 
     const { data, setData, post, processing, errors, reset } = useForm<{
         provider: string;
@@ -128,6 +129,7 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
                     {integrations.length > 0 && (
                         <div className="space-y-3">
                             <h2 className="text-sm font-semibold">Connected</h2>
+                            <div role="status" className="sr-only">{testResult?.message}</div>
                             <div className="rounded border">
                                 <table className="w-full text-sm data-table">
                                     <thead>
@@ -216,7 +218,10 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
                                         size="sm"
                                         variant="outline"
                                         className="mt-3 w-full cursor-pointer"
-                                        onClick={() => openConnect(provider)}
+                                        onClick={(event) => {
+                                            connectOpenerRef.current = event.currentTarget;
+                                            openConnect(provider);
+                                        }}
                                     >
                                         Connect
                                     </Button>
@@ -246,7 +251,15 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
 
             {/* Connect dialog */}
             <Dialog open={connectingProvider !== null} onOpenChange={(open) => { if (!open) setConnectingProvider(null); }}>
-                <DialogContent className="sm:max-w-lg">
+                <DialogContent
+                    className="sm:max-w-lg"
+                    onCloseAutoFocus={(event) => {
+                        if (connectOpenerRef.current?.isConnected) {
+                            event.preventDefault();
+                            connectOpenerRef.current.focus();
+                        }
+                    }}
+                >
                     <DialogHeader>
                         <DialogTitle>Connect {connectingProvider?.label}</DialogTitle>
                         <DialogDescription>
@@ -262,8 +275,10 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
                                     value={data.name}
                                     onChange={(e) => setData('name', e.target.value)}
                                     required
+                                    aria-invalid={!!errors.name}
+                                    aria-describedby={errors.name ? 'integration-name-error' : undefined}
                                 />
-                                {errors.name && <p className="text-destructive text-xs">{errors.name}</p>}
+                                {errors.name && <p id="integration-name-error" role="alert" className="text-destructive text-xs">{errors.name}</p>}
                             </div>
 
                             {connectingProvider.credential_fields.map((field) => (

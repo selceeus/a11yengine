@@ -26,27 +26,17 @@ class OrgScanActivityController extends Controller
             ->where('organization_id', $organization->id)
             ->pluck('id');
 
-        /** @var array<string, array{scans: int, violations: int}> $byDate */
-        $byDate = Scan::withoutGlobalScopes()
-            ->where('agency_id', $organization->agency_id)
-            ->whereIn('property_id', $propertyIds)
-            ->where('status', ScanStatus::Completed)
-            ->where('completed_at', '>=', $windowStart)
-            ->selectRaw('completed_at::date as day, COUNT(*) as scan_count, SUM(total_violations) as total_violations')
-            ->groupByRaw('completed_at::date')
-            ->orderByRaw('completed_at::date')
-            ->get()
-            ->keyBy('day')
-            ->map(fn ($row) => [
-                'scans' => (int) $row->scan_count,
-                'violations' => (int) ($row->total_violations ?? 0),
-            ])
-            ->toArray();
-
-        $days = ScanActivitySummary::buildDaySpine($byDate, $windowStart);
+        $result = ScanActivitySummary::forQuery(
+            Scan::withoutGlobalScopes()
+                ->where('agency_id', $organization->agency_id)
+                ->whereIn('property_id', $propertyIds)
+                ->where('status', ScanStatus::Completed),
+            $windowStart,
+        );
 
         return response()->json([
-            'days' => $days,
+            'days' => $result['days'],
+            'all_time' => $result['all_time'],
             'generated_at' => now()->toISOString(),
         ]);
     }

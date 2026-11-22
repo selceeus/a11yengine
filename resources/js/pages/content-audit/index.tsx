@@ -129,6 +129,18 @@ export default function Index({ properties }: PageProps) {
                                                     {property.name}
                                                 </Link>
                                                 <p className="truncate text-xs text-muted-foreground">{property.base_url}</p>
+                                                <button
+                                                    type="button"
+                                                    className="text-sm text-primary underline"
+                                                    aria-expanded={isSelected}
+                                                    aria-controls={isSelected ? 'content-audit-details' : undefined}
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        handleSelectProperty(property);
+                                                    }}
+                                                >
+                                                    {isSelected ? 'Hide' : 'Show'} content issues for {property.name}
+                                                </button>
                                             </td>
 
                                             <td className="px-4 py-3">
@@ -201,7 +213,7 @@ export default function Index({ properties }: PageProps) {
                 </div>
 
                 {expandedProperty && (
-                    <div className="rounded border p-5">
+                    <div id="content-audit-details" className="rounded border p-5">
                         <h2 className="mb-4 text-sm font-semibold">
                             Content Issues &mdash; {expandedProperty.name}
                         </h2>

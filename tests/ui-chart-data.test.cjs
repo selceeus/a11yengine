@@ -1,0 +1,256 @@
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const path = require('node:path');
+const test = require('node:test');
+const esbuild = require('esbuild');
+const { chromium } = require('../crawler/node_modules/playwright');
+
+test('chart data tables expose the plotted values and tooltip details', async () => {
+    const root = path.resolve(__dirname, '..');
+    const bundle = await esbuild.build({
+        stdin: {
+            contents: `
+                import React from 'react';
+                import { createRoot } from 'react-dom/client';
+                import { OrgRiskTrendsChart } from './resources/js/components/charts/OrgRiskTrendsChart';
+                import { PropertyRiskTrendsChart } from './resources/js/components/charts/PropertyRiskTrendsChart';
+                import { ScanActivityChart } from './resources/js/components/charts/ScanActivityChart';
+                import { PropertyScanActivityChart } from './resources/js/components/charts/PropertyScanActivityChart';
+                import { AuditScoreTrendChart } from './resources/js/components/charts/AuditScoreTrendChart';
+                import { AccessibilityRiskLandscapeBarChart } from './resources/js/components/charts/AccessibilityRiskLandscapeBarChart';
+                import { PriorityRiskMap } from './resources/js/components/charts/PriorityRiskMap';
+                import { IssueSeverityChart } from './resources/js/components/charts/IssueSeverityChart';
+                const history = window.location.search.includes('history');
+                const point = { date: '2025-01-02', risk_score: history ? 0 : 42, open_issues: 5 };
+                const day = { date: '2025-01-02', scans: 3, violations: 7 };
+                window.fetch = async (url) => new Response(JSON.stringify(
+                    url.includes('/sites/2/risk-map') ? [
+                        {url: 'https://example.test/priority', riskScore: 70, issueCount: 6, lighthouseAccessibility: 55},
+                        {url: 'https://example.test/other', riskScore: 39, issueCount: 1, lighthouseAccessibility: 90}
+                    ]
+                    : url.includes('risk-map') ? [{url: 'https://example.test/page', riskScore: 80, issueCount: 6, lighthouseAccessibility: 55}]
+                    : url.includes('issues/summary') ? {critical: 2, high: 1, medium: 1, low: 0, total: 4}
+                    : url.includes('audits/trend') ? {history: [{id: 1, title: 'Historic audit', overall_score: 75, generated_at: '2025-01-02T00:00:00'}], audit_count: 1, all_time: history}
+                    : url.includes('organizations/risk-trends') ? {organizations: [{id: 1, name: 'Example organisation', series: [point]}], all_time: history}
+                    : url.includes('risk-trends') ? {series: [point], all_time: history, has_data: true}
+                    : {days: [day], all_time: history}
+                ), {status: 200, headers: {'Content-Type': 'application/json'}});
+                createRoot(document.getElementById('root')).render(<>
+                    <OrgRiskTrendsChart agencyId={1} />
+                    <PropertyRiskTrendsChart propertyId={1} />
+                    <ScanActivityChart agencyId={1} />
+                    <PropertyScanActivityChart propertyId={1} />
+                    <AuditScoreTrendChart propertyId={1} />
+                    <AccessibilityRiskLandscapeBarChart siteId={1} />
+                    <IssueSeverityChart agencyId={1} />
+                    <PriorityRiskMap siteId={2} priorityItems={[
+                        { rank: 8, risk_reduction_score: 9, affected_page_urls: ['https://example.test/priority'] },
+                        { rank: 2, risk_reduction_score: 15, affected_page_urls: ['https://example.test/priority'] },
+                    ]} />
+                </>);
+            `,
+            resolveDir: root,
+            loader: 'tsx',
+        },
+        plugins: [
+            {
+                name: 'mock-chart-renderer',
+                setup(build) {
+                    build.onResolve({ filter: /^react-chartjs-2$/ }, () => ({
+                        path: 'chart',
+                        namespace: 'test-chart',
+                    }));
+                    build.onLoad(
+                        { filter: /.*/, namespace: 'test-chart' },
+                        () => ({
+                            contents:
+                                'import React from "react"; export const Line = (props) => <div data-chart={JSON.stringify({ data: props.data, x: props.options?.scales?.x })} />; export const Bar = Line;',
+                            loader: 'jsx',
+                            resolveDir: root,
+                        }),
+                    );
+                },
+            },
+        ],
+        alias: { '@': path.join(root, 'resources', 'js') },
+        bundle: true,
+        write: false,
+        format: 'iife',
+    });
+
+    test('historical chart uses actual time intervals', async () => {
+        const root = path.resolve(__dirname, '..');
+        const bundle = await esbuild.build({
+            stdin: {
+                contents: `
+                    import React from 'react';
+                    import { createRoot } from 'react-dom/client';
+                    import { Chart } from 'chart.js';
+                    import './resources/js/lib/chartSetup';
+                    import { PropertyRiskTrendsChart } from './resources/js/components/charts/PropertyRiskTrendsChart';
+                    window.Chart = Chart;
+                    window.fetch = async () => new Response(JSON.stringify({
+                        all_time: true,
+                        has_data: true,
+                        series: ['2025-01-01', '2025-01-02', '2025-01-11'].map((date) => ({date, risk_score: 10, open_issues: 1})),
+                    }), {status: 200, headers: {'Content-Type': 'application/json'}});
+                    createRoot(document.getElementById('root')).render(<PropertyRiskTrendsChart propertyId={1} />);
+                `,
+                resolveDir: root,
+                loader: 'tsx',
+            },
+            alias: { '@': path.join(root, 'resources', 'js') },
+            bundle: true,
+            write: false,
+            format: 'iife',
+        });
+        const server = http.createServer((request, response) => {
+            response.setHeader('Content-Type', 'text/html');
+            response.end(`<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`);
+        });
+        await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+        let browser;
+        try {
+            browser = await chromium.launch({ headless: true });
+            const page = await browser.newPage();
+            await page.goto(`http://127.0.0.1:${server.address().port}`);
+            await page.locator('canvas').waitFor();
+            const intervals = await page.evaluate(() => {
+                const chart = window.Chart.getChart(document.querySelector('canvas'));
+                const scale = chart.scales.x;
+                const pixels = chart.data.datasets[0].data.map((point) => scale.getPixelForValue(point.x));
+                return [pixels[1] - pixels[0], pixels[2] - pixels[1]];
+            });
+            assert.ok(intervals[0] > 0);
+            assert.ok(Math.abs(intervals[1] / intervals[0] - 9) < 0.01);
+        } finally {
+            if (browser) await browser.close();
+            await new Promise((resolve, reject) =>
+                server.close((error) => (error ? reject(error) : resolve())),
+            );
+        }
+    });
+
+    const server = http.createServer((request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end(
+            `<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`,
+        );
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    let browser;
+    try {
+        browser = await chromium.launch({ headless: true });
+        const page = await browser.newPage();
+        await page.goto(`http://127.0.0.1:${server.address().port}`);
+        const expectations = [
+            [
+                'Organisation risk trends',
+                ['Example organisation', '2025-01-02', '42', '5'],
+            ],
+            ['Property risk trends', ['2025-01-02', '42', '5']],
+            ['Scan activity', ['2025-01-02', '3', '7']],
+            ['Property scan activity', ['2025-01-02', '3', '7']],
+            [
+                'Accessibility risk landscape',
+                ['https://example.test/page', '80', '6', '55'],
+            ],
+            [
+                'Priority risk by page',
+                [
+                    'https://example.test/priority',
+                    '70',
+                    'High',
+                    '6',
+                    '55',
+                    '2',
+                    '15',
+                    'https://example.test/other',
+                    '39',
+                    'Low',
+                    '1',
+                    '90',
+                    'Not a priority',
+                    '—',
+                ],
+            ],
+        ];
+        for (const [caption, values] of expectations) {
+            const summary = page.getByText(
+                `View ${caption.toLowerCase()} data table`,
+                { exact: true },
+            );
+            await summary.focus();
+            await summary.press('Enter');
+            const table = page.getByRole('table', { name: caption });
+            assert.equal(await table.isVisible(), true);
+            assert.deepEqual(
+                await table.locator('tbody td').allTextContents(),
+                values,
+            );
+            assert.ok(
+                (await table.locator('thead th[scope="col"]').count()) > 0,
+            );
+        }
+        const severity = page
+            .getByRole('img', {
+                name: 'Issues by severity – horizontal stacked bar chart',
+            })
+            .locator('..');
+        assert.match(
+            await severity
+                .getByText('Critical', { exact: true })
+                .locator('..')
+                .textContent(),
+            /Critical2\s*\(50%\)/,
+        );
+        assert.match(
+            await severity
+                .getByText('High', { exact: true })
+                .locator('..')
+                .textContent(),
+            /High1\s*\(25%\)/,
+        );
+
+        await page.goto(`http://127.0.0.1:${server.address().port}/?history=1`);
+        await page.getByText('No data in the last 30 days. Showing all available history.').first().waitFor();
+        assert.equal(await page.getByText('No data in the last 30 days. Showing all available history.').count(), 2);
+        assert.equal(await page.getByText('No scans in the last 30 days. Showing all available history: 3 completed scans').count(), 2);
+        assert.equal(await page.getByText('No audits in the last 30 days. Showing all available history.').count(), 1);
+        assert.equal(await page.getByRole('table', { name: 'Audit scores — all available history' }).isVisible(), true);
+        assert.deepEqual(
+            await page.getByRole('table', { name: 'Audit scores — all available history' }).locator('tbody td').allTextContents(),
+            ['Historic audit', '1/2/2025', '75/100'],
+        );
+        const historyCharts = await page.locator('[data-chart]').evaluateAll((elements) =>
+            elements.map((element) => JSON.parse(element.getAttribute('data-chart'))).filter((chart) => chart.x?.type === 'linear'),
+        );
+        assert.equal(historyCharts.length, 5);
+        for (const chart of historyCharts) {
+            const timestamp = new Date('2025-01-02T00:00:00').getTime();
+            assert.equal(chart.data.datasets[0].data[0].x, timestamp);
+            assert.equal(chart.x.min, timestamp - 12 * 60 * 60 * 1000);
+            assert.equal(chart.x.max, timestamp + 12 * 60 * 60 * 1000);
+        }
+        for (const caption of [
+            'Organisation risk trends — all available history',
+            'Property risk trends — all available history',
+            'Scan activity — all available history',
+            'Property scan activity — all available history',
+        ]) {
+            await page.getByText(`View ${caption.toLowerCase()} data table`, { exact: true }).click();
+            assert.equal(await page.getByRole('table', { name: caption }).isVisible(), true);
+        }
+        assert.deepEqual(
+            await page.getByRole('table', { name: 'Property risk trends — all available history' }).locator('tbody td').allTextContents(),
+            ['2025-01-02', '0', '5'],
+        );
+    } finally {
+        if (browser) {
+            await browser.close();
+        }
+        await new Promise((resolve, reject) =>
+            server.close((error) => (error ? reject(error) : resolve())),
+        );
+    }
+});

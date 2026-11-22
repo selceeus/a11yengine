@@ -25,13 +25,14 @@ class PropertyRiskTrendsController extends Controller
 
         $windowStart = CarbonImmutable::now()->subDays($days - 1)->startOfDay();
 
-        $snapshots = PropertyRiskSnapshot::query()
-            ->where('property_id', $property->id)
-            ->where('snapshot_date', '>=', $windowStart->toDateString())
-            ->orderBy('snapshot_date')
-            ->get(['snapshot_date', 'risk_score', 'open_issue_count']);
-
-        $dateSpine = RiskTrendSpine::buildDateSpine($windowStart, $days);
+        $result = RiskTrendSpine::resolveSnapshots(
+            PropertyRiskSnapshot::query()->where('property_id', $property->id),
+            $windowStart,
+            $days,
+            ['snapshot_date', 'risk_score', 'open_issue_count'],
+        );
+        $snapshots = $result['snapshots'];
+        $dateSpine = $result['days'];
 
         $indexed = [];
         foreach ($snapshots as $snap) {
@@ -46,6 +47,8 @@ class PropertyRiskTrendsController extends Controller
         return response()->json([
             'series' => $series,
             'days' => $dateSpine,
+            'all_time' => $result['all_time'],
+            'has_data' => $snapshots->isNotEmpty(),
             'generated_at' => now()->toISOString(),
         ]);
     }

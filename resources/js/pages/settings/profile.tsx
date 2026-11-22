@@ -66,11 +66,15 @@ export default function Profile({
                                         required
                                         autoComplete="name"
                                         placeholder="Full name"
+                                        aria-invalid={!!errors.name}
+                                        aria-describedby={errors.name ? 'profile-name-error' : undefined}
                                     />
 
                                     <InputError
                                         className="mt-2"
                                         message={errors.name}
+                                        id="profile-name-error"
+                                        role="alert"
                                     />
                                 </div>
 
@@ -86,11 +90,15 @@ export default function Profile({
                                         required
                                         autoComplete="username"
                                         placeholder="Email address"
+                                        aria-invalid={!!errors.email}
+                                        aria-describedby={errors.email ? 'profile-email-error' : undefined}
                                     />
 
                                     <InputError
                                         className="mt-2"
                                         message={errors.email}
+                                        id="profile-email-error"
+                                        role="alert"
                                     />
                                 </div>
 
@@ -129,6 +137,7 @@ export default function Profile({
                                         Save
                                     </Button>
 
+                                    <div role="status">
                                     <Transition
                                         show={recentlySuccessful}
                                         enter="transition ease-in-out"
@@ -140,6 +149,7 @@ export default function Profile({
                                             Saved
                                         </p>
                                     </Transition>
+                                    </div>
                                 </div>
                             </>
                         )}

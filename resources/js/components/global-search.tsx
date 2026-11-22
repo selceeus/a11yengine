@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { CircleAlert, Globe, Building2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 type SearchProperty = { id: number; name: string; base_url: string };
 type SearchOrganization = { id: number; name: string; domain: string | null };
@@ -31,17 +31,24 @@ export function GlobalSearch() {
     const [results, setResults] = useState<SearchResults>(emptyResults);
     const [loading, setLoading] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const openerRef = useRef<HTMLElement | null>(null);
 
     useEffect(() => {
         const handleKey = (e: KeyboardEvent) => {
             if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
                 e.preventDefault();
+                if (!open && document.activeElement instanceof HTMLElement) {
+                    openerRef.current = document.activeElement;
+                } else if (open) {
+                    setQuery('');
+                    setResults(emptyResults);
+                }
                 setOpen((prev) => !prev);
             }
         };
         window.addEventListener('keydown', handleKey);
         return () => window.removeEventListener('keydown', handleKey);
-    }, []);
+    }, [open]);
 
     const search = useCallback(async (term: string) => {
         if (term.length < 2) {
@@ -86,20 +93,30 @@ export function GlobalSearch() {
     };
 
     return (
-        <>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
+            <DialogTrigger asChild>
             <button
-                onClick={() => setOpen(true)}
+                onClick={(event) => { openerRef.current = event.currentTarget; }}
                 className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded border border-input bg-muted/40 px-3 py-1.5 text-sm transition-colors hover:bg-muted"
                 aria-label="Open search"
             >
+                <span className="sm:hidden">Search</span>
                 <span className="hidden sm:inline">Search…</span>
                 <kbd className="pointer-events-none hidden rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex">
                     ⌘K
                 </kbd>
             </button>
+            </DialogTrigger>
 
-            <Dialog open={open} onOpenChange={handleOpenChange}>
-                <DialogContent className="overflow-hidden p-0 shadow-lg sm:max-w-lg">
+                <DialogContent
+                    className="overflow-hidden p-0 shadow-lg sm:max-w-lg"
+                    onCloseAutoFocus={(event) => {
+                        if (openerRef.current?.isConnected) {
+                            event.preventDefault();
+                            openerRef.current.focus();
+                        }
+                    }}
+                >
                     <DialogTitle className="sr-only">Search</DialogTitle>
                     <Command shouldFilter={false}>
                         <CommandInput
@@ -167,7 +184,6 @@ export function GlobalSearch() {
                         </CommandList>
                     </Command>
                 </DialogContent>
-            </Dialog>
-        </>
+        </Dialog>
     );
 }

@@ -29,17 +29,20 @@ class AuditTrendController extends Controller
         $latestAudit = \App\Models\Audit::withoutGlobalScopes()
             ->where('property_id', $property->id)
             ->where('status', \App\Enums\AuditStatus::Completed)
+            ->whereNotNull('generated_at')
+            ->where('generated_at', '<=', now()->endOfDay())
             ->latest('generated_at')
             ->first();
 
         $trend = $latestAudit
-            ? $trends->handle($latestAudit, $days)
+            ? $trends->handle($latestAudit, $days, includeAllHistoryWhenEmpty: true)
             : [
                 'history' => [],
                 'audit_count' => 0,
                 'previous_score' => null,
                 'score_delta' => null,
                 'trend_direction' => 'stable',
+                'all_time' => false,
             ];
 
         return response()->json([

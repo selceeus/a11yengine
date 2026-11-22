@@ -24,7 +24,7 @@ function CommandInput({ className, ...props }: React.ComponentProps<typeof Comma
             <CommandPrimitive.Input
                 data-slot="command-input"
                 className={cn(
-                    'placeholder:text-muted-foreground flex h-10 w-full rounded bg-transparent py-3 text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50',
+                    'placeholder:text-muted-foreground flex h-10 w-full rounded bg-transparent py-3 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
                     className,
                 )}
                 {...props}

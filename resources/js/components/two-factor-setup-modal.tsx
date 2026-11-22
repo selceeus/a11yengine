@@ -177,6 +177,9 @@ function TwoFactorVerificationStep({
                             <InputOTP
                                 id="otp"
                                 name="code"
+                                aria-label="Authentication code"
+                                aria-invalid={!!errors?.confirmTwoFactorAuthentication?.code}
+                                aria-describedby={errors?.confirmTwoFactorAuthentication?.code ? 'setup-code-error' : undefined}
                                 maxLength={OTP_MAX_LENGTH}
                                 onChange={setCode}
                                 disabled={processing}
@@ -195,6 +198,7 @@ function TwoFactorVerificationStep({
                                 </InputOTPGroup>
                             </InputOTP>
                             <InputError
+                                id="setup-code-error"
                                 message={
                                     errors?.confirmTwoFactorAuthentication?.code
                                 }

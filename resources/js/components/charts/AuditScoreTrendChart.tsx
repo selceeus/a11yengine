@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { historyDateScale } from './history-date-scale';
 
 type HistoryPoint = {
     id: number;
@@ -19,6 +20,7 @@ type TrendData = {
     trend_direction: 'improving' | 'declining' | 'stable';
     days: number;
     generated_at: string;
+    all_time: boolean;
 };
 
 export type AuditScoreTrendChartProps = {
@@ -66,16 +68,21 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
         .filter((d) => d.overall_score !== null)
         .map((d) => ({ ...d, score: d.overall_score as number }));
 
-    const hasEnoughData = parsed.length >= 2;
+    const hasEnoughData = parsed.length >= 2 || (data?.all_time && parsed.length === 1);
+    const chartCaption = data?.all_time ? 'Audit scores — all available history' : `Audit scores in the last ${days} days`;
 
     const chartData = {
         labels: parsed.map((p) =>
-            new Date(p.generated_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+            new Date(p.generated_at).toLocaleDateString(undefined, {
+                month: 'short', day: 'numeric', ...(data?.all_time && { year: 'numeric' }),
+            }),
         ),
         datasets: [
             {
                 label: 'Score',
-                data: parsed.map((p) => p.score),
+                data: data?.all_time
+                    ? parsed.map((p) => ({ x: new Date(p.generated_at).getTime(), y: p.score }))
+                    : parsed.map((p) => p.score),
                 borderColor: '#7c3aed',
                 backgroundColor: 'rgba(124,58,237,0.1)',
                 fill: true,
@@ -107,7 +114,10 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
             },
         },
         scales: {
-            x: { grid: { display: false } },
+            x: {
+                ...(data?.all_time && parsed.length > 0 && historyDateScale(parsed.map((point) => new Date(point.generated_at).getTime()))),
+                grid: { display: false },
+            },
             y: {
                 min: 0,
                 max: 100,
@@ -123,6 +133,8 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
                 {([7, 30, 90] as const).map((d) => (
                     <button
                         key={d}
+                        type="button"
+                        aria-pressed={days === d}
                         onClick={() => setDays(d)}
                         className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
                             days === d
@@ -135,6 +147,9 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
                 ))}
             </div>
 
+            {data?.all_time && (
+                <p className="text-sm text-muted-foreground">No audits in the last {days} days. Showing all available history.</p>
+            )}
             {!hasEnoughData ? (
                 <p className="py-10 text-center text-sm text-muted-foreground">Not enough audit history to show a trend.</p>
             ) : (
@@ -142,13 +157,34 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
                     <Line
                         data={chartData}
                         options={options}
-                        aria-label="Audit accessibility score trend – line chart"
+                        aria-label={`${chartCaption} – line chart`}
                         role="img"
                     />
                     <p className="mt-1 text-right text-xs text-muted-foreground">
-                        {data?.audit_count ?? 0} audit{(data?.audit_count ?? 0) !== 1 ? 's' : ''} in the last {days} days
+                        {data?.audit_count ?? 0} audit{(data?.audit_count ?? 0) !== 1 ? 's' : ''}{!data?.all_time && ` in the last ${days} days`}
                     </p>
                 </>
+            )}
+            {parsed.length > 0 && (
+                <table className="mt-4 w-full text-sm">
+                    <caption className="text-left font-medium">{chartCaption}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" className="text-left">Audit</th>
+                            <th scope="col" className="text-left">Date</th>
+                            <th scope="col" className="text-right">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {parsed.map((point) => (
+                            <tr key={point.id}>
+                                <td>{point.title}</td>
+                                <td>{new Date(point.generated_at).toLocaleDateString()}</td>
+                                <td className="text-right">{point.score}/100</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             )}
         </div>
     );

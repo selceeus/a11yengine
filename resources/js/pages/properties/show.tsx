@@ -15,6 +15,7 @@ import { ContentAuditPanel } from '@/components/ContentAuditPanel';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -130,6 +131,7 @@ export default function Show({
     latestExperienceScore: number | null;
     experienceScoreDelta: number | null;
 }) {
+    const { rememberOpener, restoreFocus } = useDialogFocusReturn();
     const { delete: destroy, processing } = useForm();
     const [overview, setOverview] = useState<OverviewState>({ open: false });
     const hasActiveScans = recentScans.some((s) => s.status === 'pending' || s.status === 'running');
@@ -287,13 +289,13 @@ export default function Show({
         });
         const json = await res.json();
 
-        setOverview({
+        setOverview((current) => current.open && current.scanId === scan.id ? {
             open: true,
             scanId: scan.id,
             loading: false,
             severityBreakdown: json.severityBreakdown,
             lighthouseAverages: json.lighthouseAverages,
-        });
+        } : current);
     }
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -500,22 +502,18 @@ export default function Show({
                 <div className="grid gap-4 md:grid-cols-2">
                     <Card>
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-sm">Scan Activity</CardTitle>
+                            <CardTitle as="h2" className="text-sm">Scan Activity</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="h-40">
-                                <PropertyScanActivityChart propertyId={property.id} />
-                            </div>
+                            <PropertyScanActivityChart propertyId={property.id} />
                         </CardContent>
                     </Card>
                     <Card>
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-sm">Property Risk Trends</CardTitle>
+                            <CardTitle as="h2" className="text-sm">Property Risk Trends</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="h-40">
-                                <PropertyRiskTrendsChart propertyId={property.id} />
-                            </div>
+                            <PropertyRiskTrendsChart propertyId={property.id} />
                         </CardContent>
                     </Card>
                 </div>
@@ -579,14 +577,14 @@ export default function Show({
                                     {scheduleToggling ? '…' : scheduledScan.is_active ? 'Pause' : 'Resume'}
                                 </button>
                                 <button
-                                    onClick={() => openScheduleDialog('edit')}
+                                    onClick={(event) => { rememberOpener(event.currentTarget); openScheduleDialog('edit'); }}
                                     className="text-primary hover:underline"
                                 >
                                     Edit
                                 </button>
                             </div>
                         ) : (
-                            <Button size="sm" variant="outline" onClick={() => openScheduleDialog('create')}>
+                            <Button size="sm" variant="outline" onClick={(event) => { rememberOpener(event.currentTarget); openScheduleDialog('create'); }}>
                                 Schedule scan
                             </Button>
                         )}
@@ -655,7 +653,7 @@ export default function Show({
                                         <td className="px-4 py-3 text-right">
                                             <div className="flex items-center justify-end gap-3">
                                                 <button
-                                                    onClick={() => openOverview(scan)}
+                                                    onClick={(event) => { rememberOpener(event.currentTarget); openOverview(scan); }}
                                                     className="text-sm text-primary hover:underline"
                                                 >
                                                     Overview
@@ -695,7 +693,7 @@ export default function Show({
 
             {/* Scan Overview Dialog */}
             <Dialog open={overview.open} onOpenChange={(open) => { if (!open) setOverview({ open: false }); }}>
-                <DialogContent className="max-w-2xl sm:max-w-2xl">
+                <DialogContent className="max-w-2xl sm:max-w-2xl" onCloseAutoFocus={restoreFocus}>
                     <DialogHeader>
                         <DialogTitle>Scan Overview</DialogTitle>
                     </DialogHeader>
@@ -758,7 +756,7 @@ export default function Show({
 
             {/* Schedule Scan Dialog */}
             <Dialog open={scheduleDialog.open} onOpenChange={(open) => { if (!open) setScheduleDialog({ open: false }); }}>
-                <DialogContent className="max-w-md sm:max-w-md">
+                <DialogContent className="max-w-md sm:max-w-md" onCloseAutoFocus={restoreFocus}>
                     <DialogHeader>
                         <DialogTitle>
                             {scheduleDialog.open && scheduleDialog.mode === 'edit' ? 'Update scheduled scan' : 'Schedule a scan'}

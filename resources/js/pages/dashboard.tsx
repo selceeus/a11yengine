@@ -40,6 +40,7 @@ export default function Dashboard() {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Dashboard" />
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded p-4">
+                <h1 className="sr-only">Dashboard</h1>
                 {!ragIndexed && !ragDismissed && (
                     <Alert variant="destructive" className="flex items-start justify-between gap-4">
                         <div>
@@ -68,7 +69,7 @@ export default function Dashboard() {
                         <div className="grid auto-rows-min gap-4 md:grid-cols-3">
                             <Card className="col-span-full md:col-span-2">
                                 <CardHeader>
-                                    <CardTitle>Issues by Severity</CardTitle>
+                                    <CardTitle as="h2">Issues by Severity</CardTitle>
                                 </CardHeader>
                                 <CardContent>
                                     {auth.agencyId ? (
@@ -80,7 +81,7 @@ export default function Dashboard() {
                             </Card>
                             <Card className="col-span-full md:col-span-1">
                                 <CardHeader>
-                                    <CardTitle>Scan Activity</CardTitle>
+                                    <CardTitle as="h2">Scan Activity</CardTitle>
                                 </CardHeader>
                                 <CardContent>
                                     {auth.agencyId ? (
@@ -94,7 +95,7 @@ export default function Dashboard() {
                         <div className="grid auto-rows-min gap-4 md:grid-cols-2">
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Organisation Risk Trends</CardTitle>
+                                    <CardTitle as="h2">Organisation Risk Trends</CardTitle>
                                 </CardHeader>
                                 <CardContent>
                                     {auth.agencyId ? (
@@ -106,7 +107,7 @@ export default function Dashboard() {
                             </Card>
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Property Risk Trends</CardTitle>
+                                    <CardTitle as="h2">Property Risk Trends</CardTitle>
                                 </CardHeader>
                                 <CardContent>
                                     {defaultPropertyId ? (
@@ -120,7 +121,7 @@ export default function Dashboard() {
                         <div className="grid auto-rows-min gap-4 md:grid-cols-2">
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Property Scan Activity</CardTitle>
+                                    <CardTitle as="h2">Property Scan Activity</CardTitle>
                                 </CardHeader>
                                 <CardContent>
                                     {defaultPropertyId ? (
@@ -132,7 +133,7 @@ export default function Dashboard() {
                             </Card>
                             <Card>
                                 <CardHeader className="flex flex-row items-center justify-between">
-                                    <CardTitle>Latest Audit Scores</CardTitle>
+                                    <CardTitle as="h2">Latest Audit Scores</CardTitle>
                                     <Link href="/audits/dashboard" className="text-sm text-primary hover:underline">
                                         View all
                                     </Link>
@@ -157,7 +158,7 @@ export default function Dashboard() {
                     <TabsContent value="activity" className="mt-4">
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between">
-                                <CardTitle>Activity Feed</CardTitle>
+                                <CardTitle as="h2">Activity Feed</CardTitle>
                                 <Button variant="outline" size="sm" asChild>
                                     <Link href="/settings/activity-log/export">Export CSV</Link>
                                 </Button>

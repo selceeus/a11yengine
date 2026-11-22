@@ -101,25 +101,25 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                 {auth.agencyId && (
                     <div className="grid gap-4 md:grid-cols-2">
                         <Card>
-                            <CardHeader><CardTitle>Issues by Severity</CardTitle></CardHeader>
+                            <CardHeader><CardTitle as="h2">Issues by Severity</CardTitle></CardHeader>
                             <CardContent>
                                 <IssueSeverityChart agencyId={auth.agencyId} organizationId={organization.id} />
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader><CardTitle>Scan Activity</CardTitle></CardHeader>
+                            <CardHeader><CardTitle as="h2">Scan Activity</CardTitle></CardHeader>
                             <CardContent>
                                 <ScanActivityChart agencyId={auth.agencyId} organizationId={organization.id} />
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader><CardTitle>Risk Trends</CardTitle></CardHeader>
+                            <CardHeader><CardTitle as="h2">Risk Trends</CardTitle></CardHeader>
                             <CardContent>
                                 <OrgRiskTrendsChart agencyId={auth.agencyId} organizationId={organization.id} />
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader><CardTitle>Top At-Risk Properties</CardTitle></CardHeader>
+                            <CardHeader><CardTitle as="h2">Top At-Risk Properties</CardTitle></CardHeader>
                             <CardContent>
                                 <TopAtRiskPropertiesBarChart agencyId={auth.agencyId} organizationId={organization.id} />
                             </CardContent>

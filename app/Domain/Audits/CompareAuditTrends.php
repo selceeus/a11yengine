@@ -18,18 +18,26 @@ class CompareAuditTrends
      *     previous_score: int|null,
      *     score_delta: int|null,
      *     trend_direction: string,
+     *     all_time: bool,
      * }
      */
-    public function handle(Audit $current, int $days = 30): array
+    public function handle(Audit $current, int $days = 30, bool $includeAllHistoryWhenEmpty = false): array
     {
         $windowStart = CarbonImmutable::now()->subDays($days - 1)->startOfDay();
 
-        $history = Audit::withoutGlobalScopes()
+        $query = Audit::withoutGlobalScopes()
             ->where('property_id', $current->property_id)
             ->where('status', AuditStatus::Completed)
-            ->where('generated_at', '>=', $windowStart)
-            ->orderBy('generated_at')
-            ->get(['id', 'title', 'overall_score', 'generated_at']);
+            ->whereNotNull('generated_at')
+            ->where('generated_at', '<=', CarbonImmutable::now()->endOfDay());
+
+        $columns = ['id', 'title', 'overall_score', 'generated_at'];
+        $history = (clone $query)->where('generated_at', '>=', $windowStart)->orderBy('generated_at')->get($columns);
+        $allTime = false;
+        if ($includeAllHistoryWhenEmpty && $history->isEmpty()) {
+            $history = $query->orderBy('generated_at')->get($columns);
+            $allTime = $history->isNotEmpty();
+        }
 
         $auditCount = $history->count();
 
@@ -63,6 +71,7 @@ class CompareAuditTrends
             'previous_score' => $previousScore,
             'score_delta' => $scoreDelta,
             'trend_direction' => $trendDirection,
+            'all_time' => $allTime,
         ];
     }
 }

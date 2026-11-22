@@ -3,7 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Bot, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -70,16 +70,19 @@ export default function Index({ audits, properties }: { audits: PaginatedAudits;
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Audits" />
 
+            <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) reset(); }}>
             <div className="flex flex-col gap-6 p-6">
                 <div className="flex items-center justify-between">
                     <div>
                         <h1 className="text-2xl font-semibold">Accessibility Audits</h1>
                         <p className="text-sm text-muted-foreground">Automated accessibility analysis for your properties.</p>
                     </div>
-                    <Button onClick={() => setDialogOpen(true)}>
-                        <Bot className="mr-2 h-4 w-4" />
-                        Generate audit
-                    </Button>
+                    <DialogTrigger asChild>
+                        <Button>
+                            <Bot className="mr-2 h-4 w-4" />
+                            Generate audit
+                        </Button>
+                    </DialogTrigger>
                 </div>
 
                 <div className="rounded border">
@@ -156,16 +159,15 @@ export default function Index({ audits, properties }: { audits: PaginatedAudits;
             </div>
 
             {/* Generate Audit Dialog */}
-            <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) reset(); }}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Generate Audit</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={submit} className="flex flex-col gap-4">
                         <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="property_id">Property <span className="text-destructive">*</span></Label>
-                            <Select value={data.property_id} onValueChange={(v) => setData('property_id', v)}>
-                                <SelectTrigger id="property_id cursor-pointer">
+                            <Label htmlFor="property_id">Property (required)</Label>
+                            <Select value={data.property_id} onValueChange={(v) => setData('property_id', v)} required>
+                                <SelectTrigger id="property_id" className="cursor-pointer" aria-invalid={!!errors.property_id} aria-describedby={errors.property_id ? 'property-id-error' : undefined}>
                                     <SelectValue placeholder="Select a property…" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -176,7 +178,7 @@ export default function Index({ audits, properties }: { audits: PaginatedAudits;
                                     ))}
                                 </SelectContent>
                             </Select>
-                            {errors.property_id && <p className="text-xs text-destructive">{errors.property_id}</p>}
+                            {errors.property_id && <p id="property-id-error" className="text-xs text-destructive">{errors.property_id}</p>}
                         </div>
 
                         <div className="flex flex-col gap-1.5">

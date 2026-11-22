@@ -1,0 +1,24 @@
+#app {
+    :where(h1) {
+        font-size: var(--text-fluid-h1);
+        line-height: var(--text-fluid-h1--line-height);
+    }
+
+    :where(h2) {
+        font-weight: var(--font-weight-semibold);
+        font-size: var(--text-fluid-h2);
+        line-height: var(--text-fluid-h2--line-height);
+    }
+
+    :where(h3) {
+        font-weight: var(--font-weight-semibold);
+        font-size: var(--text-fluid-h3);
+        line-height: var(--text-fluid-h3--line-height);
+    }
+
+    :where(h4) {
+        font-weight: var(--font-weight-semibold);
+        font-size: var(--text-fluid-h4);
+        line-height: var(--text-fluid-h4--line-height);
+    }
+}

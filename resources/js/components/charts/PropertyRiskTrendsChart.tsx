@@ -4,6 +4,8 @@ import { Line } from 'react-chartjs-2';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { ChartDataTable } from './ChartDataTable';
+import { historyDateScale } from './history-date-scale';
 
 type SeriesPoint = {
     date: string;
@@ -15,6 +17,8 @@ type TrendsData = {
     series: SeriesPoint[];
     days: string[];
     generated_at: string;
+    all_time: boolean;
+    has_data: boolean;
 };
 
 type Window = 7 | 30 | 90;
@@ -58,18 +62,23 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
         return () => controller.abort();
     }, [propertyId, window]);
 
-    const noData = !loading && !error && (!data || data.series.every((p) => p.risk_score === 0));
+    const noData = !loading && !error && (!data || data.has_data === false);
 
     const series = data?.series ?? [];
+    const chartCaption = data?.all_time ? 'Property risk trends — all available history' : 'Property risk trends';
 
     const chartData = {
         labels: series.map((p) =>
-            new Date(p.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+            new Date(p.date + 'T00:00:00').toLocaleDateString(undefined, {
+                month: 'short', day: 'numeric', ...(data?.all_time && { year: 'numeric' }),
+            }),
         ),
         datasets: [
             {
                 label: 'Risk score',
-                data: series.map((p) => p.risk_score),
+                data: data?.all_time
+                    ? series.map((p) => ({ x: new Date(p.date + 'T00:00:00').getTime(), y: p.risk_score }))
+                    : series.map((p) => p.risk_score),
                 borderColor: '#7c3aed',
                 backgroundColor: 'rgba(124,58,237,0.08)',
                 fill: true,
@@ -89,6 +98,7 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
             legend: { display: false },
             tooltip: {
                 callbacks: {
+                    ...(data?.all_time && { title: (items) => series[items[0]?.dataIndex]?.date ?? '' }),
                     label: (item) => {
                         const pt = series[item.dataIndex];
                         return [`Risk score: ${pt.risk_score}`, `Open issues: ${pt.open_issues}`];
@@ -97,7 +107,10 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
             },
         },
         scales: {
-            x: { grid: { display: false } },
+            x: {
+                ...(data?.all_time && historyDateScale(series.map((point) => new Date(point.date + 'T00:00:00').getTime()))),
+                grid: { display: false },
+            },
             y: {
                 min: 0,
                 ticks: { color: 'var(--muted-foreground)' as string },
@@ -107,7 +120,7 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
     };
 
     return (
-        <div className="flex h-full flex-col gap-2">
+        <div className="flex flex-col gap-2">
             <div className="flex shrink-0 items-center justify-end">
                 <ToggleGroup
                     type="single"
@@ -129,17 +142,27 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
             {loading && <Skeleton className="h-full w-full rounded" />}
             {error && <p className="text-sm text-destructive">{error}</p>}
             {noData && <p className="text-sm text-muted-foreground">No risk trend data yet.</p>}
+            {!loading && !error && data?.all_time && (
+                <p className="text-sm text-muted-foreground">No data in the last {window} days. Showing all available history.</p>
+            )}
 
             {!loading && !error && data && !noData && (
-                <div className="min-h-0 flex-1">
-                    <Line
-                        data={chartData}
-                        options={options}
-                        aria-label="Property risk trend"
-                        role="img"
-                        style={{ height: '100%' }}
+                <>
+                    <div className="h-40">
+                        <Line
+                            data={chartData}
+                            options={options}
+                            aria-label={chartCaption}
+                            role="img"
+                            style={{ height: '100%' }}
+                        />
+                    </div>
+                    <ChartDataTable
+                        caption={chartCaption}
+                        columns={['Date', 'Risk score', 'Open issues']}
+                        rows={series.map((point) => ({ key: point.date, cells: [point.date, point.risk_score, point.open_issues] }))}
                     />
-                </div>
+                </>
             )}
         </div>
     );

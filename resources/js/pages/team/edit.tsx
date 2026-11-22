@@ -45,7 +45,7 @@ export default function Edit({
 
             <div className="flex flex-col gap-8 p-6">
                 <div className="flex items-center gap-3">
-                    <Heading title={`Edit ${member.name}`} />
+                    <Heading level={1} title={`Edit ${member.name}`} />
                     {member.must_change_password && (
                         <Badge variant="outline" className="text-amber-600 border-amber-400">
                             Must change password

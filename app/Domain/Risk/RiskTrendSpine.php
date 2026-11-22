@@ -3,6 +3,7 @@
 namespace App\Domain\Risk;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 class RiskTrendSpine
@@ -20,6 +21,32 @@ class RiskTrendSpine
         if (! in_array($days, self::ALLOWED_DAYS, strict: true)) {
             throw ValidationException::withMessages(['days' => 'days must be 7, 30, or 90.']);
         }
+    }
+
+    /**
+     * @param  Builder<\Illuminate\Database\Eloquent\Model>  $query
+     * @param  list<string>  $columns
+     * @return array{snapshots: \Illuminate\Database\Eloquent\Collection, days: list<string>, all_time: bool}
+     */
+    public static function resolveSnapshots(Builder $query, CarbonImmutable $windowStart, int $days, array $columns): array
+    {
+        $query->where('snapshot_date', '<=', CarbonImmutable::now()->toDateString());
+        $snapshots = (clone $query)
+            ->where('snapshot_date', '>=', $windowStart->toDateString())
+            ->orderBy('snapshot_date')
+            ->get($columns);
+
+        $allTime = false;
+        if ($snapshots->isEmpty()) {
+            $snapshots = $query->orderBy('snapshot_date')->get($columns);
+            $allTime = $snapshots->isNotEmpty();
+        }
+
+        $dateSpine = $allTime
+            ? $snapshots->map(fn ($snapshot) => $snapshot->snapshot_date->toDateString())->unique()->values()->all()
+            : self::buildDateSpine($windowStart, $days);
+
+        return ['snapshots' => $snapshots, 'days' => $dateSpine, 'all_time' => $allTime];
     }
 
     /**
@@ -43,17 +70,17 @@ class RiskTrendSpine
      *
      * @param  array<string, array{risk_score: int, open_issues: int}>  $indexed
      * @param  list<string>  $dateSpine
-     * @return list<array{date: string, risk_score: int, open_issues: int}>
+     * @return list<array{date: string, risk_score: int|null, open_issues: int|null}>
      */
-    public static function buildSeries(array $indexed, array $dateSpine): array
+    public static function buildSeries(array $indexed, array $dateSpine, bool $missingAsNull = false): array
     {
         $series = [];
 
         foreach ($dateSpine as $date) {
             $series[] = [
                 'date' => $date,
-                'risk_score' => $indexed[$date]['risk_score'] ?? 0,
-                'open_issues' => $indexed[$date]['open_issues'] ?? 0,
+                'risk_score' => $indexed[$date]['risk_score'] ?? ($missingAsNull ? null : 0),
+                'open_issues' => $indexed[$date]['open_issues'] ?? ($missingAsNull ? null : 0),
             ];
         }
 

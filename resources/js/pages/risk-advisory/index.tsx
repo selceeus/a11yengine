@@ -137,6 +137,18 @@ export default function Index({ properties, selectedPropertyId }: PageProps) {
                                                     {property.name}
                                                 </Link>
                                                 <p className="truncate text-xs text-muted-foreground">{property.base_url}</p>
+                                                <button
+                                                    type="button"
+                                                    className="text-sm text-primary underline"
+                                                    aria-expanded={isSelected}
+                                                    aria-controls={isSelected ? 'risk-advisory-details' : undefined}
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        handleSelectProperty(property);
+                                                    }}
+                                                >
+                                                    {isSelected ? 'Hide' : 'Show'} risk priorities for {property.name}
+                                                </button>
                                             </td>
 
                                             <td className="px-4 py-3">
@@ -209,18 +221,21 @@ export default function Index({ properties, selectedPropertyId }: PageProps) {
                 </div>
 
                 {expandedProperty && (
-                    <div className="grid gap-6 lg:grid-cols-2">
+                    <div id="risk-advisory-details" className="grid gap-6 lg:grid-cols-2">
                         <div className="rounded border p-5">
                             <h2 className="mb-4 text-sm font-semibold">
                                 Risk Priorities &mdash; {expandedProperty.name}
                             </h2>
                             <RiskPriorityPanel
+                                key={expandedProperty.id}
                                 propertyId={expandedProperty.id}
+                                onPrioritiesChange={setLivePriorities}
                             />
                         </div>
                         <div className="rounded border p-5">
-                            <h2 className="mb-4 text-sm font-semibold">Priority Risk Map</h2>
+                            <h2 className="mb-4 text-sm font-semibold">Priority Risk by Page</h2>
                             <PriorityRiskMap
+                                key={expandedProperty.id}
                                 siteId={expandedProperty.id}
                                 priorityItems={livePriorities}
                             />

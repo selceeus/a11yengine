@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 import { ExternalLink, Trash2 } from 'lucide-react';
@@ -91,6 +92,7 @@ function statusVariant(status: Scan['status']): 'default' | 'secondary' | 'destr
 }
 
 export default function Index({ scans, properties }: { scans: Scan[]; properties: Property[] }) {
+    const { rememberOpener, restoreFocus } = useDialogFocusReturn();
     const { data, setData, post, processing, errors } = useForm({ property_id: '', target_url: '', scan_journey_id: '' });
     const [scanMode, setScanMode] = useState<'full' | 'single' | 'journey'>('full');
     const [journeys, setJourneys] = useState<ScanJourney[]>([]);
@@ -255,7 +257,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
         });
         const json = await res.json();
 
-        setOverview({
+        setOverview((current) => current.open && current.scanId === scan.id ? {
             open: true,
             scanId: scan.id,
             scanName: scan.property?.name ?? `Scan #${scan.id}`,
@@ -264,7 +266,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
             lighthouseAverages: json.lighthouseAverages,
             pdfStats: json.pdfStats,
             screenReaderViolations: json.screenReaderViolations,
-        });
+        } : current);
     }
 
     return (
@@ -279,7 +281,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                         <Button variant="outline" size="sm" asChild>
                             <Link href="/journeys">Manage Journeys</Link>
                         </Button>
-                        <Button className="cursor-pointer" variant="outline" size="sm" onClick={openScheduleDialog}>Schedule Scan</Button>
+                        <Button className="cursor-pointer" variant="outline" size="sm" onClick={(event) => { rememberOpener(event.currentTarget); openScheduleDialog(); }}>Schedule Scan</Button>
                     </div>
                 </div>
 
@@ -379,24 +381,27 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                     <Accordion type="multiple" defaultValue={firstGroupId !== undefined ? [String(firstGroupId)] : []} className="rounded border divide-y">
                         {propertyGroups.map((group) => (
                             <AccordionItem key={String(group.propertyId)} value={String(group.propertyId)} className="py-2 px-4">
+                                <div className="flex items-center gap-3">
+                                <div className="min-w-0 flex-1">
                                 <AccordionTrigger className="hover:no-underline cursor-pointer">
                                     <div className="flex items-center gap-3 w-full">
                                         <span className="font-medium">{group.propertyName}</span>
-                                        {group.propertyId !== null && (
-                                            <a
-                                                href={PropertyController.show(group.propertyId).url}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className="text-muted-foreground hover:text-primary"
-                                                aria-label={`View ${group.propertyName} property`}
-                                            >
-                                                <ExternalLink className="h-3.5 w-3.5" />
-                                            </a>
-                                        )}
                                         <Badge variant="secondary" className="ml-auto mr-2">
                                             {group.scans.length} {group.scans.length === 1 ? 'scan' : 'scans'}
                                         </Badge>
                                     </div>
                                 </AccordionTrigger>
+                                </div>
+                                {group.propertyId !== null && (
+                                    <a
+                                        href={PropertyController.show(group.propertyId).url}
+                                        className="text-muted-foreground hover:text-primary"
+                                        aria-label={`View ${group.propertyName} property`}
+                                    >
+                                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </a>
+                                )}
+                                </div>
                                 <AccordionContent className="px-4 pb-4">
                                     <div className="rounded border">
                                     <table className="w-full text-sm data-table">
@@ -454,7 +459,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                                                     <td className="px-4 py-3 text-right">
                                                         <div className="flex items-center justify-end gap-3">
                                                             <button
-                                                                onClick={() => openOverview(scan)}
+                                                                onClick={(event) => { rememberOpener(event.currentTarget); openOverview(scan); }}
                                                                 className="text-sm text-primary hover:underline cursor-pointer"
                                                             >
                                                                 Overview
@@ -490,7 +495,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
 
             {/* Overview Dialog */}
             <Dialog open={overview.open} onOpenChange={(open) => { if (!open) setOverview({ open: false }); }}>
-                <DialogContent className="max-w-2xl sm:max-w-2xl">
+                <DialogContent className="max-w-2xl sm:max-w-2xl" onCloseAutoFocus={restoreFocus}>
                     <DialogHeader>
                         <DialogTitle>
                             Overview — {overview.open ? overview.scanName : ''}
@@ -576,7 +581,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
 
             {/* Schedule scan dialog */}
             <Dialog open={scheduleOpen} onOpenChange={(open) => { if (!open) setScheduleOpen(false); }}>
-                <DialogContent className="max-w-md">
+                <DialogContent className="max-w-md" onCloseAutoFocus={restoreFocus}>
                     <DialogHeader>
                         <DialogTitle>Schedule a scan</DialogTitle>
                     </DialogHeader>

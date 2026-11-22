@@ -111,6 +111,7 @@ export default function Notifications({
                                         Save preferences
                                     </Button>
 
+                                    <div role="status">
                                     <Transition
                                         show={recentlySuccessful}
                                         enter="transition ease-in-out"
@@ -122,6 +123,7 @@ export default function Notifications({
                                             Saved.
                                         </p>
                                     </Transition>
+                                    </div>
                                 </div>
                             </>
                         )}

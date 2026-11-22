@@ -32,12 +32,13 @@ export default function Register() {
                                     type="text"
                                     required
                                     autoFocus
-                                    tabIndex={1}
                                     autoComplete="organization"
                                     name="agency_name"
                                     placeholder="Acme Digital"
+                                    aria-invalid={!!errors.agency_name}
+                                    aria-describedby={errors.agency_name ? 'register-agency-error' : undefined}
                                 />
-                                <InputError message={errors.agency_name} />
+                                <InputError id="register-agency-error" role="alert" message={errors.agency_name} />
                             </div>
 
                             <div className="grid gap-2">
@@ -46,14 +47,17 @@ export default function Register() {
                                     id="name"
                                     type="text"
                                     required
-                                    tabIndex={2}
                                     autoComplete="name"
                                     name="name"
                                     placeholder="Full name"
+                                    aria-invalid={!!errors.name}
+                                    aria-describedby={errors.name ? 'register-name-error' : undefined}
                                 />
                                 <InputError
                                     message={errors.name}
                                     className="mt-2"
+                                    id="register-name-error"
+                                    role="alert"
                                 />
                             </div>
 
@@ -63,12 +67,13 @@ export default function Register() {
                                     id="email"
                                     type="email"
                                     required
-                                    tabIndex={3}
                                     autoComplete="email"
                                     name="email"
                                     placeholder="email@example.com"
+                                    aria-invalid={!!errors.email}
+                                    aria-describedby={errors.email ? 'register-email-error' : undefined}
                                 />
-                                <InputError message={errors.email} />
+                                <InputError id="register-email-error" role="alert" message={errors.email} />
                             </div>
 
                             <div className="grid gap-2">
@@ -77,12 +82,13 @@ export default function Register() {
                                     id="password"
                                     type="password"
                                     required
-                                    tabIndex={4}
                                     autoComplete="new-password"
                                     name="password"
                                     placeholder="Password"
+                                    aria-invalid={!!errors.password}
+                                    aria-describedby={errors.password ? 'register-password-error' : undefined}
                                 />
-                                <InputError message={errors.password} />
+                                <InputError id="register-password-error" role="alert" message={errors.password} />
                             </div>
 
                             <div className="grid gap-2">
@@ -93,20 +99,22 @@ export default function Register() {
                                     id="password_confirmation"
                                     type="password"
                                     required
-                                    tabIndex={4}
                                     autoComplete="new-password"
                                     name="password_confirmation"
                                     placeholder="Confirm password"
+                                    aria-invalid={!!errors.password_confirmation}
+                                    aria-describedby={errors.password_confirmation ? 'register-confirmation-error' : undefined}
                                 />
                                 <InputError
                                     message={errors.password_confirmation}
+                                    id="register-confirmation-error"
+                                    role="alert"
                                 />
                             </div>
 
                             <Button
                                 type="submit"
                                 className="mt-2 w-full"
-                                tabIndex={5}
                                 data-test="register-user-button"
                             >
                                 {processing && <Spinner />}
@@ -116,7 +124,7 @@ export default function Register() {
 
                         <div className="text-center text-sm text-muted-foreground">
                             Already have an account?{' '}
-                            <TextLink href={login()} tabIndex={6}>
+                            <TextLink href={login()}>
                                 Log in
                             </TextLink>
                         </div>

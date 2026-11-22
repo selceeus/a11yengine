@@ -21,25 +21,14 @@ class PropertyScanActivityController extends Controller
 
         $windowStart = CarbonImmutable::now()->subDays(29)->startOfDay();
 
-        /** @var array<string, array{scans: int, violations: int}> $byDate */
-        $byDate = $property->scans()
-            ->where('status', ScanStatus::Completed)
-            ->where('completed_at', '>=', $windowStart)
-            ->selectRaw('completed_at::date as day, COUNT(*) as scan_count, SUM(total_violations) as total_violations')
-            ->groupByRaw('completed_at::date')
-            ->orderByRaw('completed_at::date')
-            ->get()
-            ->keyBy('day')
-            ->map(fn ($row) => [
-                'scans' => (int) $row->scan_count,
-                'violations' => (int) ($row->total_violations ?? 0),
-            ])
-            ->toArray();
-
-        $days = ScanActivitySummary::buildDaySpine($byDate, $windowStart);
+        $result = ScanActivitySummary::forQuery(
+            $property->scans()->where('status', ScanStatus::Completed)->getQuery(),
+            $windowStart,
+        );
 
         return response()->json([
-            'days' => $days,
+            'days' => $result['days'],
+            'all_time' => $result['all_time'],
             'generated_at' => now()->toISOString(),
         ]);
     }

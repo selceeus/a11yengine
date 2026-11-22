@@ -25,7 +25,7 @@ export default function Create({ availableRoles }: { availableRoles: Role[] }) {
             <Head title="Add Team Member" />
 
             <div className="flex flex-col gap-8 p-6">
-                <Heading title="Add team member" description="Create a new user and add them directly to your team." />
+                <Heading level={1} title="Add team member" description="Create a new user and add them directly to your team." />
 
                 <div className="max-w-md rounded border bg-card p-6">
                     <Form

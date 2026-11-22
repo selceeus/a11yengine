@@ -3,6 +3,8 @@
 use App\Enums\UserRole;
 use App\Models\Agency;
 use App\Models\Organization;
+use App\Models\Property;
+use App\Models\PropertyRiskSnapshot;
 use App\Models\RiskSnapshot;
 use App\Models\User;
 use App\Models\UserRole as UserRoleModel;
@@ -122,7 +124,100 @@ it('populates snapshot values on the correct date', function (): void {
         ->and($point['open_issues'])->toBe(7);
 });
 
-it('excludes snapshots older than the window', function (): void {
+it('shows all available history when the selected window has no snapshots', function (int $days): void {
+    $olderDate = now()->subDays($days + 10)->toDateString();
+    $newerDate = now()->subDays($days + 1)->toDateString();
+    $property = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->org->id,
+    ]);
+
+    foreach ([$olderDate => 25, $newerDate => 99] as $date => $score) {
+        RiskSnapshot::factory()->create([
+            'agency_id' => $this->agency->id,
+            'organization_id' => $this->org->id,
+            'snapshot_date' => $date,
+            'total_risk_score' => $score,
+            'open_issue_count' => 2,
+        ]);
+        PropertyRiskSnapshot::query()->create([
+            'property_id' => $property->id,
+            'snapshot_date' => $date,
+            'risk_score' => $score,
+            'open_issue_count' => 2,
+            'created_at' => now(),
+        ]);
+    }
+
+    foreach ([
+        ['api.agencies.organizations.risk-trends', $this->agency->id, 'organizations.0.series'],
+        ['api.organizations.risk-trends', $this->org->id, 'series'],
+        ['api.properties.risk-trends', $property->id, 'series'],
+    ] as [$route, $id, $series]) {
+        $response = $this->actingAs($this->user)
+            ->getJson(route($route, $id)."?days={$days}")
+            ->assertOk()
+            ->assertJsonPath('all_time', true)
+            ->assertJsonPath('days', [$olderDate, $newerDate]);
+
+        expect(array_column($response->json($series), 'risk_score'))->toBe([25, 99]);
+    }
+})->with([7, 30, 90]);
+
+it('does not invent zero scores for organizations without snapshots on historical dates', function (): void {
+    $other = Organization::factory()->create(['agency_id' => $this->agency->id]);
+    $dateA = now()->subDays(40)->toDateString();
+    $dateB = now()->subDays(35)->toDateString();
+
+    foreach ([[$this->org, $dateA], [$other, $dateB]] as [$organization, $date]) {
+        RiskSnapshot::factory()->create([
+            'agency_id' => $this->agency->id,
+            'organization_id' => $organization->id,
+            'snapshot_date' => $date,
+            'total_risk_score' => 10,
+            'open_issue_count' => 1,
+        ]);
+    }
+
+    $response = $this->actingAs($this->user)
+        ->getJson(route('api.agencies.organizations.risk-trends', $this->agency->id).'?days=30')
+        ->assertOk()
+        ->assertJsonPath('all_time', true);
+
+    $orgs = collect($response->json('organizations'))->keyBy('id');
+    expect($orgs[$this->org->id]['series'][1]['risk_score'])->toBeNull()
+        ->and($orgs[$other->id]['series'][0]['risk_score'])->toBeNull();
+});
+
+it('distinguishes no property snapshots from a snapshot with a zero score', function (): void {
+    $property = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->org->id,
+    ]);
+
+    $this->actingAs($this->user)
+        ->getJson(route('api.properties.risk-trends', $property->id).'?days=7')
+        ->assertOk()
+        ->assertJsonPath('has_data', false)
+        ->assertJsonPath('all_time', false);
+
+    PropertyRiskSnapshot::query()->create([
+        'property_id' => $property->id,
+        'snapshot_date' => now()->subDays(8)->toDateString(),
+        'risk_score' => 0,
+        'open_issue_count' => 0,
+        'created_at' => now(),
+    ]);
+
+    $this->actingAs($this->user)
+        ->getJson(route('api.properties.risk-trends', $property->id).'?days=7')
+        ->assertOk()
+        ->assertJsonPath('has_data', true)
+        ->assertJsonPath('all_time', true)
+        ->assertJsonPath('series.0.risk_score', 0);
+});
+
+it('excludes older snapshots when the selected window has data', function (): void {
     RiskSnapshot::factory()->create([
         'agency_id' => $this->agency->id,
         'organization_id' => $this->org->id,
@@ -130,10 +225,18 @@ it('excludes snapshots older than the window', function (): void {
         'total_risk_score' => 999,
         'open_issue_count' => 99,
     ]);
+    RiskSnapshot::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->org->id,
+        'snapshot_date' => now()->toDateString(),
+        'total_risk_score' => 0,
+        'open_issue_count' => 0,
+    ]);
 
     $response = $this->actingAs($this->user)
         ->getJson(route('api.agencies.organizations.risk-trends', $this->agency->id).'?days=7')
-        ->assertOk();
+        ->assertOk()
+        ->assertJsonPath('all_time', false);
 
     $org = collect($response->json('organizations'))->firstWhere('id', $this->org->id);
     expect(collect($org['series'])->sum('risk_score'))->toBe(0);

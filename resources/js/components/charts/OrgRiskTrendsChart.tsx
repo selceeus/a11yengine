@@ -4,11 +4,13 @@ import { Line } from 'react-chartjs-2';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { ChartDataTable } from './ChartDataTable';
+import { historyDateScale } from './history-date-scale';
 
 type SeriesPoint = {
     date: string;
-    risk_score: number;
-    open_issues: number;
+    risk_score: number | null;
+    open_issues: number | null;
 };
 
 type OrgSeries = {
@@ -21,6 +23,7 @@ type TrendsData = {
     organizations: OrgSeries[];
     days: string[];
     generated_at: string;
+    all_time: boolean;
 };
 
 export type OrgRiskTrendsChartProps = {
@@ -81,18 +84,24 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
     const noData = !loading && !error && (!data || data.organizations.length === 0);
     const orgs = data?.organizations ?? [];
     const allDates = orgs[0]?.series.map((p) => p.date) ?? [];
+    const chartCaption = data?.all_time ? 'Organisation risk trends — all available history' : 'Organisation risk trends';
 
     const chartData = {
         labels: allDates.map((d) =>
-            new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+            new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
+                month: 'short', day: 'numeric', ...(data?.all_time && { year: 'numeric' }),
+            }),
         ),
         datasets: orgs.map((org, i) => ({
             label: org.name,
-            data: org.series.map((p) => p.risk_score),
+            data: data?.all_time
+                ? org.series.map((p) => ({ x: new Date(p.date + 'T00:00:00').getTime(), y: p.risk_score }))
+                : org.series.map((p) => p.risk_score),
             borderColor: TABLEAU10[i % TABLEAU10.length],
             backgroundColor: 'transparent',
             tension: 0.3,
             pointRadius: 3,
+            spanGaps: data?.all_time,
         })),
     };
 
@@ -103,6 +112,7 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
             legend: { display: true, position: 'bottom' },
             tooltip: {
                 callbacks: {
+                    ...(data?.all_time && { title: (items) => allDates[items[0]?.dataIndex] ?? '' }),
                     label: (item) => {
                         const org = orgs[item.datasetIndex];
                         const pt = org?.series[item.dataIndex];
@@ -112,7 +122,10 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
             },
         },
         scales: {
-            x: { grid: { display: false } },
+            x: {
+                ...(data?.all_time && historyDateScale(allDates.map((date) => new Date(date + 'T00:00:00').getTime()))),
+                grid: { display: false },
+            },
             y: {
                 min: 0,
                 ticks: { color: 'var(--muted-foreground)' as string },
@@ -144,16 +157,29 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
             {loading && <Skeleton className="h-48 w-full rounded" />}
             {error && <p className="text-sm text-destructive">{error}</p>}
             {noData && <p className="text-sm text-muted-foreground">No organisation risk data yet.</p>}
+            {!loading && !error && data?.all_time && (
+                <p className="text-sm text-muted-foreground">No data in the last {window} days. Showing all available history.</p>
+            )}
 
             {!loading && !error && data && data.organizations.length > 0 && (
-                <div className="h-55">
-                    <Line
-                        data={chartData}
-                        options={options}
-                        aria-label="Organisation risk trends – line chart"
-                        role="img"
+                <>
+                    <div className="h-55">
+                        <Line
+                            data={chartData}
+                            options={options}
+                            aria-label={`${chartCaption} – line chart`}
+                            role="img"
+                        />
+                    </div>
+                    <ChartDataTable
+                        caption={chartCaption}
+                        columns={['Organisation', 'Date', 'Risk score', 'Open issues']}
+                        rows={orgs.flatMap((org) => org.series.map((point) => ({
+                            key: `${org.id}-${point.date}`,
+                            cells: [org.name, point.date, point.risk_score ?? 'No snapshot', point.open_issues ?? 'No snapshot'],
+                        })))}
                     />
-                </div>
+                </>
             )}
         </div>
     );

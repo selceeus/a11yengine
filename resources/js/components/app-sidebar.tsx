@@ -149,7 +149,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link href={dashboard()} prefetch aria-label="Dashboard">
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -158,12 +158,14 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
+                <nav aria-label="Primary">
                 <NavMain items={overviewNavItems} label="Overview" />
                 <NavMain items={accountNavItems} label="Account & Access" />
                 <NavMain items={scanningNavItems} label="Scanning & Issues" />
                 <NavMain items={auditNavItems} label="Auditing" />
                 <NavMain items={riskNavItems} label="Risk & Compliance" />
                 <NavMain items={appSettingsNavItems} label="Settings" />
+                </nav>
             </SidebarContent>
 
             <SidebarFooter>

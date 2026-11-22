@@ -139,6 +139,13 @@ function CategoryCard({ category }: { category: { value: string; label: string; 
                 <p className="text-muted-foreground px-5 py-4 text-sm">No email addresses configured.</p>
             ) : (
                 <table className="w-full text-sm data-table">
+                    <thead className="sr-only">
+                        <tr>
+                            <th scope="col">Email address</th>
+                            <th scope="col">Label</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
                     <tbody className="divide-y">
                         {category.routes.map((route) => (
                             <tr key={route.id} className="group">

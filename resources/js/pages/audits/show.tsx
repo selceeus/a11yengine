@@ -104,7 +104,7 @@ function scoreColor(score: number | null) {
 
 export default function Show({ audit, trend }: { audit: Audit; trend: Trend | null }) {
     const isPending = audit.status === 'pending' || audit.status === 'processing';
-    const [tab, setTab] = useState<'details' | 'summary'>('details');
+    const [tab, setTab] = useState<'details' | 'summary'>('summary');
 
     useEffect(() => {
         if (!isPending) return;
@@ -128,31 +128,31 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         <div>
                             <h1 className="text-2xl font-semibold">{audit.title}</h1>
                             {audit.property && (
-                                <p className="text-sm text-muted-foreground">{audit.property.name}</p>
+                                <p className="text-sm">{audit.property.name}</p>
                             )}
                         </div>
                     </div>
 
                     {audit.status === 'completed' && (
                         <div className="flex items-center gap-2">
-                            <a href={`/audits/${audit.id}/export/json`} download>
-                                <Button variant="outline" size="sm">
+                            <Button variant="outline" size="sm" asChild>
+                                <a href={`/audits/${audit.id}/export/json`} download>
                                     <Download className="mr-1.5 h-3.5 w-3.5" />
                                     JSON
-                                </Button>
-                            </a>
-                            <a href={`/audits/${audit.id}/export/csv`} download>
-                                <Button variant="outline" size="sm">
+                                </a>
+                            </Button>
+                            <Button variant="outline" size="sm" asChild>
+                                <a href={`/audits/${audit.id}/export/csv`} download>
                                     <Download className="mr-1.5 h-3.5 w-3.5" />
                                     CSV
-                                </Button>
-                            </a>
-                            <a href={`/audits/${audit.id}/export/pdf`} target="_blank" rel="noopener noreferrer">
-                                <Button variant="outline" size="sm">
+                                </a>
+                            </Button>
+                            <Button variant="outline" size="sm" asChild>
+                                <a href={`/audits/${audit.id}/export/pdf`} target="_blank" rel="noopener noreferrer">
                                     <Download className="mr-1.5 h-3.5 w-3.5" />
-                                    PDF
-                                </Button>
-                            </a>
+                                    PDF <span className="sr-only">(opens in a new tab)</span>
+                                </a>
+                            </Button>
                         </div>
                     )}
                 </div>
@@ -160,9 +160,11 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                 {/* Tabs — only shown for completed audits */}
                 {audit.status === 'completed' && (
                     <div className="flex gap-1 border-b">
-                        {(['details', 'summary'] as const).map((t) => (
+                        {(['summary', 'details'] as const).map((t) => (
                             <button
                                 key={t}
+                                type="button"
+                                aria-pressed={tab === t}
                                 onClick={() => setTab(t)}
                                 className={`px-4 py-2 text-sm font-medium capitalize transition-colors border-b-2 -mb-px ${
                                     tab === t

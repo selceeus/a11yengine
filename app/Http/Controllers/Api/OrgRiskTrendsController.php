@@ -24,13 +24,14 @@ class OrgRiskTrendsController extends Controller
 
         $windowStart = CarbonImmutable::now()->subDays($days - 1)->startOfDay();
 
-        $snapshots = RiskSnapshot::query()
-            ->where('organization_id', $organization->id)
-            ->where('snapshot_date', '>=', $windowStart->toDateString())
-            ->orderBy('snapshot_date')
-            ->get(['snapshot_date', 'total_risk_score', 'open_issue_count']);
-
-        $dateSpine = RiskTrendSpine::buildDateSpine($windowStart, $days);
+        $result = RiskTrendSpine::resolveSnapshots(
+            RiskSnapshot::query()->where('organization_id', $organization->id),
+            $windowStart,
+            $days,
+            ['snapshot_date', 'total_risk_score', 'open_issue_count'],
+        );
+        $snapshots = $result['snapshots'];
+        $dateSpine = $result['days'];
 
         $indexed = [];
         foreach ($snapshots as $snap) {
@@ -56,6 +57,7 @@ class OrgRiskTrendsController extends Controller
             'series' => $series,
             'organizations' => [$orgEntry],
             'days' => $dateSpine,
+            'all_time' => $result['all_time'],
             'generated_at' => now()->toISOString(),
         ]);
     }

@@ -49,12 +49,13 @@ export default function AcceptInvitation({ email, token }: Props) {
                                     type="text"
                                     required
                                     autoFocus
-                                    tabIndex={1}
                                     autoComplete="name"
                                     name="name"
                                     placeholder="Full name"
+                                    aria-invalid={!!errors.name}
+                                    aria-describedby={errors.name ? 'invitation-name-error' : undefined}
                                 />
-                                <InputError message={errors.name} className="mt-2" />
+                                <InputError id="invitation-name-error" role="alert" message={errors.name} className="mt-2" />
                             </div>
 
                             <div className="grid gap-2">
@@ -63,12 +64,13 @@ export default function AcceptInvitation({ email, token }: Props) {
                                     id="password"
                                     type="password"
                                     required
-                                    tabIndex={2}
                                     autoComplete="new-password"
                                     name="password"
                                     placeholder="Password"
+                                    aria-invalid={!!errors.password}
+                                    aria-describedby={errors.password ? 'invitation-password-error' : undefined}
                                 />
-                                <InputError message={errors.password} />
+                                <InputError id="invitation-password-error" role="alert" message={errors.password} />
                             </div>
 
                             <div className="grid gap-2">
@@ -79,18 +81,18 @@ export default function AcceptInvitation({ email, token }: Props) {
                                     id="password_confirmation"
                                     type="password"
                                     required
-                                    tabIndex={3}
                                     autoComplete="new-password"
                                     name="password_confirmation"
                                     placeholder="Confirm password"
+                                    aria-invalid={!!errors.password_confirmation}
+                                    aria-describedby={errors.password_confirmation ? 'invitation-confirmation-error' : undefined}
                                 />
-                                <InputError message={errors.password_confirmation} />
+                                <InputError id="invitation-confirmation-error" role="alert" message={errors.password_confirmation} />
                             </div>
 
                             <Button
                                 type="submit"
                                 className="mt-2 w-full"
-                                tabIndex={4}
                                 data-test="accept-invitation-button"
                             >
                                 {processing && <Spinner />}

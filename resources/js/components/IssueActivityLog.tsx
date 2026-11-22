@@ -142,7 +142,9 @@ export default function IssueActivityLog({ issue, activities, teamMembers }: Iss
                 {/* Compose */}
                 <div className="border-t px-4 py-4">
                     <form onSubmit={submit} className="space-y-2">
+                        <label htmlFor="issue-comment" className="text-sm font-medium">Comment</label>
                         <MentionTextarea
+                            id="issue-comment"
                             value={form.data.body}
                             onChange={(v) => form.setData('body', v)}
                             teamMembers={teamMembers}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, RefreshCw, ShieldAlert, Sparkles, Zap } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
@@ -115,9 +115,10 @@ function sortItems(items: PriorityItem[], key: SortKey, dir: SortDir): PriorityI
 
 export type RiskPriorityPanelProps = {
     propertyId: number;
+    onPrioritiesChange?: (priorities: PriorityItem[]) => void;
 };
 
-export function RiskPriorityPanel({ propertyId }: RiskPriorityPanelProps) {
+export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriorityPanelProps) {
     const [report, setReport] = useState<AdvisoryReport | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [generating, setGenerating] = useState(false);
@@ -130,6 +131,10 @@ export function RiskPriorityPanel({ propertyId }: RiskPriorityPanelProps) {
     const hasResult = report?.status === 'completed';
     const hasFailed = report?.status === 'failed';
     const hasNoData = report !== null && report.status === null;
+
+    useEffect(() => {
+        onPrioritiesChange?.(report?.status === 'completed' ? report.priorities : []);
+    }, [onPrioritiesChange, report]);
 
     const fetchReport = useCallback(
         async (signal?: AbortSignal) => {
@@ -284,46 +289,45 @@ export function RiskPriorityPanel({ propertyId }: RiskPriorityPanelProps) {
                         <thead className="border-b bg-muted/50">
                             <tr className="text-xs text-muted-foreground">
                                 <th
-                                    className="cursor-pointer px-3 py-2.5 text-left font-medium hover:text-foreground"
-                                    onClick={() => handleSort('rank')}
+                                    className="px-3 py-2.5 text-left font-medium"
+                                    aria-sort={sortKey === 'rank' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
                                 >
-                                    # <SortIcon col="rank" />
+                                    <button type="button" onClick={() => handleSort('rank')}>Rank <SortIcon col="rank" /></button>
                                 </th>
                                 <th className="px-3 py-2.5 text-left font-medium">Issue</th>
                                 <th
-                                    className="cursor-pointer px-3 py-2.5 text-left font-medium hover:text-foreground"
-                                    onClick={() => handleSort('severity')}
+                                    className="px-3 py-2.5 text-left font-medium"
+                                    aria-sort={sortKey === 'severity' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
                                 >
-                                    Severity <SortIcon col="severity" />
+                                    <button type="button" onClick={() => handleSort('severity')}>Severity <SortIcon col="severity" /></button>
                                 </th>
                                 <th
-                                    className="cursor-pointer px-3 py-2.5 text-right font-medium hover:text-foreground"
-                                    onClick={() => handleSort('risk_reduction_score')}
+                                    className="px-3 py-2.5 text-right font-medium"
+                                    aria-sort={sortKey === 'risk_reduction_score' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
                                 >
-                                    Risk Reduction <SortIcon col="risk_reduction_score" />
+                                    <button type="button" onClick={() => handleSort('risk_reduction_score')}>Risk Reduction <SortIcon col="risk_reduction_score" /></button>
                                 </th>
                                 <th
-                                    className="cursor-pointer px-3 py-2.5 text-left font-medium hover:text-foreground"
-                                    onClick={() => handleSort('ease_of_remediation')}
+                                    className="px-3 py-2.5 text-left font-medium"
+                                    aria-sort={sortKey === 'ease_of_remediation' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
                                 >
-                                    Ease <SortIcon col="ease_of_remediation" />
+                                    <button type="button" onClick={() => handleSort('ease_of_remediation')}>Ease <SortIcon col="ease_of_remediation" /></button>
                                 </th>
                                 <th className="px-3 py-2.5 text-left font-medium">Impact</th>
                                 <th className="px-3 py-2.5 text-left font-medium">Compliance</th>
                                 <th
-                                    className="cursor-pointer px-3 py-2.5 text-right font-medium hover:text-foreground"
-                                    onClick={() => handleSort('affected_pages')}
+                                    className="px-3 py-2.5 text-right font-medium"
+                                    aria-sort={sortKey === 'affected_pages' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
                                 >
-                                    Pages <SortIcon col="affected_pages" />
+                                    <button type="button" onClick={() => handleSort('affected_pages')}>Pages <SortIcon col="affected_pages" /></button>
                                 </th>
                                 <th className="px-3 py-2.5 text-center font-medium">Quick Win</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
                             {sortedPriorities.map((item) => (
-                                <>
+                                <Fragment key={item.issue_id}>
                                     <tr
-                                        key={item.issue_id}
                                         className="cursor-pointer transition-colors hover:bg-muted/30"
                                         onClick={() =>
                                             setExpandedRationale((prev) => (prev === item.issue_id ? null : item.issue_id))
@@ -335,6 +339,18 @@ export function RiskPriorityPanel({ propertyId }: RiskPriorityPanelProps) {
                                         <td className="px-3 py-2.5">
                                             <p className="font-medium text-foreground">{item.title}</p>
                                             <code className="text-[10px] text-muted-foreground">{item.rule_key}</code>
+                                            <button
+                                                type="button"
+                                                className="block text-primary underline"
+                                                aria-expanded={expandedRationale === item.issue_id}
+                                                aria-controls={expandedRationale === item.issue_id ? `rationale-${item.issue_id}` : undefined}
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    setExpandedRationale((prev) => (prev === item.issue_id ? null : item.issue_id));
+                                                }}
+                                            >
+                                                {expandedRationale === item.issue_id ? 'Hide' : 'Show'} rationale for {item.title}
+                                            </button>
                                         </td>
                                         <td className="px-3 py-2.5">
                                             <Badge variant={severityVariant(item.severity)} className="capitalize text-[10px]">
@@ -378,12 +394,12 @@ export function RiskPriorityPanel({ propertyId }: RiskPriorityPanelProps) {
                                     </tr>
                                     {expandedRationale === item.issue_id && (
                                         <tr key={`${item.issue_id}-rationale`} className="bg-muted/20">
-                                            <td colSpan={9} className="px-4 py-2.5 text-xs italic leading-relaxed text-muted-foreground">
+                                            <td id={`rationale-${item.issue_id}`} colSpan={9} className="px-4 py-2.5 text-xs italic leading-relaxed text-muted-foreground">
                                                 {item.rationale}
                                             </td>
                                         </tr>
                                     )}
-                                </>
+                                </Fragment>
                             ))}
                         </tbody>
                     </table>

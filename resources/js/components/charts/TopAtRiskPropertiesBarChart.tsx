@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Bar } from 'react-chartjs-2';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 
 type Severity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -119,7 +119,8 @@ export function TopAtRiskPropertiesBarChart({ agencyId, organizationId }: TopAtR
     };
 
     return (
-        <div className="w-full" style={{ height: chartHeight }}>
+        <div className="w-full">
+            <div style={{ height: chartHeight }}>
             <Bar
                 data={chartData}
                 options={options}
@@ -127,6 +128,28 @@ export function TopAtRiskPropertiesBarChart({ agencyId, organizationId }: TopAtR
                 role="img"
                 style={{ cursor: 'pointer' }}
             />
+            </div>
+            <table className="mt-4 w-full text-sm">
+                <caption className="text-left font-medium">Top at-risk properties</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" className="text-left">Property</th>
+                        <th scope="col" className="text-right">Risk score</th>
+                        <th scope="col" className="text-right">Open issues</th>
+                        <th scope="col" className="text-left">Highest severity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {items.map((item) => (
+                        <tr key={item.id}>
+                            <td><Link className="underline" href={`/properties/${item.id}`}>{item.name}</Link></td>
+                            <td className="text-right">{item.risk_score}</td>
+                            <td className="text-right">{item.open_issue_count}</td>
+                            <td>{item.highest_severity ?? 'None'}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
         </div>
     );
 }
