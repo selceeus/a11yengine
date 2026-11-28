@@ -186,7 +186,7 @@ export default function Diff({
                         {/* New findings */}
                         <div>
                             <div className="mb-3 flex items-center gap-2">
-                                <h2 className="text-sm font-semibold">New findings</h2>
+                                <h2 className="mb-4 text-sm">New findings</h2>
                                 <Badge variant="destructive">{newFindings.length}</Badge>
                             </div>
                             <FindingsTable
@@ -198,7 +198,7 @@ export default function Diff({
                         {/* Resolved findings */}
                         <div>
                             <div className="mb-3 flex items-center gap-2">
-                                <h2 className="text-sm font-semibold">Resolved findings</h2>
+                                <h2 className="mb-4 text-sm">Resolved findings</h2>
                                 <Badge variant="default">{resolvedFindings.length}</Badge>
                             </div>
                             <FindingsTable

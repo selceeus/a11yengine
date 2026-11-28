@@ -63,7 +63,7 @@ export default function Index({
 
                 {/* Members */}
                 <section>
-                    <h2 className="mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wide">
+                    <h2 className="mb-4 text-sm">
                         Members ({members.length})
                     </h2>
                     <div className="rounded border bg-card">
@@ -114,7 +114,7 @@ export default function Index({
                 {/* Pending Invitations */}
                 {invitations.length > 0 && (
                     <section>
-                        <h2 className="mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wide">
+                        <h2 className="mb-4 text-sm">
                             Pending Invitations ({invitations.length})
                         </h2>
                         <div className="rounded border bg-card">
@@ -144,7 +144,7 @@ export default function Index({
 
                 {/* Invite form */}
                 <section>
-                    <h2 className="mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wide">
+                    <h2 className="mb-4 text-sm">
                         Invite a team member
                     </h2>
                     <div className="max-w-md rounded border bg-card p-6">

@@ -290,7 +290,7 @@ export default function Index({ reports, properties }: PageProps) {
                 {/* Agency reports */}
 
                 <section>
-                    <h2 className="mb-3 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                    <h2 className="mb-4 text-sm">
                         Agency-Wide Reports
                     </h2>
                     <ReportTable rows={agencyReports} />
@@ -298,7 +298,7 @@ export default function Index({ reports, properties }: PageProps) {
 
                 {/* Property reports */}
                 <section>
-                    <h2 className="mb-3 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                    <h2 className="mb-4 text-sm">
                         Property Reports
                     </h2>
                     <ReportTable rows={propertyReports} />

@@ -101,7 +101,7 @@ function CategoryCard({
         <div className="rounded border">
             <div className="flex items-start justify-between border-b px-5 py-4">
                 <div>
-                    <h2 className="text-sm font-semibold">{category.label}</h2>
+                    <h2 className="mb-4 text-sm">{category.label}</h2>
                     <p className="text-muted-foreground mt-0.5 text-xs">{category.description}</p>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => setOpen(!open)}>

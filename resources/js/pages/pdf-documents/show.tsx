@@ -111,7 +111,7 @@ export default function Show({ document }: { document: PdfDocument }) {
                 {document.status === 'completed' && (
                     document.violations.length > 0 ? (
                         <div>
-                            <h2 className="mb-3 text-sm font-semibold">Accessibility Violations</h2>
+                            <h2 className="mb-4 text-sm">Accessibility Violations</h2>
                             <div className="rounded border">
                                 <table className="w-full text-sm data-table">
                                     <caption className="px-4 py-3 text-left text-sm font-medium">

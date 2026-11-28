@@ -128,7 +128,7 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
                     {/* Connected integrations */}
                     {integrations.length > 0 && (
                         <div className="space-y-3">
-                            <h2 className="text-sm font-semibold">Connected</h2>
+                            <h2 className="mb-4 text-sm">Connected</h2>
                             <div role="status" className="sr-only">{testResult?.message}</div>
                             <div className="rounded border">
                                 <table className="w-full text-sm data-table">
@@ -203,7 +203,7 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
 
                     {/* Available providers */}
                     <div className="space-y-3">
-                        <h2 className="text-sm font-semibold">Available</h2>
+                        <h2 className="mb-4 text-sm">Available</h2>
                         <div className="grid grid-cols-4 gap-4 sm:grid-cols-4">
                             {implementedProviders.map((provider) => (
                                 <div
@@ -233,7 +233,7 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
                     {/* Coming soon providers */}
                     {comingSoonProviders.length > 0 && (
                         <div className="space-y-3">
-                            <h2 className="text-sm font-semibold">Coming Soon</h2>
+                            <h2 className="mb-4 text-sm">Coming Soon</h2>
                             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                                 {comingSoonProviders.map((provider) => (
                                     <div

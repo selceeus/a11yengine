@@ -89,7 +89,7 @@ export default function AuditsDashboard({ audits, properties }: { audits: Pagina
                 {/* Score trend chart — uses first audit's property as default */}
                 {audits.data.length > 0 && audits.data[0].property && (
                     <div className="rounded border bg-card p-6">
-                        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                        <h2 className="mb-4 text-sm">
                             Score Trend — {audits.data[0].property.name}
                         </h2>
                         <AuditScoreTrendChart propertyId={audits.data[0].property.id} />

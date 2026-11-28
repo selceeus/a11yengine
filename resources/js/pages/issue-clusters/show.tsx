@@ -118,7 +118,7 @@ export default function Show({ cluster }: PageProps) {
                 {cluster.clusters.length > 0 && (
                     <div className="rounded border">
                         <div className="border-b bg-muted/30 px-4 py-3">
-                            <h2 className="text-sm font-semibold">Identified Clusters</h2>
+                            <h2 className="mb-4 text-sm">Identified Clusters</h2>
                         </div>
                         <div className="divide-y">
                             {cluster.clusters.map((c, i) => (

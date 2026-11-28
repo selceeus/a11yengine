@@ -130,7 +130,7 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                 {/* Recent scans */}
                 {recentScans.length > 0 && (
                     <div>
-                        <h2 className="mb-3 font-medium">Recent Scans</h2>
+                        <h2 className="mb-4 text-sm">Recent Scans</h2>
                         <div className="rounded border">
                             <table className="w-full text-sm data-table">
                                 <thead className="border-b bg-muted/50">
@@ -161,7 +161,7 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                 {/* Properties table */}
                 <div>
                     <div className="mb-3 flex items-center justify-between">
-                        <h2 className="font-medium">Properties</h2>
+                        <h2 className="mb-4 text-sm">Properties</h2>
                         <Button variant="outline" size="sm" asChild>
                             <Link href={PropertyController.create().url}>Add property</Link>
                         </Button>

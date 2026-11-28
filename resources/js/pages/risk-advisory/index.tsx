@@ -223,7 +223,7 @@ export default function Index({ properties, selectedPropertyId }: PageProps) {
                 {expandedProperty && (
                     <div id="risk-advisory-details" className="grid gap-6 lg:grid-cols-2">
                         <div className="rounded border p-5">
-                            <h2 className="mb-4 text-sm font-semibold">
+                            <h2 className="mb-4 text-sm">
                                 Risk Priorities &mdash; {expandedProperty.name}
                             </h2>
                             <RiskPriorityPanel
@@ -233,7 +233,7 @@ export default function Index({ properties, selectedPropertyId }: PageProps) {
                             />
                         </div>
                         <div className="rounded border p-5">
-                            <h2 className="mb-4 text-sm font-semibold">Priority Risk by Page</h2>
+                            <h2 className="mb-4 text-sm">Priority Risk by Page</h2>
                             <PriorityRiskMap
                                 key={expandedProperty.id}
                                 siteId={expandedProperty.id}

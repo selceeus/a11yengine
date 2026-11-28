@@ -131,7 +131,7 @@ export default function Show({ advisory }: PageProps) {
                 {advisory.priorities.length > 0 && (
                     <div className="rounded border">
                         <div className="border-b bg-muted/30 px-4 py-3">
-                            <h2 className="text-sm font-semibold">Prioritized Recommendations</h2>
+                            <h2 className="mb-4 text-sm">Prioritized Recommendations</h2>
                         </div>
                         <table className="w-full text-sm data-table">
                             <thead className="border-b bg-muted/50">

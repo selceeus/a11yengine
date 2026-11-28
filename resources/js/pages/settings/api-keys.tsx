@@ -292,7 +292,7 @@ export default function ApiKeysIndex({ apiKeys, availableScopes, newToken }: Pro
                     {/* WordPress Plugin Integration Guide */}
                     <div className="rounded border">
                         <div className="border-b bg-muted/30 px-4 py-3">
-                            <h2 className="text-sm font-semibold">WordPress Plugin Integration</h2>
+                            <h2 className="mb-4 text-sm">WordPress Plugin Integration</h2>
                             <p className="mt-0.5 text-xs text-muted-foreground">
                                 Use an API key with the <code className="rounded bg-muted px-1 py-0.5 font-mono">wordpress</code> scope to connect the plugin to your properties.
                             </p>

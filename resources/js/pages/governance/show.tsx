@@ -368,7 +368,7 @@ export default function Show({ report }: PageProps) {
                             {/* Executive narrative */}
                             {report.executive_narrative && (
                                 <div className="bg-card p-6 print:border-0 print:p-0 col-span-3">
-                                    <h2 className="mb-3 text-sm">Executive Summary</h2>
+                                    <h2 className="mb-4 text-sm">Executive Summary</h2>
                                     <div className="space-y-3 leading-relaxed whitespace-pre-line">
                                         <p>{report.executive_narrative}</p>
                                     </div>
@@ -378,7 +378,7 @@ export default function Show({ report }: PageProps) {
                         {/* WCAG compliance grid */}
                         {Object.keys(report.compliance_status ?? {}).length > 0 && (
                             <div className="bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold">WCAG Compliance</h2>
+                                <h2 className="mb-4 text-sm">WCAG Compliance</h2>
                                 <div className="grid gap-4 sm:grid-cols-3">
                                     {wcagLevels.map((level) => {
                                         const data = report.compliance_status[level] ?? {};
@@ -406,7 +406,7 @@ export default function Show({ report }: PageProps) {
                         {/* Risk trend chart */}
                         {report.risk_trend.length > 0 && (
                             <div className="bg-card p-6 print:border-0 print:p-0">
-                                <h2 className="mb-4 text-sm font-semibold">Risk Score Trend</h2>
+                                <h2 className="mb-4 text-sm">Risk Score Trend</h2>
                                 <RiskTrendMiniChart data={report.risk_trend} />
                             </div>
                         )}
@@ -487,7 +487,7 @@ export default function Show({ report }: PageProps) {
                             {/* Severity breakdown */}
                             {severities.length > 0 && (
                                 <div className="bg-card p-6">
-                                    <h2 className="mb-4 text-sm font-semibold">Severity Breakdown</h2>
+                                    <h2 className="mb-4 text-sm">Severity Breakdown</h2>
                                     <div className="space-y-3">
                                         {severities.map((sev) => {
                                             const data = report.severity_breakdown[sev] ?? {};
@@ -528,7 +528,7 @@ export default function Show({ report }: PageProps) {
                             {/* Remediation progress */}
                             {Object.keys(report.remediation_progress ?? {}).length > 0 && (
                                 <div className="bg-card p-6">
-                                    <h2 className="mb-4 text-sm font-semibold">Remediation Progress</h2>
+                                    <h2 className="mb-4 text-sm">Remediation Progress</h2>
                                     <div className="space-y-3">
                                         {Object.entries(report.remediation_progress).map(([sev, data]) => {
                                             const rate = data.rate ?? 0;
@@ -558,7 +558,7 @@ export default function Show({ report }: PageProps) {
                         {/* WCAG compliance grid */}
                         {Object.keys(report.compliance_status ?? {}).length > 0 && (
                             <div className="bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold">WCAG Compliance</h2>
+                                <h2 className="mb-4 text-sm">WCAG Compliance</h2>
                                 <div className="grid gap-4 sm:grid-cols-3">
                                     {wcagLevels.map((level) => {
                                         const data = report.compliance_status[level] ?? {};

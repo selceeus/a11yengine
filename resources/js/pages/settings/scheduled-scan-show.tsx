@@ -256,7 +256,7 @@ export default function ScheduledScanShow({
 
                 {/* Recent scans */}
                 <div>
-                    <h2 className="mb-3 text-base font-semibold">Recent Scans</h2>
+                    <h2 className="mb-4 text-sm">Recent Scans</h2>
 
                     {recentScans.length === 0 ? (
                         <div className="rounded border px-6 py-10 text-center text-sm text-muted-foreground">

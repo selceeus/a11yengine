@@ -284,7 +284,7 @@ export default function Show({ issue, assignableUsers, teamMembers }: { issue: I
 
                 {/* Findings */}
                 <div>
-                    <h2 className="mb-3 font-medium">Recent findings</h2>
+                    <h2 className="mb-4 font-sm">Recent findings</h2>
                     <div className="rounded border">
                         <table className="w-full text-sm data-table">
                             <thead className="border-b bg-muted/50">
@@ -345,7 +345,7 @@ export default function Show({ issue, assignableUsers, teamMembers }: { issue: I
 
                 {/* Remediation Guide */}
                 <div>
-                    <h2 className="mb-3 font-medium">Remediation Guide</h2>
+                    <h2 className="mb-4 text-sm">Remediation Guide</h2>
 
                     {/* Not yet generated */}
                     {!issue.ai_remediation_status && (

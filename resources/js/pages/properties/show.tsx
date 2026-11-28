@@ -346,7 +346,7 @@ export default function Show({
                 <div className="grid gap-4 sm:grid-cols-3">
                     {/* Col 1: Property meta */}
                     <div className="rounded border bg-card p-4">
-                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Property</h2>
+                        <h2 className="mb-4 text-sm">Property</h2>
                         <dl className="space-y-2 text-sm">
                             <div className="flex items-center justify-between gap-2">
                                 <dt className="text-muted-foreground">Organisation</dt>
@@ -384,7 +384,7 @@ export default function Show({
                     {/* Col 2: Experience Score */}
                     <div className="rounded border bg-card p-4">
                         <div className="mb-3 flex items-center justify-between">
-                            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Experience Score</h2>
+                            <h2 className="mb-4 text-sm">Experience Score</h2>
                             {experienceScoreDelta !== null && (
                                 <span
                                     className={`text-xs font-medium tabular-nums ${
@@ -414,7 +414,7 @@ export default function Show({
 
                     {/* Col 3: Lighthouse averages (compact list) */}
                     <div className="rounded border bg-card p-4">
-                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lighthouse averages</h2>
+                        <h2 className="mb-4 text-sm">Lighthouse averages</h2>
                         {lighthouseAverages ? (
                             <div className="space-y-2.5">
                                 {(
@@ -457,7 +457,7 @@ export default function Show({
                 {severityBreakdown.length > 0 && (
                     <div className="grid gap-3 sm:grid-cols-2">
                         <div className="rounded border p-3">
-                            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Violations by Severity (Avg)</h2>
+                            <h2 className="mb-4 text-sm">Violations by Severity (Avg)</h2>
                             <div className="space-y-6">
                                 {severityBreakdown.map((row) => {
                                     const total = severityBreakdown.reduce((s, r) => s + r.count, 0);
@@ -482,7 +482,7 @@ export default function Show({
                             </div>
                         </div>
                         <div className="rounded border p-3">
-                            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Top Violated Rules (Avg)</h2>
+                            <h2 className="mb-4 text-sm">Top Violated Rules (Avg)</h2>
                             <ol className="space-y-1">
                                 {Object.entries(topRules).map(([rule, count], i) => (
                                     <li key={rule} className="flex items-center gap-2 text-xs">
@@ -545,7 +545,7 @@ export default function Show({
                 {/* Recent scans */}
                 <div className="rounded border">
                     <div className="flex items-center justify-between border-b px-4 py-3">
-                        <h2 className="text-sm font-semibold">Recent scans</h2>
+                        <h2 className="mb-4 text-sm">Recent scans</h2>
                         <div className="flex items-center gap-3">
                             {scheduledScan ? (
                             <div className="flex items-center gap-3 text-sm text-muted-foreground">

@@ -224,7 +224,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                                 )}
                             </div>
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Executive Summary</h2>
+                                <h2 className="mb-3 text-sm">Executive Summary</h2>
                                 <div className="space-y-2 text-sm leading-relaxed">
                                     {(audit.executive_summary ?? '').split(/\n{2,}/).map((para, i) => (
                                         <p key={i}>{para}</p>
@@ -236,7 +236,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* Statistics */}
                         {audit.summary_statistics && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Summary Statistics</h2>
+                                <h2 className="mb-4 text-sm ">Summary Statistics</h2>
                                 <div className="grid grid-cols-5 gap-3 text-center">
                                     {(
                                         [
@@ -259,7 +259,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* WCAG Compliance */}
                         {audit.compliance_status && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">WCAG Compliance</h2>
+                                <h2 className="mb-4 text-sm ">WCAG Compliance</h2>
                                 <div className="grid grid-cols-3 gap-4">
                                     {(
                                         [
@@ -286,7 +286,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* Top 5 Critical Risks */}
                         {audit.top_risks && audit.top_risks.length > 0 && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Top 5 Critical Issues</h2>
+                                <h2 className="mb-4 text-sm ">Top 5 Critical Issues</h2>
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-sm data-table">
                                         <thead className="border-b text-xs text-muted-foreground">
@@ -319,7 +319,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* Score Trend Chart */}
                         {audit.property && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Score Trend</h2>
+                                <h2 className="mb-4 text-sm ">Score Trend</h2>
                                 <AuditScoreTrendChart propertyId={audit.property.id} />
                             </div>
                         )}
@@ -339,7 +339,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                                 <span className="text-xs text-muted-foreground">out of 100</span>
                             </div>
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Executive Summary</h2>
+                                <h2 className="mb-3 text-sm ">Executive Summary</h2>
                                 <div className="space-y-2 text-sm leading-relaxed">
                                     {(audit.executive_summary ?? '').split(/\n{2,}/).map((para, i) => (
                                         <p key={i}>{para}</p>
@@ -351,7 +351,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* Statistics */}
                         {audit.summary_statistics && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Summary Statistics</h2>
+                                <h2 className="mb-4 text-sm ">Summary Statistics</h2>
                                 <div className="grid grid-cols-5 gap-3 text-center">
                                     {(
                                         [
@@ -374,7 +374,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* Compliance Status */}
                         {audit.compliance_status && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">WCAG Compliance</h2>
+                                <h2 className="mb-4 text-sm ">WCAG Compliance</h2>
                                 <div className="grid grid-cols-3 gap-4">
                                     {(
                                         [
@@ -401,7 +401,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* Top Risks */}
                         {audit.top_risks && audit.top_risks.length > 0 && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Top Risks</h2>
+                                <h2 className="mb-4 text-sm ">Top Risks</h2>
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-sm data-table">
                                         <thead className="border-b text-xs text-muted-foreground">
@@ -436,7 +436,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* Issue Details */}
                         {audit.issue_details && audit.issue_details.length > 0 && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Issue Details</h2>
+                                <h2 className="mb-4 text-sm ">Issue Details</h2>
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-sm data-table">
                                         <thead className="border-b text-xs text-muted-foreground">
@@ -471,7 +471,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         {/* Remediations */}
                         {audit.remediations && audit.remediations.length > 0 && (
                             <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Remediations</h2>
+                                <h2 className="mb-4 text-sm ">Remediations</h2>
                                 <div className="flex flex-col gap-4">
                                     {audit.remediations.map((rem, i) => (
                                         <div key={i} className="rounded border p-4">
@@ -503,7 +503,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                             <div className="rounded border bg-card p-6">
                                 <div className="mb-4 flex items-center gap-2">
                                     <Scale className="h-4 w-4 text-muted-foreground" />
-                                    <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Legal Precedents</h2>
+                                    <h2 className="text-sm ">Legal Precedents</h2>
                                 </div>
                                 <div className="space-y-3">
                                     {audit.legal_precedents.map((prec, i) => (

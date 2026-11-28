@@ -287,7 +287,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
 
                 {/* Trigger form */}
                 <div className="rounded border bg-card p-6">
-                    <h2 className="mb-4 text-base font-semibold">Run a new scan</h2>
+                    <h2 className="mb-4 text-sm">Run a new scan</h2>
 
                     <form onSubmit={submit} className="flex flex-wrap items-end gap-4">
                         <div className="flex flex-col gap-1.5">
