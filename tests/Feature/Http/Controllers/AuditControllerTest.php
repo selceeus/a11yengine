@@ -246,3 +246,56 @@ it('only returns completed audits from own agency on the dashboard', function ()
         ->assertOk()
         ->assertInertia(fn ($page) => $page->has('audits.data', 2));
 });
+
+it('filters dashboard audits by property before pagination and preserves the filter', function (): void {
+    $otherProperty = Property::factory()->for($this->agency)->for($this->organization)->create();
+    Audit::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->completed()
+        ->count(13)
+        ->create();
+    Audit::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($otherProperty)
+        ->completed()
+        ->create();
+
+    $this->get(route('audits.dashboard', ['property_id' => $this->property->id]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('selectedPropertyId', $this->property->id)
+            ->where('audits.total', 13)
+            ->has('audits.data', 12)
+            ->where('audits.data.0.property.id', $this->property->id)
+            ->where('audits.last_page', 2)
+            ->where('audits.next_page_url', fn (string $url) => str_contains($url, 'property_id='.$this->property->id))
+        );
+
+    $this->get(route('audits.dashboard', ['property_id' => $this->property->id, 'page' => 2]))
+        ->assertInertia(fn ($page) => $page
+            ->has('audits.data', 1)
+            ->where('audits.data.0.property.id', $this->property->id)
+        );
+
+    $this->get(route('audits.dashboard'))
+        ->assertInertia(fn ($page) => $page
+            ->where('selectedPropertyId', null)
+            ->where('audits.total', 14)
+        );
+
+    $this->get(route('audits.dashboard', ['property_id' => $otherProperty->id]))
+        ->assertInertia(fn ($page) => $page
+            ->where('audits.total', 1)
+            ->where('audits.data.0.property.id', $otherProperty->id)
+        );
+
+    $emptyProperty = Property::factory()->for($this->agency)->for($this->organization)->create();
+    $this->get(route('audits.dashboard', ['property_id' => $emptyProperty->id]))
+        ->assertInertia(fn ($page) => $page
+            ->where('selectedPropertyId', $emptyProperty->id)
+            ->has('audits.data', 0)
+        );
+});

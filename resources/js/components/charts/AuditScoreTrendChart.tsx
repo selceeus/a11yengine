@@ -98,6 +98,7 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
     const options: ChartOptions<'line'> = {
         responsive: true,
         maintainAspectRatio: true,
+        aspectRatio: 3,
         plugins: {
             legend: { display: false },
             tooltip: {
@@ -148,7 +149,7 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
             </div>
 
             {data?.all_time && (
-                <p className="text-sm ">No audits in the last {days} days. Showing all available history.</p>
+                <p className="text-sm">No audits in the last {days} days. Showing all available history.</p>
             )}
             {!hasEnoughData ? (
                 <p className="py-10 text-center text-sm text-muted-foreground">Not enough audit history to show a trend.</p>

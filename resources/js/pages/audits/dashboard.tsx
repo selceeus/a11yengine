@@ -39,7 +39,7 @@ function scoreColor(score: number | null) {
     return 'bg-red-100 text-red-800';
 }
 
-export default function AuditsDashboard({ audits, properties }: { audits: PaginatedAudits; properties: Property[] }) {
+export default function AuditsDashboard({ audits, properties, selectedPropertyId }: { audits: PaginatedAudits; properties: Property[]; selectedPropertyId: number | null }) {
     function filterByProperty(propertyId: string) {
         router.get(
             '/audits/dashboard',
@@ -69,16 +69,20 @@ export default function AuditsDashboard({ audits, properties }: { audits: Pagina
                 {properties.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                         <button
+                            type="button"
+                            aria-pressed={selectedPropertyId === null}
                             onClick={() => filterByProperty('')}
-                            className="rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted"
+                            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${selectedPropertyId === null ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
                         >
                             All properties
                         </button>
                         {properties.map((p) => (
                             <button
                                 key={p.id}
+                                type="button"
+                                aria-pressed={selectedPropertyId === p.id}
                                 onClick={() => filterByProperty(String(p.id))}
-                                className="rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted"
+                                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${selectedPropertyId === p.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
                             >
                                 {p.name}
                             </button>

@@ -5,6 +5,61 @@ const test = require('node:test');
 const esbuild = require('esbuild');
 const { chromium } = require('../crawler/node_modules/playwright');
 
+test('audit trend chart renders at half the default chart height', async () => {
+    const root = path.resolve(__dirname, '..');
+    const bundle = await esbuild.build({
+        stdin: {
+            contents: `
+                import React from 'react';
+                import { createRoot } from 'react-dom/client';
+                import './resources/js/lib/chartSetup';
+                import { AuditScoreTrendChart } from './resources/js/components/charts/AuditScoreTrendChart';
+                window.fetch = async () => new Response(JSON.stringify({
+                    history: [
+                        {id: 1, title: 'First', overall_score: 70, generated_at: '2025-01-01T00:00:00'},
+                        {id: 2, title: 'Second', overall_score: 80, generated_at: '2025-01-02T00:00:00'},
+                    ],
+                    audit_count: 2,
+                    all_time: false,
+                }), {status: 200, headers: {'Content-Type': 'application/json'}});
+                createRoot(document.getElementById('root')).render(<AuditScoreTrendChart propertyId={1} />);
+            `,
+            resolveDir: root,
+            loader: 'tsx',
+        },
+        alias: { '@': path.join(root, 'resources', 'js') },
+        bundle: true,
+        write: false,
+        format: 'iife',
+    });
+    const server = http.createServer((request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end(`<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    let browser;
+    try {
+        browser = await chromium.launch({ headless: true });
+        const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+        await page.goto(`http://127.0.0.1:${server.address().port}`);
+        const canvas = page.locator('canvas');
+        await canvas.waitFor();
+        for (const width of [800, 400]) {
+            await page.setViewportSize({ width, height: 600 });
+            await page.waitForFunction(() => {
+                const canvas = document.querySelector('canvas');
+                return canvas && Math.abs(canvas.getBoundingClientRect().width / canvas.getBoundingClientRect().height - 4) < 0.02;
+            });
+        }
+        assert.equal(await page.getByRole('table', { name: 'Audit scores in the last 30 days' }).isVisible(), true);
+    } finally {
+        if (browser) await browser.close();
+        await new Promise((resolve, reject) =>
+            server.close((error) => (error ? reject(error) : resolve())),
+        );
+    }
+});
+
 test('chart data tables expose the plotted values and tooltip details', async () => {
     const root = path.resolve(__dirname, '..');
     const bundle = await esbuild.build({

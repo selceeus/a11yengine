@@ -123,7 +123,7 @@ const appSettingsNavItems: NavItem[] = [
         icon: Mail,
     },
     {
-        title: 'Notification Webhooks',
+        title: 'Webhooks',
         href: notificationWebhookRoutesIndex(),
         icon: Webhook,
     },

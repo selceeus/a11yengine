@@ -81,13 +81,16 @@ class AuditController extends Controller
         ]);
     }
 
-    public function dashboard(): InertiaResponse
+    public function dashboard(Request $request): InertiaResponse
     {
         $this->authorize('viewAny', Audit::class);
+
+        $propertyId = $request->filled('property_id') ? $request->integer('property_id') : null;
 
         $audits = Audit::query()
             ->with('property:id,name')
             ->where('status', AuditStatus::Completed)
+            ->when($propertyId !== null, fn ($query) => $query->where('property_id', $propertyId))
             ->latest('generated_at')
             ->paginate(12)
             ->withQueryString();
@@ -109,6 +112,7 @@ class AuditController extends Controller
         return Inertia::render('audits/dashboard', [
             'audits' => $auditsWithTrend,
             'properties' => $properties,
+            'selectedPropertyId' => $propertyId,
         ]);
     }
 
