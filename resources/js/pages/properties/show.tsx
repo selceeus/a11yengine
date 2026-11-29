@@ -312,7 +312,7 @@ export default function Show({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={property.name} />
 
-            <div className="flex flex-col gap-6 p-6">
+            <div className="flex flex-col gap-4 p-6">
                 {/* Header */}
                 <div className="flex items-start justify-between">
                     <div className="space-y-1">
@@ -345,7 +345,7 @@ export default function Show({
                 {/* Scores & Metadata — 3-column grid */}
                 <div className="grid gap-4 sm:grid-cols-3">
                     {/* Col 1: Property meta */}
-                    <div className="rounded border bg-card p-4">
+                    <div className="bg-card p-4">
                         <h2 className="mb-4 text-sm">Property</h2>
                         <dl className="space-y-2 text-sm">
                             <div className="flex items-center justify-between gap-2">
@@ -382,7 +382,7 @@ export default function Show({
                     </div>
 
                     {/* Col 2: Experience Score */}
-                    <div className="rounded border bg-card p-4">
+                    <div className="bg-card p-4">
                         <div className="mb-3 flex items-center justify-between">
                             <h2 className="mb-4 text-sm">Experience Score</h2>
                             {experienceScoreDelta !== null && (
@@ -413,7 +413,7 @@ export default function Show({
                     </div>
 
                     {/* Col 3: Lighthouse averages (compact list) */}
-                    <div className="rounded border bg-card p-4">
+                    <div className="bg-card p-4">
                         <h2 className="mb-4 text-sm">Lighthouse averages</h2>
                         {lighthouseAverages ? (
                             <div className="space-y-2.5">
@@ -439,8 +439,8 @@ export default function Show({
                                     return (
                                         <div key={label} className="flex items-center gap-3 text-xs">
                                             <span className="w-24 shrink-0 text-muted-foreground">{label}</span>
-                                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                                                <div className={`h-1.5 rounded-full ${colour}`} style={{ width: `${pct}%` }} />
+                                            <div className="h-1.5 flex-1 overflow-hidden  bg-muted">
+                                                <div className={`h-1.5  ${colour}`} style={{ width: `${pct}%` }} />
                                             </div>
                                             <span className={`w-6 shrink-0 text-right font-medium tabular-nums ${textColour}`}>{score ?? '—'}</span>
                                         </div>
@@ -455,8 +455,8 @@ export default function Show({
 
                 {/* Violations by severity & top rules */}
                 {severityBreakdown.length > 0 && (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="rounded border p-3">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="bg-card p-4">
                             <h2 className="mb-4 text-sm">Violations by Severity (Avg)</h2>
                             <div className="space-y-6">
                                 {severityBreakdown.map((row) => {
@@ -470,9 +470,9 @@ export default function Show({
                                                     {row.count} ({pct}%)
                                                 </span>
                                             </div>
-                                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                            <div className="h-1.5 w-full overflow-hidden  bg-muted">
                                                 <div
-                                                    className={`h-1.5 rounded-full ${SEVERITY_COLOURS[row.severity]}`}
+                                                    className={`h-1.5  ${SEVERITY_COLOURS[row.severity]}`}
                                                     style={{ width: `${pct}%` }}
                                                 />
                                             </div>
@@ -481,7 +481,7 @@ export default function Show({
                                 })}
                             </div>
                         </div>
-                        <div className="rounded border p-3">
+                        <div className="bg-card p-4">
                             <h2 className="mb-4 text-sm">Top Violated Rules (Avg)</h2>
                             <ol className="space-y-1">
                                 {Object.entries(topRules).map(([rule, count], i) => (
@@ -543,7 +543,7 @@ export default function Show({
                 </Card>
 
                 {/* Recent scans */}
-                <div className="rounded border">
+                <div className="border">
                     <div className="flex items-center justify-between border-b px-4 py-3">
                         <h2 className="mb-4 text-sm">Recent scans</h2>
                         <div className="flex items-center gap-3">
@@ -633,9 +633,9 @@ export default function Show({
                                                             {Math.round((scan.pages_scanned / scan.pages_discovered) * 100)}%
                                                         </span>
                                                     </div>
-                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                                    <div className="h-1.5 w-full overflow-hidden  bg-muted">
                                                         <div
-                                                            className="h-full rounded-full bg-primary transition-all"
+                                                            className="h-full  bg-primary transition-all"
                                                             style={{ width: `${Math.round((scan.pages_scanned / scan.pages_discovered) * 100)}%` }}
                                                         />
                                                     </div>
@@ -735,9 +735,9 @@ export default function Show({
                                                             {row.count} ({pct}%)
                                                         </span>
                                                     </div>
-                                                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                                                    <div className="h-2 w-full overflow-hidden  bg-muted">
                                                         <div
-                                                            className={`h-2 rounded-full ${SEVERITY_COLOURS[row.severity]}`}
+                                                            className={`h-2  ${SEVERITY_COLOURS[row.severity]}`}
                                                             style={{ width: `${pct}%` }}
                                                         />
                                                     </div>
@@ -850,7 +850,7 @@ export default function Show({
                                         value={scheduleTime}
                                         onChange={(e) => setScheduleTime(e.target.value)}
                                         required
-                                        className="flex h-9 w-full rounded border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                        className="flex h-9 w-full border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                     />
                                 </div>
                             </div>
@@ -866,7 +866,7 @@ export default function Show({
                                     value={scheduleAt}
                                     onChange={(e) => setScheduleAt(e.target.value)}
                                     required
-                                    className="flex h-9 w-full rounded border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                    className="flex h-9 w-full border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                 />
                             </div>
                         )}
@@ -945,14 +945,14 @@ function GaugeCard({ label, score }: { label: string; score: number | null }) {
         'text-red-600';
 
     return (
-        <div className="flex flex-col gap-2 rounded border bg-card p-4">
+        <div className="flex flex-col gap-2 bg-card p-4">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className={`text-2xl font-bold tabular-nums leading-none ${textColour}`}>
                 {score ?? '—'}
             </p>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-2 w-full overflow-hidden  bg-muted">
                 <div
-                    className={`h-2 rounded-full transition-all ${barColour}`}
+                    className={`h-2  transition-all ${barColour}`}
                     style={{ width: `${pct}%` }}
                 />
             </div>

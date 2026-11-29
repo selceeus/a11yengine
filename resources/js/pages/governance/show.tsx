@@ -161,7 +161,8 @@ function RiskTrendMiniChart({ data }: { data: RiskTrendPoint[] }) {
 
     const options: ChartOptions<'line'> = {
         responsive: true,
-        maintainAspectRatio: true,
+        maintainAspectRatio: false,
+        aspectRatio: 3,
         plugins: {
             legend: { display: false },
             tooltip: {
@@ -237,9 +238,9 @@ export default function Show({ report }: PageProps) {
                             <ArrowLeft className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="font-semibold">{scopeLabel}</h1>
-                            <h2>Governance Report</h2>
-                            <p className="text-sm">
+                            <h1 className="mb-4 font-bold">{scopeLabel}</h1>
+                            <h2 className="mb-4">Governance Report</h2>
+                            <p>
                                 Period: {report.period_from} &rarr; {report.period_to}
                                 {report.is_scheduled && (
                                     <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs">scheduled</span>

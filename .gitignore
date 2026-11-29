@@ -39,3 +39,4 @@ yarn-error.log
 bash.exe.stackdump
 .github
 .vscode
+/tests

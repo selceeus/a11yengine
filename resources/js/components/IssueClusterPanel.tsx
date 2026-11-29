@@ -7,11 +7,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 
 type ClusterItem = {
-    id: number;
-    name: string;
-    component: string;
+    cluster_name: string;
+    common_component: string | null;
     priority: 'high' | 'medium' | 'low';
-    severity: 'critical' | 'serious' | 'moderate' | 'minor';
+    severity: 'critical' | 'high' | 'medium' | 'low' | 'serious' | 'moderate' | 'minor';
     wcag_categories: string[];
     recommended_fix: string;
     ai_notes: string;
@@ -41,6 +40,8 @@ const CLUSTER_HUES = [
     'border-l-indigo-500',
 ] as const;
 
+const PRIORITY_ORDER: string[] = ['high', 'medium', 'low'];
+
 function getCsrfToken(): string {
     return (document.head.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
 }
@@ -49,8 +50,10 @@ function severityVariant(s: string): 'default' | 'secondary' | 'destructive' | '
     switch (s) {
         case 'critical':
             return 'destructive';
+        case 'high':
         case 'serious':
             return 'default';
+        case 'medium':
         case 'moderate':
             return 'secondary';
         default:
@@ -83,6 +86,10 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
     const hasResult = report?.status === 'completed';
     const hasFailed = report?.status === 'failed';
     const hasNoData = report !== null && report.status === null;
+    const clustersByPriority = Object.groupBy(
+        (report?.clusters ?? []).map((cluster, index) => ({ cluster, index })),
+        ({ cluster }) => cluster.priority,
+    );
 
     const fetchReport = useCallback(
         async (signal?: AbortSignal) => {
@@ -162,9 +169,9 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
         <div className="space-y-4">
             <div className="flex items-center justify-between">
                 <div>
-                    <h3 className="text-sm font-semibold">Issue Clusters</h3>
+                    <h3 className="mb-4">Issue Clusters</h3>
                     {hasResult && report.generated_at && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="mb-4">
                             {report.total_clusters} clusters &middot; {report.open_issues_analyzed} issues analysed &middot;{' '}
                             {new Date(report.generated_at).toLocaleDateString()}
                         </p>
@@ -205,56 +212,70 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
             )}
 
             {hasResult && report.clusters.length > 0 && (
-                <div className="space-y-3">
-                    {report.clusters.map((cluster, idx) => (
-                        <div
-                            key={cluster.id}
-                            className={`rounded border border-l-4 bg-card p-4 shadow-sm ${CLUSTER_HUES[idx % CLUSTER_HUES.length]}`}
-                        >
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-medium">{cluster.name}</p>
-                                    <p className="text-xs text-muted-foreground">{cluster.component}</p>
-                                </div>
-                                <div className="flex flex-shrink-0 items-center gap-1.5">
-                                    <Badge variant={severityVariant(cluster.severity)} className="text-xs">
-                                        {cluster.severity}
-                                    </Badge>
-                                    <Badge variant={priorityVariant(cluster.priority)} className="text-xs">
-                                        {cluster.priority} priority
-                                    </Badge>
-                                </div>
-                            </div>
+                <div className="@container space-y-6">
+                    {Object.entries(clustersByPriority)
+                        .toSorted(([a], [b]) => PRIORITY_ORDER.indexOf(a) - PRIORITY_ORDER.indexOf(b))
+                        .map(([priority, clusters]) => (
+                            <section key={priority} className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3 @5xl:grid-cols-3">
+                                <h4 className="col-span-full font-semibold capitalize">{priority} priority</h4>
+                                {clusters.map(({ cluster, index }) => (
+                                    <article
+                                        key={index}
+                                        className={`min-w-0 rounded border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]`}
+                                    >
+                                        <div className="flex items-start flex-col gap-2">
+                                            <div className="mb-4 flex items-center gap-2">
+                                                <Badge variant={severityVariant(cluster.severity)}>
+                                                    {cluster.severity}
+                                                </Badge>
+                                                <Badge variant={priorityVariant(cluster.priority)}>
+                                                    {cluster.priority} priority
+                                                </Badge>
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <h5 className="mb-4 font-bold">{cluster.cluster_name}</h5>
+                                                {cluster.common_component && (
+                                                    <p className="mb-4">{cluster.common_component}</p>
+                                                )}
+                                            </div>
+                                        </div>
 
-                            {cluster.recommended_fix && (
-                                <p className="mt-2 text-xs leading-relaxed text-foreground">
-                                    <span className="font-medium">Fix: </span>
-                                    {cluster.recommended_fix}
-                                </p>
-                            )}
+                                        {cluster.recommended_fix && (
+                                            <p className="mt-4">
+                                                <p className="mb-4 font-bold">Fix: </p>
+                                                {cluster.recommended_fix}
+                                            </p>
+                                        )}
 
-                            {cluster.ai_notes && (
-                                <p className="mt-1 text-xs italic leading-relaxed text-muted-foreground">{cluster.ai_notes}</p>
-                            )}
+                                        {cluster.ai_notes && (
+                                            <div className="my-4">
+                                                <p className="mb-4 font-bold">Notes: </p>
+                                                <p className=" italic ">{cluster.ai_notes}</p>
+                                            </div>
+                                        )}
 
-                            {cluster.wcag_categories.length > 0 && (
-                                <div className="mt-2 flex flex-wrap gap-1">
-                                    {cluster.wcag_categories.map((cat) => (
-                                        <span
-                                            key={cat}
-                                            className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
-                                        >
-                                            {cat}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
+                                        {cluster.wcag_categories.length > 0 && (
+                                            <div className="mb-4 gap-4 flex flex-wrap">
+                                                <p className="my-2 font-bold">WCAG Categories: </p>
+                                                {cluster.wcag_categories.map((cat) => (
+                                                    <span
+                                                        key={cat}
+                                                        className="inline-flex items-center rounded bg-muted px-3 text-[14px]"
+                                                    >
+                                                        {cat}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
 
-                            <p className="mt-2 text-[10px] text-muted-foreground">
-                                {cluster.issue_ids.length} issue{cluster.issue_ids.length !== 1 ? 's' : ''}
-                            </p>
-                        </div>
-                    ))}
+                                        <p className="mt-2 text-[16px] text-muted-foreground">
+                                            <span className="mb-4 font-bold">Issues: </span>
+                                            {cluster.issue_ids.length}
+                                        </p>
+                                    </article>
+                                ))}
+                            </section>
+                        ))}
                 </div>
             )}
         </div>
