@@ -30,7 +30,7 @@ export default function Create({ organizations, industries }: { organizations: O
             <Head title="Add property" />
 
             <div className="flex flex-col gap-6 p-6">
-                <h1 className="text-2xl font-semibold">Add property</h1>
+                <h1 className="mb-4 text-2xl font-bold">Add property</h1>
 
                 <div className="max-w-lg rounded border bg-card p-6">
                     <Form

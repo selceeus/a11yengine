@@ -121,7 +121,7 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
 
             <div className="space-y-8 p-6">
                 <div>
-                    <h1 className="text-2xl font-semibold">Integrations</h1>
+                    <h1 className="mb-4 text-2xl font-bold">Integrations</h1>
                     <p className="text-muted-foreground mt-1 text-sm">Connect accessibility issues to your project management tools</p>
                 </div>
 

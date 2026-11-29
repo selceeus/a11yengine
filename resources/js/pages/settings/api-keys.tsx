@@ -96,7 +96,7 @@ export default function ApiKeysIndex({ apiKeys, availableScopes, newToken }: Pro
             <div className="space-y-6 p-6">
                 <div className="flex items-start justify-between">
                     <div>
-                        <h1 className="text-2xl font-semibold">API Keys</h1>
+                        <h1 className="mb-4 text-2xl font-bold">API Keys</h1>
                         <p className="text-muted-foreground mt-1 text-sm">Manage API keys for CI/CD pipelines, MCP clients, and WordPress integrations</p>
                     </div>
                     <Dialog open={open} onOpenChange={setOpen}>

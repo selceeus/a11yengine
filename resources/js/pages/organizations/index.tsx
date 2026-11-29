@@ -28,7 +28,7 @@ export default function Index({ organizations, filters = {} }: { organizations: 
 
             <div className="flex flex-col gap-6 p-6">
                 <div className="flex items-center justify-between">
-                    <h1 className="text-2xl font-semibold">Organizations</h1>
+                    <h1 className="mb-4 text-2xl font-bold">Organizations</h1>
                     <Button asChild>
                         <Link href={OrganizationController.create().url}>Add organization</Link>
                     </Button>

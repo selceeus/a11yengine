@@ -179,7 +179,7 @@ export default function Show({
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
-                        <h1 className="text-2xl font-semibold">
+                        <h1 className="mb-4 text-2xl font-bold">
                             {scan.property?.name ?? `Scan #${scan.id}`}
                         </h1>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">

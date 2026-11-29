@@ -45,7 +45,7 @@ export default function Soc2Evidence({
 
             <div className="space-y-6 p-6">
                 <div>
-                    <h1 className="text-2xl font-semibold">SOC2 Evidence Package</h1>
+                    <h1 className="mb-4 text-2xl font-bold">SOC2 Evidence Package</h1>
                     <p className="text-muted-foreground mt-1 text-sm">
                         Download audit evidence for SOC2 CC6/CC7/CC8 controls. Share these exports with your auditor.
                     </p>

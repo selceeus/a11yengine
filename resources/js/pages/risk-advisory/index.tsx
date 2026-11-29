@@ -90,7 +90,7 @@ export default function Index({ properties, selectedPropertyId }: PageProps) {
 
             <div className="flex flex-col gap-6 p-6">
                 <div>
-                    <h1 className="text-2xl font-semibold">Risk Advisory</h1>
+                    <h1 className="mb-4 text-2xl font-bold">Risk Advisory</h1>
                     <p className="text-sm text-muted-foreground">
                         Ranked accessibility fixes ordered by risk-reduction potential and user impact, per property.
                     </p>

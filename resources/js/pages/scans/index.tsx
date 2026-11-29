@@ -276,7 +276,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
             <div className="flex flex-col gap-6 p-6">
                 {/* Page header */}
                 <div className="flex items-center justify-between gap-4">
-                    <h1 className="text-2xl font-semibold">Scans</h1>
+                    <h1 className="mb-4 text-2xl font-bold">Scans</h1>
                     <div className="flex items-center gap-2">
                         <Button variant="outline" size="sm" asChild>
                             <Link href="/journeys">Manage Journeys</Link>
@@ -309,7 +309,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                             )}
                         </div>
 
-                        <div className="flex flex-col gap-1.5">
+                        <div className=" gap-1.5">
                             <Label>Scan mode</Label>
                             <div className="flex items-center gap-4">
                                 {(['full', 'single', 'journey'] as const).map((mode) => (

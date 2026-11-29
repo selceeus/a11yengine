@@ -69,7 +69,7 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                 {/* Header */}
                 <div className="flex items-start justify-between">
                     <div className="space-y-1">
-                        <h1 className="text-2xl font-semibold">{organization.name}</h1>
+                        <h1 className="mb-4 text-2xl font-bold">{organization.name}</h1>
                         {organization.domain && (
                             <p className="text-sm text-muted-foreground">{organization.domain}</p>
                         )}

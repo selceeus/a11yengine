@@ -93,7 +93,7 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
             <div className="space-y-6 p-6">
                 <div className="flex items-start justify-between">
                     <div>
-                        <h1 className="text-2xl font-semibold">Activity Log</h1>
+                        <h1 className="mb-4 text-2xl font-bold">Activity Log</h1>
                         <p className="text-muted-foreground mt-1 text-sm">
                             Audit trail of all activity in your account over the past year.
                         </p>

@@ -125,7 +125,7 @@ export default function Diff({
                 {/* Header */}
                 <div className="flex items-start justify-between">
                     <div className="space-y-1">
-                        <h1 className="text-2xl font-semibold pb-2">
+                        <h1 className="mb-4 text-2xl font-bold">
                             Scan comparison — {scan.property?.name ?? `#${scan.id}`}
                         </h1>
                         <p className="text-sm text-muted-foreground">

@@ -64,7 +64,7 @@ export default function AccessReviewShow({ review, users }: { review: Review; us
             <div className="space-y-6 p-6">
                 <div className="flex items-start justify-between">
                     <div>
-                        <h1 className="text-2xl font-semibold">Access Review — {review.period}</h1>
+                        <h1 className="mb-4 text-2xl font-bold">Access Review — {review.period}</h1>
                         <p className="text-muted-foreground mt-1 text-sm">
                             {isPending
                                 ? `Due ${new Date(review.due_at).toLocaleDateString()}. Review each user and confirm or revoke their access.`

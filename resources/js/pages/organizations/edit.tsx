@@ -27,7 +27,7 @@ export default function Edit({ organization }: { organization: Organization }) {
             <Head title={`Edit — ${organization.name}`} />
 
             <div className="flex flex-col gap-6 p-6">
-                <h1 className="text-2xl font-semibold">Edit organization</h1>
+                <h1 className="mb-4 text-2xl font-bold">Edit organization</h1>
 
                 <div className="max-w-lg rounded border bg-card p-6">
                     <Form

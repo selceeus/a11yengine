@@ -60,25 +60,14 @@ export default function Dashboard() {
                         </button>
                     </Alert>
                 )}
+                <h1 className="mb-4 text-2xl font-bold">Dashboard</h1>
                 <Tabs defaultValue="overview">
                     <TabsList>
                         <TabsTrigger value="overview">Overview</TabsTrigger>
                         <TabsTrigger value="activity">Activity</TabsTrigger>
                     </TabsList>
                     <TabsContent value="overview" className="mt-4 flex flex-col gap-4">
-                        <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-                            <Card className="col-span-full md:col-span-2">
-                                <CardHeader>
-                                    <CardTitle as="h2">Issues by Severity</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    {auth.agencyId ? (
-                                        <IssueSeverityChart agencyId={auth.agencyId} />
-                                    ) : (
-                                        <p className="text-sm text-muted-foreground">No agency assigned.</p>
-                                    )}
-                                </CardContent>
-                            </Card>
+                        <div className="grid auto-rows-min gap-4 md:grid-cols-1">
                             <Card className="col-span-full md:col-span-1">
                                 <CardHeader>
                                     <CardTitle as="h2">Scan Activity</CardTitle>
@@ -86,6 +75,40 @@ export default function Dashboard() {
                                 <CardContent>
                                     {auth.agencyId ? (
                                         <ScanActivityChart agencyId={auth.agencyId} />
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground">No agency assigned.</p>
+                                    )}
+                                </CardContent>
+                            </Card>
+                            <Card>
+                                <CardHeader className="flex flex-row items-center justify-between">
+                                    <CardTitle as="h2">Latest Audit Scores</CardTitle>
+                                    <Link href="/audits/dashboard" className="text-sm text-primary hover:underline">
+                                        View all
+                                    </Link>
+                                </CardHeader>
+                                <CardContent>
+                                    <WhenVisible
+                                        data="latestAudits"
+                                        fallback={
+                                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                                {[0, 1, 2].map((i) => (
+                                                    <div key={i} className="h-24 animate-pulse rounded border bg-muted" />
+                                                ))}
+                                            </div>
+                                        }
+                                    >
+                                        <AuditSummaryCards audits={latestAudits ?? []} />
+                                    </WhenVisible>
+                                </CardContent>
+                            </Card>
+                            <Card className="col-span-full">
+                                <CardHeader>
+                                    <CardTitle as="h2">Issues by Severity</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    {auth.agencyId ? (
+                                        <IssueSeverityChart agencyId={auth.agencyId} />
                                     ) : (
                                         <p className="text-sm text-muted-foreground">No agency assigned.</p>
                                     )}
@@ -129,28 +152,6 @@ export default function Dashboard() {
                                     ) : (
                                         <p className="text-sm text-muted-foreground">No default property selected.</p>
                                     )}
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardHeader className="flex flex-row items-center justify-between">
-                                    <CardTitle as="h2">Latest Audit Scores</CardTitle>
-                                    <Link href="/audits/dashboard" className="text-sm text-primary hover:underline">
-                                        View all
-                                    </Link>
-                                </CardHeader>
-                                <CardContent>
-                                    <WhenVisible
-                                        data="latestAudits"
-                                        fallback={
-                                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                                {[0, 1, 2].map((i) => (
-                                                    <div key={i} className="h-24 animate-pulse rounded border bg-muted" />
-                                                ))}
-                                            </div>
-                                        }
-                                    >
-                                        <AuditSummaryCards audits={latestAudits ?? []} />
-                                    </WhenVisible>
                                 </CardContent>
                             </Card>
                         </div>

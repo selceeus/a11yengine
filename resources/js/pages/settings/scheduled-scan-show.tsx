@@ -144,7 +144,7 @@ export default function ScheduledScanShow({
 
                         <div>
                             <div className="flex items-center gap-3">
-                                <h1 className="text-2xl font-semibold">
+                                <h1 className="mb-4 text-2xl font-bold">
                                     {scheduledScan.property?.name ?? `Scheduled Scan #${scheduledScan.id}`}
                                 </h1>
                                 <Badge variant={scheduledScan.is_active ? 'default' : 'secondary'}>

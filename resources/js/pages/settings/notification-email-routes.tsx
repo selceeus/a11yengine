@@ -44,7 +44,7 @@ export default function NotificationEmailRoutes({ routes, categories }: Props) {
 
             <div className="space-y-6 p-6">
                 <div>
-                    <h1 className="text-2xl font-semibold">Notification Emails</h1>
+                    <h1 className="mb-4 text-2xl font-bold">Notification Emails</h1>
                     <p className="text-muted-foreground mt-1 text-sm">
                         Route notifications to team inboxes or client addresses — independent of personal notification preferences.
                     </p>

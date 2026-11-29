@@ -63,7 +63,7 @@ export default function Show({ advisory }: PageProps) {
                             <ArrowLeft className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="text-2xl font-semibold">Risk Advisory — {propertyName}</h1>
+                            <h1 className="mb-4 text-2xl font-bold">Risk Advisory — {propertyName}</h1>
                             <p className="text-sm text-muted-foreground">
                                 {advisory.property?.base_url}
                                 {advisory.generated_at && (
@@ -95,7 +95,7 @@ export default function Show({ advisory }: PageProps) {
 
                 {/* Print header */}
                 <div className="hidden print:block">
-                    <h1 className="text-2xl font-bold">Risk Advisory — {propertyName}</h1>
+                    <h1 className="mb-4 text-2xl font-bold">Risk Advisory — {propertyName}</h1>
                     {advisory.generated_at && (
                         <p className="text-sm text-muted-foreground">Generated: {new Date(advisory.generated_at).toLocaleDateString()}</p>
                     )}
