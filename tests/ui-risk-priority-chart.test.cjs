@@ -97,3 +97,93 @@ test('risk advisory feeds priority data to the real Chart.js chart when properti
         );
     }
 });
+
+test('exports displayed risk priorities safely in the selected order', async () => {
+    const root = path.resolve(__dirname, '..');
+    const bundle = await esbuild.build({
+        stdin: {
+            contents: `
+                import React from 'react';
+                import { createRoot } from 'react-dom/client';
+                import { RiskPriorityPanel } from './resources/js/components/RiskPriorityPanel';
+                const priorities = [
+                    {rank: 1, issue_id: 12, title: 'Café, "image"', rule_key: 'image-alt',
+                     severity: 'critical', risk_reduction_score: 90, ease_of_remediation: 'easy',
+                     user_impact: 'high', compliance_importance: 'high', affected_pages: 2,
+                     affected_page_urls: ['https://example.test/a', 'https://example.test/b'],
+                     quick_win: true, rationale: 'Line one\\nLine two'},
+                    {rank: 2, issue_id: 34, title: '=1+2', rule_key: 'label',
+                     severity: 'moderate', risk_reduction_score: 30, ease_of_remediation: 'complex',
+                     user_impact: 'medium', compliance_importance: 'low', affected_pages: 1,
+                     affected_page_urls: [], quick_win: false, rationale: '  +danger'}
+                ];
+                window.fetch = async () => Response.json({
+                    id: 8, status: location.search === '?pending' ? 'processing' : 'completed',
+                    priorities: location.search === '?empty' ? [] : priorities,
+                    total_recommendations: 2, issues_analyzed: 4, generated_at: '2026-01-02T00:00:00Z',
+                });
+                createRoot(document.getElementById('root')).render(<RiskPriorityPanel propertyId={7} />);
+            `,
+            resolveDir: root,
+            loader: 'tsx',
+        },
+        alias: { '@': path.join(root, 'resources', 'js') },
+        bundle: true,
+        write: false,
+        format: 'iife',
+    });
+    const server = http.createServer((request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end(`<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    let browser;
+    try {
+        browser = await chromium.launch({ headless: true });
+        const page = await browser.newPage();
+        await page.goto(`http://127.0.0.1:${server.address().port}`);
+        const exportButton = page.getByRole('button', { name: 'Export priorities CSV' });
+        await exportButton.waitFor();
+        await page.getByRole('button', { name: 'Rank' }).click();
+        await exportButton.focus();
+        const pendingDownload = page.waitForEvent('download');
+        await page.keyboard.press('Enter');
+        const download = await pendingDownload;
+        assert.equal(download.suggestedFilename(), 'risk-advisory-property-7-report-8.csv');
+        const chunks = [];
+        for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+        const bytes = Buffer.concat(chunks);
+        assert.equal(bytes.subarray(0, 3).toString('hex'), 'efbbbf');
+        const { csvParse } = await import('d3-dsv');
+        const rows = csvParse(bytes.subarray(3).toString('utf8'));
+        assert.deepEqual(rows.map((row) => row.Rank), ['2', '1']);
+        assert.equal(rows[0].Issue, "'=1+2");
+        assert.equal(rows[0].Rationale, "'  +danger");
+        assert.equal(rows[0]['Quick win'], 'No');
+        assert.equal(rows[1].Issue, 'Café, "image"');
+        assert.equal(rows[1]['Affected page URLs'], 'https://example.test/a\nhttps://example.test/b');
+        assert.equal(rows[1].Rationale, 'Line one\nLine two');
+        assert.equal(rows[1]['Issue ID'], '12');
+        assert.equal(rows[1]['Quick win'], 'Yes');
+        assert.equal(rows[1]['Risk reduction'], '90');
+        assert.equal(rows[1]['Generated at'], '2026-01-02T00:00:00Z');
+        assert.equal(rows[1].Recommendations, '2');
+        assert.equal(rows[1]['Issues analysed'], '4');
+        assert.equal(await exportButton.evaluate((element) => document.activeElement === element), true);
+
+        await page.evaluate(() => { URL.createObjectURL = () => { throw new Error('Unavailable'); }; });
+        await exportButton.click();
+        await page.getByRole('alert').getByText('Could not export risk priorities. Please try again.').waitFor();
+        await page.goto(`http://127.0.0.1:${server.address().port}/?empty`);
+        await page.getByText('No open issues found to prioritise.').waitFor();
+        assert.equal(await page.getByRole('button', { name: 'Export priorities CSV' }).count(), 0);
+        await page.goto(`http://127.0.0.1:${server.address().port}/?pending`);
+        await page.getByText('Analysing and ranking your open issues…').waitFor();
+        assert.equal(await page.getByRole('button', { name: 'Export priorities CSV' }).count(), 0);
+    } finally {
+        if (browser) await browser.close();
+        await new Promise((resolve, reject) =>
+            server.close((error) => (error ? reject(error) : resolve())),
+        );
+    }
+});

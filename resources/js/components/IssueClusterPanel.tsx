@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
+import { downloadCsv } from '@/lib/download-csv';
 
 type ClusterItem = {
     cluster_name: string;
@@ -72,15 +73,6 @@ function priorityVariant(p: string): 'default' | 'secondary' | 'destructive' | '
         default:
             return 'secondary';
     }
-}
-
-function csvCell(value: string | number | null): string {
-    let text = String(value ?? '');
-    if (/^[\t\r\n]|^[\s]*[=+\-@]/u.test(text)) {
-        text = `'${text}`;
-    }
-
-    return `"${text.replaceAll('"', '""')}"`;
 }
 
 export type IssueClusterPanelProps = {
@@ -203,18 +195,7 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
                         report.open_issues_analyzed,
                     ])),
             ];
-            const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
-            const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
-            const link = document.createElement('a');
-            try {
-                link.href = url;
-                link.download = `issue-clusters-property-${propertyId}-report-${report.id}.csv`;
-                document.body.appendChild(link);
-                link.click();
-            } finally {
-                link.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-            }
+            downloadCsv(rows, `issue-clusters-property-${propertyId}-report-${report.id}.csv`);
         } catch {
             setExportError('Could not export issue clusters. Please try again.');
         }
@@ -236,7 +217,7 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
                 <div className="flex flex-wrap gap-2">
                     {hasResult && report.clusters.length > 0 && (
                         <Button type="button" size="sm" variant="outline" onClick={handleExport}>
-                            Export clusters CSV
+                            Export Issue Clusters CSV
                         </Button>
                     )}
                     <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generating || isInProgress}>
