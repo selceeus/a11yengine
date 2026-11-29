@@ -427,13 +427,6 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
                                             )}
                                         </td>
                                     </tr>
-                                    {expandedRationale === item.issue_id && (
-                                        <tr key={`${item.issue_id}-rationale`} className="bg-muted/20">
-                                            <td id={`rationale-${item.issue_id}`} colSpan={3} className="px-4 py-2.5 italic">
-                                                {item.rationale}
-                                            </td>
-                                        </tr>
-                                    )}
                                 </Fragment>
                             ))}
                         </tbody>

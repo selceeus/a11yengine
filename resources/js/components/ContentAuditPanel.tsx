@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpenCheck, Copy, FileText, RefreshCw, Sparkles } from 'lucide-react';
+import { BookOpenCheck, BookText,ChevronUp, ChevronDown, Clock, Copy, FileText, RefreshCw, Sparkles, Terminal, UserPen } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Clock, BookText ,UserPen, Terminal } from 'lucide-react';
 import { downloadCsv } from '@/lib/download-csv';
 
 type ReadingMetric = {
@@ -332,7 +331,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                     ) : (
                         <section className="space-y-6">
                             {Object.entries(issuesByPage).map(([pageUrl, pageIssues]) => (
-                                <div className="mb-8" key={pageUrl}>
+                                <div className="p-6 mb-8 bg-background/50" key={pageUrl}>
                                     <p className="mb-4 truncatefont-semibold">{pageUrl}</p>
                                     {/* Reading metrics for this page */}
                                     {(() => {
@@ -401,11 +400,12 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                                 </a>
                                                             )}
                                                         </div>
+                                                        {isExpanded ? <ChevronUp className="h-6 w-6 shrink-0 text-muted-foreground" /> : <ChevronDown className="h-6 w-6 shrink-0 text-muted-foreground" />}
                                                     </button>
 
                                                     {/* Expanded content */}
                                                     {isExpanded && (
-                                                        <div className="space-y-3 border-t px-4 py-3">
+                                                        <div className="space-y-3 border-t p-6">
                                                             {/* Element HTML */}
                                                             {issue.element_html && (
                                                                 <div>
