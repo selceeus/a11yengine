@@ -311,42 +311,52 @@ export default function Show({ report }: PageProps) {
                         {/* KPI summary cards */}
                         <section className="grid gap-4 sm:grid-cols-1 lg:grid-cols-4 print:grid-cols-4">
 
-                            {report.summary_cards.length > 0 && (
-                                <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-1 print:grid-cols-1 col-span-1justify-center">
-                                    {/* Legal risk + precedents */}
-                                    {report.legal_risk_rating && (
-                                        <div className="bg-card p-6">
-                                            <div className="flex items-center justify-between mt-4 mb-0">
-                                                <h4 className="font-weight-semibold">Legal Risk</h4>
-                                                <div className={`inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold capitalize ${legalRiskColor(report.legal_risk_rating)}`}>
-                                                    <Scale className="h-4 w-4" />
-                                                    {report.legal_risk_rating}
-                                                </div>
-                                            </div>
+                            {/* Executive narrative */}
+                            {report.executive_narrative && (
+                                <div className="bg-card p-6 print:border-0 print:p-0 col-span-2">
+                                    <h2 className="mb-4 text-sm">Executive Summary</h2>
 
-                                            {report.legal_precedents.length > 0 && (
-                                                <div className="space-y-3">
-                                                    <p className="text-xs font-medium text-muted-foreground">Relevant Legal Precedents ({report.legal_precedents.length})</p>
-                                                    {report.legal_precedents.map((prec, i) => (
-                                                        <div key={i} className="p-4">
-                                                            <div className="flex items-start justify-between gap-3">
-                                                                <div className="min-w-0">
-                                                                    <p className="text-sm font-medium">{prec.case_name}</p>
-                                                                    {prec.year && (
-                                                                        <p className="mt-0.5 text-xs text-muted-foreground">{prec.year}</p>
-                                                                    )}
-                                                                </div>
-                                                                <Badge variant={outcomeVariant(prec.outcome)} className="shrink-0">
-                                                                    {outcomeLabel(prec.outcome)}
-                                                                </Badge>
-                                                            </div>
-                                                            <p className="mt-2 text-sm text-muted-foreground">{prec.relevance}</p>
+                                    <div className="space-y-3 leading-relaxed whitespace-pre-line">
+                                        <p>{report.executive_narrative}</p>
+                                    </div>
+                                </div>
+                            )}
+                            {/* Legal risk + precedents */}
+                            {report.legal_risk_rating && (
+                                <div className="bg-card p-6">
+                                    <div className="flex items-center justify-between mt-4 mb-0">
+                                        <h4 className="font-weight-semibold">Legal Risk</h4>
+                                        <div className={`inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold capitalize ${legalRiskColor(report.legal_risk_rating)}`}>
+                                            <Scale className="h-4 w-4" />
+                                            {report.legal_risk_rating}
+                                        </div>
+                                    </div>
+
+                                    {report.legal_precedents.length > 0 && (
+                                        <div className="space-y-3">
+                                            <p className="text-xs font-medium text-muted-foreground">Relevant Legal Precedents ({report.legal_precedents.length})</p>
+                                            {report.legal_precedents.map((prec, i) => (
+                                                <div key={i} className="p-4">
+                                                    <div className="flex items-start justify-between gap-3">
+                                                        <div className="min-w-0">
+                                                            <p className="text-sm font-medium">{prec.case_name}</p>
+                                                            {prec.year && (
+                                                                <p className="mt-0.5 text-xs text-muted-foreground">{prec.year}</p>
+                                                            )}
                                                         </div>
-                                                    ))}
+                                                        <Badge variant={outcomeVariant(prec.outcome)} className="shrink-0">
+                                                            {outcomeLabel(prec.outcome)}
+                                                        </Badge>
+                                                    </div>
+                                                    <p className="mt-2 text-sm text-muted-foreground">{prec.relevance}</p>
                                                 </div>
-                                            )}
+                                            ))}
                                         </div>
                                     )}
+                                </div>
+                            )}
+                            {report.summary_cards.length > 0 && (
+                                <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-1 print:grid-cols-1 col-span-1justify-center">
                                     {report.summary_cards.map((card, i) => (
                                         <div key={i} className="bg-card p-4">
                                             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{card.title}</p>
@@ -365,21 +375,12 @@ export default function Show({ report }: PageProps) {
                                 </div>
                             )}
 
-                            {/* Executive narrative */}
-                            {report.executive_narrative && (
-                                <div className="bg-card p-6 print:border-0 print:p-0 col-span-3">
-                                    <h2 className="mb-4 text-sm">Executive Summary</h2>
-                                    <div className="space-y-3 leading-relaxed whitespace-pre-line">
-                                        <p>{report.executive_narrative}</p>
-                                    </div>
-                                </div>
-                            )}
                         </section>
                         {/* WCAG compliance grid */}
                         {Object.keys(report.compliance_status ?? {}).length > 0 && (
                             <div className="bg-card p-6">
-                                <h2 className="mb-4 text-sm">WCAG Compliance</h2>
-                                <div className="grid gap-4 sm:grid-cols-3">
+                                <div className="grid gap-4 sm:grid-cols-4 items-center">
+                                    <h3>WCAG Compliance</h3>
                                     {wcagLevels.map((level) => {
                                         const data = report.compliance_status[level] ?? {};
                                         const pass = data.pass ?? 0;
@@ -418,42 +419,51 @@ export default function Show({ report }: PageProps) {
                     <>
                         {/* KPI summary cards */}
                         <section className="grid gap-4 sm:grid-cols-1 lg:grid-cols-4 print:grid-cols-4">
+                            {/* Executive narrative */}
+                            {report.executive_narrative && (
+                                <div className="bg-card p-6 print:border-0 print:p-0 col-span-2">
+                                    <h2 className="mb-4 text-sm">Executive Summary</h2>
+                                    <div className="space-y-3 leading-relaxed whitespace-pre-line">
+                                        <p>{report.executive_narrative}</p>
+                                    </div>
+                                </div>
+                            )}
+                            {/* Legal risk + precedents */}
+                            {report.legal_risk_rating && (
+                                <div className="bg-card p-6">
+                                    <div className="flex items-center justify-between mt-4 mb-0">
+                                        <h4 className="font-weight-semibold">Legal Risk</h4>
+                                        <div className={`inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold capitalize ${legalRiskColor(report.legal_risk_rating)}`}>
+                                            <Scale className="h-4 w-4" />
+                                            {report.legal_risk_rating}
+                                        </div>
+                                    </div>
+
+                                    {report.legal_precedents.length > 0 && (
+                                            <div className="space-y-3">
+                                                <p className="text-xs font-medium text-muted-foreground">Relevant Legal Precedents ({report.legal_precedents.length})</p>
+                                                {report.legal_precedents.map((prec, i) => (
+                                                    <div key={i} className="p-4">
+                                                        <div className="flex items-start justify-between gap-3">
+                                                            <div className="min-w-0">
+                                                                <p className="text-sm font-medium">{prec.case_name}</p>
+                                                                {prec.year && (
+                                                                    <p className="mt-0.5 text-xs text-muted-foreground">{prec.year}</p>
+                                                                )}
+                                                            </div>
+                                                            <Badge variant={outcomeVariant(prec.outcome)} className="shrink-0">
+                                                                {outcomeLabel(prec.outcome)}
+                                                            </Badge>
+                                                        </div>
+                                                        <p className="mt-2 text-sm text-muted-foreground">{prec.relevance}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                            )}
                             {report.summary_cards.length > 0 && (
                                 <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-1 print:grid-cols-14 col-span-1">
-                                    {/* Legal risk + precedents */}
-                                    {report.legal_risk_rating && (
-                                        <div className="bg-card p-6">
-                                            <div className="flex items-center justify-between mt-4 mb-0">
-                                                <h4 className="font-weight-semibold">Legal Risk</h4>
-                                                <div className={`inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold capitalize ${legalRiskColor(report.legal_risk_rating)}`}>
-                                                    <Scale className="h-4 w-4" />
-                                                    {report.legal_risk_rating}
-                                                </div>
-                                            </div>
-
-                                            {report.legal_precedents.length > 0 && (
-                                                    <div className="space-y-3">
-                                                        <p className="text-xs font-medium text-muted-foreground">Relevant Legal Precedents ({report.legal_precedents.length})</p>
-                                                        {report.legal_precedents.map((prec, i) => (
-                                                            <div key={i} className="p-4">
-                                                                <div className="flex items-start justify-between gap-3">
-                                                                    <div className="min-w-0">
-                                                                        <p className="text-sm font-medium">{prec.case_name}</p>
-                                                                        {prec.year && (
-                                                                            <p className="mt-0.5 text-xs text-muted-foreground">{prec.year}</p>
-                                                                        )}
-                                                                    </div>
-                                                                    <Badge variant={outcomeVariant(prec.outcome)} className="shrink-0">
-                                                                        {outcomeLabel(prec.outcome)}
-                                                                    </Badge>
-                                                                </div>
-                                                                <p className="mt-2 text-sm text-muted-foreground">{prec.relevance}</p>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                    )}
                                     {report.summary_cards.map((card, i) => (
                                         <div key={i} className="bg-card p-4">
                                             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{card.title}</p>
@@ -471,19 +481,37 @@ export default function Show({ report }: PageProps) {
                                     ))}
                                 </div>
                             )}
-
-                            {/* Executive narrative */}
-                            {report.executive_narrative && (
-                                <div className="bg-card p-6 print:border-0 print:p-0 col-span-3">
-                                    <h2 className="mb-3 text-sm">Executive Summary</h2>
-                                    <div className="space-y-3 leading-relaxed whitespace-pre-line">
-                                        <p>{report.executive_narrative}</p>
-                                    </div>
-                                </div>
-                            )}
                         </section>
+                        {/* WCAG compliance grid */}
+                        {Object.keys(report.compliance_status ?? {}).length > 0 && (
+                            <section className="bg-card p-6">
+                                <div className="grid gap-4 sm:grid-cols-4 items-center">
+                                <h3>WCAG Compliance</h3>
+                                    {wcagLevels.map((level) => {
+                                        const data = report.compliance_status[level] ?? {};
+                                        const pass = data.pass ?? 0;
+                                        const fail = data.fail ?? 0;
+                                        const partial = data.partial ?? 0;
+                                        const total = pass + fail + partial;
+                                        const pct = total > 0 ? Math.round((pass / total) * 100) : 0;
+                                        return (
+                                            <div key={level} className="p-4 text-center">
+                                                <p className="text-sm font-semibold">{wcagLabels[level] ?? level}</p>
+                                                <p className="mt-1 text-3xl font-bold tabular-nums">{pct}<span className="text-base font-normal text-muted-foreground">%</span></p>
+                                                <p className="mt-1 text-xs text-muted-foreground">pass rate</p>
+                                                <div className="mt-2 flex justify-center gap-3 text-[11px]">
+                                                    <span className="text-green-600">{pass} pass</span>
+                                                    <span className="text-red-500">{fail} fail</span>
+                                                    {partial > 0 && <span className="text-yellow-600">{partial} partial</span>}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </section>
+                        )}
                         {/* Two-column: severity breakdown + remediation progress */}
-                        <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
+                        <section className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
                             {/* Severity breakdown */}
                             {severities.length > 0 && (
                                 <div className="bg-card p-6">
@@ -553,40 +581,11 @@ export default function Show({ report }: PageProps) {
                                     </div>
                                 </div>
                             )}
-                        </div>
-
-                        {/* WCAG compliance grid */}
-                        {Object.keys(report.compliance_status ?? {}).length > 0 && (
-                            <div className="bg-card p-6">
-                                <h2 className="mb-4 text-sm">WCAG Compliance</h2>
-                                <div className="grid gap-4 sm:grid-cols-3">
-                                    {wcagLevels.map((level) => {
-                                        const data = report.compliance_status[level] ?? {};
-                                        const pass = data.pass ?? 0;
-                                        const fail = data.fail ?? 0;
-                                        const partial = data.partial ?? 0;
-                                        const total = pass + fail + partial;
-                                        const pct = total > 0 ? Math.round((pass / total) * 100) : 0;
-                                        return (
-                                            <div key={level} className="p-4 text-center">
-                                                <p className="text-sm font-semibold">{wcagLabels[level] ?? level}</p>
-                                                <p className="mt-1 text-3xl font-bold tabular-nums">{pct}<span className="text-base font-normal text-muted-foreground">%</span></p>
-                                                <p className="mt-1 text-xs text-muted-foreground">pass rate</p>
-                                                <div className="mt-2 flex justify-center gap-3 text-[11px]">
-                                                    <span className="text-green-600">{pass} pass</span>
-                                                    <span className="text-red-500">{fail} fail</span>
-                                                    {partial > 0 && <span className="text-yellow-600">{partial} partial</span>}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        )}
+                        </section>
 
                         {/* Recommendations */}
                         {report.recommendations.length > 0 && (
-                            <div className="bg-card p-6 print:border-0 print:p-0">
+                            <section className="bg-card p-6 print:border-0 print:p-0">
                                 <h3 className="mb-4 text-sm font-semibold">Recommendations</h3>
                                 <div className="space-y-3">
                                     {report.recommendations.map((rec, i) => {
@@ -611,7 +610,7 @@ export default function Show({ report }: PageProps) {
                                                 </button>
 
                                                 {isExpanded && (
-                                                    <div className="space-y-3 border-t p-8">
+                                                    <div className="space-y-3 border-t p-8 grid gap-4 sm:grid-cols-1 lg:grid-cols-3 print:grid-cols-4">
                                                         <div className="pb-4">
                                                             <p className="pb-2 font-bold">Rationale:</p>
                                                             <p>{rec.rationale}</p>
@@ -645,7 +644,7 @@ export default function Show({ report }: PageProps) {
                                         );
                                     })}
                                 </div>
-                            </div>
+                            </section>
                         )}
                     </>
                 )}
