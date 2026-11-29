@@ -38,11 +38,12 @@
         padding: 0.75rem 1rem;
     }
 
-    .data-table tbody tr:nth-child(even) {
+    .data-table tbody tr:nth-child(even),
+    tbody tr:nth-child(even) {
         background-color: var(--primary-foreground);
     }
 
     [data-slot="card"] {
-        
+
     }
 }

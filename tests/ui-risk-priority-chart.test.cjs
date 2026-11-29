@@ -142,7 +142,7 @@ test('exports displayed risk priorities safely in the selected order', async () 
         browser = await chromium.launch({ headless: true });
         const page = await browser.newPage();
         await page.goto(`http://127.0.0.1:${server.address().port}`);
-        const exportButton = page.getByRole('button', { name: 'Export priorities CSV' });
+        const exportButton = page.getByRole('button', { name: 'Export Risk Priorities CSV' });
         await exportButton.waitFor();
         await page.getByRole('button', { name: 'Rank' }).click();
         await exportButton.focus();
@@ -176,10 +176,10 @@ test('exports displayed risk priorities safely in the selected order', async () 
         await page.getByRole('alert').getByText('Could not export risk priorities. Please try again.').waitFor();
         await page.goto(`http://127.0.0.1:${server.address().port}/?empty`);
         await page.getByText('No open issues found to prioritise.').waitFor();
-        assert.equal(await page.getByRole('button', { name: 'Export priorities CSV' }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Export Risk Priorities CSV' }).count(), 0);
         await page.goto(`http://127.0.0.1:${server.address().port}/?pending`);
         await page.getByText('Analysing and ranking your open issues…').waitFor();
-        assert.equal(await page.getByRole('button', { name: 'Export priorities CSV' }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Export Risk Priorities CSV' }).count(), 0);
     } finally {
         if (browser) await browser.close();
         await new Promise((resolve, reject) =>

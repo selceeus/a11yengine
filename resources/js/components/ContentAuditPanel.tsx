@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Copy, FileText, RefreshCw, Sparkles } from 'lucide-react';
+import { BookOpenCheck, Copy, FileText, RefreshCw, Sparkles } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { Clock, BookText ,UserPen, Terminal } from 'lucide-react';
+import { downloadCsv } from '@/lib/download-csv';
 
 type ReadingMetric = {
     page_url: string;
@@ -88,6 +90,7 @@ export type ContentAuditPanelProps = {
 export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
     const [report, setReport] = useState<ContentAuditReport | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [exportError, setExportError] = useState<string | null>(null);
     const [generating, setGenerating] = useState(false);
     const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
     const [expandedIssue, setExpandedIssue] = useState<number | null>(null);
@@ -178,6 +181,49 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
         setTimeout(() => setCopiedIndex(null), 2000);
     }
 
+    function handleExport() {
+        if (!report || !hasResult) return;
+
+        setExportError(null);
+        try {
+            const categoryLabels = new Map(CATEGORIES.map((cat) => [cat.key, cat.label]));
+            const metricsByPage = new Map((report.reading_metrics ?? []).map((metric) => [metric.page_url, metric]));
+
+            downloadCsv([
+                ['Page URL', 'Category', 'Severity', 'Issue type', 'Issue', 'Rule', 'WCAG criteria', 'Issue ID', 'Current text', 'Element HTML', 'Suggestion', 'Suggested alt text', 'Writer note', 'Developer note', 'Reading level', 'Reading time', 'Word count', 'Flesch score', 'Generated at', 'Total issues', 'Pages analysed'],
+                ...report.content_issues.map((issue) => {
+                    const metric = metricsByPage.get(issue.page_url);
+
+                    return [
+                        issue.page_url,
+                        categoryLabels.get(issue.category) ?? issue.category,
+                        issue.severity,
+                        issue.issue_type,
+                        issue.issue,
+                        issue.rule_key,
+                        issue.wcag_criteria,
+                        issue.issue_id,
+                        issue.current_text,
+                        issue.element_html,
+                        issue.suggestion,
+                        issue.suggested_alt_text,
+                        issue.writer_note,
+                        issue.developer_note,
+                        metric?.reading_level ?? null,
+                        metric?.reading_time ?? null,
+                        metric?.word_count ?? null,
+                        metric?.flesch_score != null ? Math.round(metric.flesch_score) : null,
+                        report.generated_at,
+                        report.total_issues,
+                        report.pages_analyzed,
+                    ];
+                }),
+            ], `content-audit-property-${propertyId}-report-${report.id}.csv`);
+        } catch {
+            setExportError('Could not export the content audit. Please try again.');
+        }
+    }
+
     const filteredIssues =
         hasResult && report.content_issues
             ? activeCategory === 'all'
@@ -194,11 +240,11 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
     return (
         <div className="space-y-4">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h3 className="text-sm font-semibold">Content Audit</h3>
+                    <h3 className="mb-4">Content Audit</h3>
                     {hasResult && report.generated_at && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="mb-4">
                             {report.total_issues} issues &middot; {report.pages_analyzed} pages analysed
                             {report.avg_reading_level && <> &middot; {report.avg_reading_level}</>}
                             {report.avg_reading_time_seconds != null && (
@@ -209,19 +255,30 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                     )}
                 </div>
 
-                <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generating || isInProgress}>
-                    {generating || isInProgress ? (
-                        <Spinner className="mr-1.5 h-3.5 w-3.5" />
-                    ) : hasResult ? (
-                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                    ) : (
-                        <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                <div className="flex flex-wrap gap-2">
+                    {hasResult && report.content_issues.length > 0 && (
+                        <Button type="button" size="sm" variant="outline" onClick={handleExport} disabled={generating}>
+                            Export Content Audit CSV
+                        </Button>
                     )}
-                    {hasResult ? 'Regenerate' : 'Generate Audit'}
-                </Button>
+                    <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generating || isInProgress}>
+                        {generating || isInProgress ? (
+                            <Spinner className="mr-1.5 h-3.5 w-3.5" />
+                        ) : hasResult ? (
+                            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                        ) : (
+                            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                        )}
+                        {hasResult ? 'Regenerate' : 'Generate Audit'}
+                    </Button>
+                </div>
             </div>
 
+            <p role="status" className="sr-only">
+                {generating || isInProgress ? 'Analysing page content.' : hasResult && report.content_issues.length > 0 ? 'Content audit is ready to export.' : ''}
+            </p>
             {loadError && <p className="text-sm text-destructive">{loadError}</p>}
+            {exportError && <p role="alert" className="text-sm text-destructive">{exportError}</p>}
             {hasFailed && <p className="text-sm text-destructive">Audit failed: {report.error_message ?? 'Unknown error'}</p>}
 
             {/* Skeleton while processing */}
@@ -246,7 +303,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
             {hasResult && (
                 <>
                     {/* Category filter tabs */}
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-2">
                         {CATEGORIES.map((cat) => {
                             const count =
                                 cat.key === 'all'
@@ -257,7 +314,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                     key={cat.key}
                                     onClick={() => setActiveCategory(cat.key)}
                                     aria-pressed={activeCategory === cat.key}
-                                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                                    className={`mb-4 rounded px-3 py-1 font-medium transition-colors ${
                                         activeCategory === cat.key
                                             ? 'bg-primary text-primary-foreground'
                                             : 'bg-muted text-muted-foreground hover:bg-muted/80'
@@ -273,26 +330,30 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                     {filteredIssues.length === 0 ? (
                         <p className="py-6 text-center text-sm text-muted-foreground">No issues in this category.</p>
                     ) : (
-                        <div className="space-y-6">
+                        <section className="space-y-6">
                             {Object.entries(issuesByPage).map(([pageUrl, pageIssues]) => (
-                                <div key={pageUrl}>
-                                    <p className="mb-2 truncate text-xs font-semibold text-muted-foreground">{pageUrl}</p>
+                                <div className="mb-8" key={pageUrl}>
+                                    <p className="mb-4 truncatefont-semibold">{pageUrl}</p>
                                     {/* Reading metrics for this page */}
                                     {(() => {
                                         const metric = report.reading_metrics?.find((m) => m.page_url === pageUrl);
                                         if (!metric) return null;
                                         return (
-                                            <div className="mb-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                                                <span>📖 {metric.reading_level}</span>
-                                                <span>⏱ {metric.reading_time}</span>
+                                            <div className="mb-4 flex flex-wrap items-center gap-2">
+                                                <BookText className="w-5 text-muted-foreground" />
+                                                <span>{metric.reading_level}</span>
+                                                <Clock className="w-5 text-muted-foreground" />
+                                                <span> {metric.reading_time}</span>
+                                                <BookText className="w-5 text-muted-foreground" />
                                                 <span>{metric.word_count.toLocaleString()} words</span>
+                                                <BookOpenCheck className="w-5 text-muted-foreground" />
                                                 {metric.flesch_score != null && (
                                                     <span>Flesch {metric.flesch_score.toFixed(0)}</span>
                                                 )}
                                             </div>
                                         );
                                     })()}
-                                    <div className="space-y-2">
+                                    <div className="mb-4 space-y-4">
                                         {pageIssues.map((issue, idx) => {
                                             const globalIdx = filteredIssues.indexOf(issue);
                                             const isExpanded = expandedIssue === globalIdx;
@@ -300,11 +361,11 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                             return (
                                                 <div
                                                     key={idx}
-                                                    className="rounded border bg-card transition-colors"
+                                                    className="border bg-card transition-colors"
                                                 >
                                                     {/* Issue header — click to expand */}
                                                     <button
-                                                        className="flex w-full items-start gap-3 px-4 py-3 text-left"
+                                                        className="flex w-full items-center gap-4 px-4 py-3 text-left"
                                                         onClick={() =>
                                                             setExpandedIssue(isExpanded ? null : globalIdx)
                                                         }
@@ -317,10 +378,10 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                             {issue.severity}
                                                         </Badge>
                                                         <div className="min-w-0 flex-1">
-                                                            <p className="text-sm font-medium leading-snug">
+                                                            <p className="font-bold">
                                                                 {issue.issue_type}
                                                             </p>
-                                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                            <p className="mt-2">
                                                                 {issue.issue}
                                                             </p>
                                                         </div>
@@ -348,12 +409,12 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                             {/* Element HTML */}
                                                             {issue.element_html && (
                                                                 <div>
-                                                                    <div className="mb-1 flex items-center justify-between">
-                                                                        <span className="text-xs font-medium text-muted-foreground">
+                                                                    <div className="mb-4 flex items-center justify-between">
+                                                                        <span className="font-bold">
                                                                             Element
                                                                         </span>
                                                                         <button
-                                                                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                                                                            className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
                                                                             onClick={() =>
                                                                                 handleCopy(issue.element_html!, globalIdx)
                                                                             }
@@ -365,29 +426,29 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                                                 : 'Copy'}
                                                                         </button>
                                                                     </div>
-                                                                    <pre className="overflow-x-auto rounded bg-muted px-3 py-2 text-xs">
+                                                                    <pre className="mb-4 overflow-x-auto bg-muted px-3 py-2">
                                                                         <code>{issue.element_html}</code>
                                                                     </pre>
                                                                 </div>
                                                             )}
 
                                                             {/* Suggestion */}
-                                                            <div>
-                                                                <p className="mb-1 text-xs font-medium text-muted-foreground">
+                                                            <div className="mb-4">
+                                                                <p className="mb-4 font-bold">
                                                                     Suggestion
                                                                 </p>
-                                                                <p className="text-sm">{issue.suggestion}</p>
+                                                                <p>{issue.suggestion}</p>
                                                             </div>
 
                                                             {/* Suggested alt text — alt_text issues only */}
                                                             {issue.category === 'alt_text' && issue.suggested_alt_text != null && (
                                                                 <div>
-                                                                    <div className="mb-1 flex items-center justify-between">
-                                                                        <span className="text-xs font-medium text-muted-foreground">
+                                                                    <div className="mb-4 flex items-center justify-between">
+                                                                        <span className="font-bold">
                                                                             Suggested alt text
                                                                         </span>
                                                                         <button
-                                                                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                                                                            className="flex items-center gap-1 hover:text-foreground"
                                                                             onClick={() =>
                                                                                 handleCopy(
                                                                                     issue.suggested_alt_text!,
@@ -400,7 +461,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                                             {copiedIndex === globalIdx + 10000 ? 'Copied!' : 'Copy'}
                                                                         </button>
                                                                     </div>
-                                                                    <pre className="overflow-x-auto rounded bg-muted px-3 py-2 text-xs">
+                                                                    <pre className="mb-4 overflow-x-auto bg-muted px-3 py-2">
                                                                         <code>
                                                                             {issue.suggested_alt_text === ''
                                                                                 ? '(empty — decorative image)'
@@ -411,23 +472,23 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                             )}
 
                                                             {/* Writer / Developer notes */}
-                                                            <div className="grid gap-3 sm:grid-cols-2">
+                                                            <div className="grid gap-3 sm:grid-cols-2 mt-4 pt-4 border-t-2">
                                                                 {issue.writer_note && (
-                                                                    <div className="rounded border border-blue-200 bg-blue-50 px-3 py-2 dark:border-blue-900 dark:bg-blue-950/30">
-                                                                        <p className="mb-1 text-xs font-semibold text-blue-700 dark:text-blue-400">
-                                                                            ✍ For writers
+                                                                    <div className="mb-4">
+                                                                        <p className="my-2 font-bold">
+                                                                            <UserPen /> For writers
                                                                         </p>
-                                                                        <p className="text-xs text-blue-800 dark:text-blue-300">
+                                                                        <p className="">
                                                                             {issue.writer_note}
                                                                         </p>
                                                                     </div>
                                                                 )}
                                                                 {issue.developer_note && (
-                                                                    <div className="rounded border border-violet-200 bg-violet-50 px-3 py-2 dark:border-violet-900 dark:bg-violet-950/30">
-                                                                        <p className="mb-1 text-xs font-semibold text-violet-700 dark:text-violet-400">
-                                                                            {'</>'} For developers
+                                                                    <div className="">
+                                                                        <p className="my-2 font-bold">
+                                                                            <Terminal /> For developers
                                                                         </p>
-                                                                        <p className="text-xs text-violet-800 dark:text-violet-300">
+                                                                        <p className="">
                                                                             {issue.developer_note}
                                                                         </p>
                                                                     </div>
@@ -441,7 +502,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                     </div>
                                 </div>
                             ))}
-                        </div>
+                        </section>
                     )}
                 </>
             )}
