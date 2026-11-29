@@ -79,7 +79,7 @@ export default function Edit({ journey, properties }: { journey: Journey; proper
             <Head title={`Edit: ${journey.name}`} />
 
             <div className="flex flex-col gap-6 p-6">
-                <h1 className="text-2xl font-semibold">Edit Journey</h1>
+                <h1 className="mb-4 text-2xl font-bold">Edit Journey</h1>
 
                 <form onSubmit={submit} className="max-w-2xl space-y-5">
                     <div className="grid gap-2">

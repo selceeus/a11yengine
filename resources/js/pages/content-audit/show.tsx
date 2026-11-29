@@ -84,8 +84,8 @@ export default function Show({ audit }: PageProps) {
                             <ArrowLeft className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="text-2xl font-semibold">Content Audit — {propertyName}</h1>
-                            <p className="text-sm text-muted-foreground">
+                            <h1 className="mb-4 text-2xl font-bold">Content Audit — {propertyName}</h1>
+                            <p className="text-sm ">
                                 {audit.property?.base_url}
                                 {audit.generated_at && (
                                     <> &middot; Generated {new Date(audit.generated_at).toLocaleDateString()}</>
@@ -118,7 +118,7 @@ export default function Show({ audit }: PageProps) {
                 <div className="hidden print:block">
                     <h1 className="text-2xl font-bold">Content Audit — {propertyName}</h1>
                     {audit.generated_at && (
-                        <p className="text-sm text-muted-foreground">Generated: {new Date(audit.generated_at).toLocaleDateString()}</p>
+                        <p className="text-sm ">Generated: {new Date(audit.generated_at).toLocaleDateString()}</p>
                     )}
                 </div>
 
@@ -211,7 +211,7 @@ export default function Show({ audit }: PageProps) {
 
                 {audit.content_issues.length === 0 && audit.status === 'completed' && (
                     <div className="rounded border p-8 text-center">
-                        <p className="text-sm text-muted-foreground">No content issues found in this audit.</p>
+                        <p className="text-sm ">No content issues found in this audit.</p>
                     </div>
                 )}
 

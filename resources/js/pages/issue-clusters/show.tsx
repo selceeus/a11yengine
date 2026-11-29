@@ -77,8 +77,8 @@ export default function Show({ cluster }: PageProps) {
                             <ArrowLeft className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="text-2xl font-semibold">Issue Clusters — {propertyName}</h1>
-                            <p className="text-sm text-muted-foreground">
+                            <h1 className="mb-4 text-2xl font-bold">Issue Clusters — {propertyName}</h1>
+                            <p className="text-sm ">
                                 {cluster.property?.base_url}
                                 {cluster.generated_at && (
                                     <> &middot; Generated {new Date(cluster.generated_at).toLocaleDateString()}</>
@@ -183,7 +183,7 @@ export default function Show({ cluster }: PageProps) {
 
                 {cluster.clusters.length === 0 && cluster.status === 'completed' && (
                     <div className="rounded border p-8 text-center">
-                        <p className="text-sm text-muted-foreground">No clusters were identified for this analysis.</p>
+                        <p className="text-sm ">No clusters were identified for this analysis.</p>
                     </div>
                 )}
             </div>

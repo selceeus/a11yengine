@@ -273,14 +273,14 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
             {hasNoData && !loadError && (
                 <div className="flex flex-col items-center gap-2 py-8 text-center">
                     <ShieldAlert className="h-8 w-8 text-muted-foreground/50" />
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm ">
                         No risk advisory generated yet. Click &ldquo;Generate Priorities&rdquo; to start.
                     </p>
                 </div>
             )}
 
             {hasResult && report.priorities.length === 0 && (
-                <p className="text-sm text-muted-foreground">No open issues found to prioritise.</p>
+                <p className="text-sm ">No open issues found to prioritise.</p>
             )}
 
             {hasResult && report.priorities.length > 0 && (

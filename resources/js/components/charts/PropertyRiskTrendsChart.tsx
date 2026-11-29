@@ -141,9 +141,9 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
 
             {loading && <Skeleton className="h-full w-full rounded" />}
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {noData && <p className="text-sm text-muted-foreground">No risk trend data yet.</p>}
+            {noData && <p className="text-sm ">No risk trend data yet.</p>}
             {!loading && !error && data?.all_time && (
-                <p className="text-sm text-muted-foreground">No data in the last {window} days. Showing all available history.</p>
+                <p className="text-sm ">No data in the last {window} days. Showing all available history.</p>
             )}
 
             {!loading && !error && data && !noData && (

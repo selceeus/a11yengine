@@ -267,7 +267,7 @@ export default function Index({
             <div className="flex flex-col gap-6 p-6">
                 {/* Header */}
                 <div className="flex items-center justify-between">
-                    <h1 className="text-2xl font-semibold">Issues</h1>
+                    <h1 className="mb-4 text-2xl font-bold">Issues</h1>
                     <div className="flex items-center gap-3">
                         {someSelected && (
                             <span className="text-sm text-muted-foreground">{selectedIds.length} selected</span>
@@ -295,7 +295,7 @@ export default function Index({
                         className="rounded border bg-card p-4 text-left transition-colors hover:bg-muted/50"
                     >
                         <p className="text-2xl font-semibold tabular-nums">{summary.total}</p>
-                        <p className="text-sm text-muted-foreground">Total issues</p>
+                        <p className="text-sm ">Total issues</p>
                     </button>
 
                     <button
@@ -303,17 +303,17 @@ export default function Index({
                         className="rounded border bg-card p-4 text-left transition-colors hover:bg-muted/50"
                     >
                         <p className="text-2xl font-semibold tabular-nums text-destructive">{summary.critical}</p>
-                        <p className="text-sm text-muted-foreground">Critical</p>
+                        <p className="text-sm ">Critical</p>
                     </button>
 
                     <div className="rounded border bg-card p-4">
                         <p className="text-2xl font-semibold tabular-nums">{summary.overdue}</p>
-                        <p className="text-sm text-muted-foreground">Overdue</p>
+                        <p className="text-sm ">Overdue</p>
                     </div>
 
                     <div className="rounded border bg-card p-4">
                         <p className="text-2xl font-semibold tabular-nums">{summary.unassigned}</p>
-                        <p className="text-sm text-muted-foreground">Unassigned</p>
+                        <p className="text-sm ">Unassigned</p>
                     </div>
                 </div>
 

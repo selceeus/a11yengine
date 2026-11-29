@@ -73,7 +73,7 @@ export function TopAtRiskPropertiesBarChart({ agencyId, organizationId }: TopAtR
 
     if (loading) return <Skeleton className="h-64 w-full rounded" />;
     if (error) return <p className="text-sm text-destructive">{error}</p>;
-    if (noData) return <p className="text-sm text-muted-foreground">No at-risk properties found.</p>;
+    if (noData) return <p className="text-sm ">No at-risk properties found.</p>;
 
     const items = [...(data?.properties ?? [])].sort((a, b) => b.risk_score - a.risk_score);
     const chartHeight = Math.min(280, Math.max(200, items.length * 40));

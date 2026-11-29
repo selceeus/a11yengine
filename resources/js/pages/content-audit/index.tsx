@@ -81,8 +81,8 @@ export default function Index({ properties }: PageProps) {
 
             <div className="flex flex-col gap-6 p-6">
                 <div>
-                    <h1 className="text-2xl font-semibold">Content Audit</h1>
-                    <p className="text-sm text-muted-foreground">
+                    <h1 className="mb-4 text-2xl font-bold">Content Audit</h1>
+                    <p className="text-sm ">
                         Detect content-level accessibility issues that automated scanners miss — vague links, missing alt
                         text, unlabelled forms, and poor heading structure.
                     </p>

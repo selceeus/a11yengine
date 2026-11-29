@@ -68,7 +68,7 @@ export default function Create({ properties }: { properties: Property[] }) {
             <Head title="New Journey" />
 
             <div className="flex flex-col gap-6 p-6">
-                <h1 className="text-2xl font-semibold">New Journey</h1>
+                <h1 className="mb-4 text-2xl font-bold">New Journey</h1>
 
                 <form onSubmit={submit} className="max-w-2xl space-y-5">
                     <div className="grid gap-2">

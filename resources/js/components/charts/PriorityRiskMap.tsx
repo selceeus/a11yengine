@@ -74,7 +74,7 @@ export function PriorityRiskMap({
 
     if (!siteId)
         return (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm ">
                 No property selected.
             </p>
         );
@@ -89,7 +89,7 @@ export function PriorityRiskMap({
     const data = result.data;
     if (!data || data.length === 0)
         return (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm ">
                 No page risk data available for this property.
             </p>
         );
@@ -157,7 +157,7 @@ export function PriorityRiskMap({
 
     return (
         <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm ">
                 Risk scores by page. Priority fix pages are highlighted. High
                 risk is 70 or above, medium is 40–69, and low is below 40.
             </p>

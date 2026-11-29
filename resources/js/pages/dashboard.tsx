@@ -76,7 +76,7 @@ export default function Dashboard() {
                                     {auth.agencyId ? (
                                         <ScanActivityChart agencyId={auth.agencyId} />
                                     ) : (
-                                        <p className="text-sm text-muted-foreground">No agency assigned.</p>
+                                        <p className="text-sm ">No agency assigned.</p>
                                     )}
                                 </CardContent>
                             </Card>
@@ -110,7 +110,7 @@ export default function Dashboard() {
                                     {auth.agencyId ? (
                                         <IssueSeverityChart agencyId={auth.agencyId} />
                                     ) : (
-                                        <p className="text-sm text-muted-foreground">No agency assigned.</p>
+                                        <p className="text-sm ">No agency assigned.</p>
                                     )}
                                 </CardContent>
                             </Card>
@@ -124,7 +124,7 @@ export default function Dashboard() {
                                     {auth.agencyId ? (
                                         <OrgRiskTrendsChart agencyId={auth.agencyId} />
                                     ) : (
-                                        <p className="text-sm text-muted-foreground">No agency assigned.</p>
+                                        <p className="text-sm ">No agency assigned.</p>
                                     )}
                                 </CardContent>
                             </Card>
@@ -136,7 +136,7 @@ export default function Dashboard() {
                                     {defaultPropertyId ? (
                                         <PropertyRiskTrendsChart propertyId={defaultPropertyId} />
                                     ) : (
-                                        <p className="text-sm text-muted-foreground">No default property selected.</p>
+                                        <p className="text-sm ">No default property selected.</p>
                                     )}
                                 </CardContent>
                             </Card>
@@ -150,7 +150,7 @@ export default function Dashboard() {
                                     {defaultPropertyId ? (
                                         <PropertyScanActivityChart propertyId={defaultPropertyId} />
                                     ) : (
-                                        <p className="text-sm text-muted-foreground">No default property selected.</p>
+                                        <p className="text-sm ">No default property selected.</p>
                                     )}
                                 </CardContent>
                             </Card>

@@ -183,8 +183,8 @@ export default function Index({ reports, properties }: PageProps) {
                 {/* Page header */}
                 <div className="flex items-start justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-semibold">Governance Reports</h1>
-                        <p className="text-sm text-muted-foreground">
+                        <h1 className="mb-4 text-2xl font-bold">Governance Reports</h1>
+                        <p className="text-sm ">
                             Executive-ready accessibility governance reports with generated narratives, risk trends,
                             and traceable recommendations.
                         </p>

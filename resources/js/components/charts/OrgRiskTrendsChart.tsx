@@ -156,9 +156,9 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
 
             {loading && <Skeleton className="h-48 w-full rounded" />}
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {noData && <p className="text-sm text-muted-foreground">No organisation risk data yet.</p>}
+            {noData && <p className="text-sm ">No organisation risk data yet.</p>}
             {!loading && !error && data?.all_time && (
-                <p className="text-sm text-muted-foreground">No data in the last {window} days. Showing all available history.</p>
+                <p className="text-sm ">No data in the last {window} days. Showing all available history.</p>
             )}
 
             {!loading && !error && data && data.organizations.length > 0 && (

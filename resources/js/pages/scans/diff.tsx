@@ -128,7 +128,7 @@ export default function Diff({
                         <h1 className="mb-4 text-2xl font-bold">
                             Scan comparison — {scan.property?.name ?? `#${scan.id}`}
                         </h1>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm ">
                             {scan.property?.base_url}
                         </p>
                     </div>
@@ -160,7 +160,7 @@ export default function Diff({
                         </div>
                     ) : (
                         <div className="rounded border bg-muted/30 p-4 flex items-center justify-center">
-                            <p className="text-sm text-muted-foreground">No previous completed scan found</p>
+                            <p className="text-sm ">No previous completed scan found</p>
                         </div>
                     )}
                 </div>

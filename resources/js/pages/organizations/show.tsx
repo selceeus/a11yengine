@@ -71,7 +71,7 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                     <div className="space-y-1">
                         <h1 className="mb-4 text-2xl font-bold">{organization.name}</h1>
                         {organization.domain && (
-                            <p className="text-sm text-muted-foreground">{organization.domain}</p>
+                            <p className="text-sm ">{organization.domain}</p>
                         )}
                     </div>
 

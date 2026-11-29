@@ -199,7 +199,7 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
             )}
 
             {hasNoData && !loadError && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm ">
                     No clusters generated yet. Click &ldquo;Generate Clusters&rdquo; to start.
                 </p>
             )}

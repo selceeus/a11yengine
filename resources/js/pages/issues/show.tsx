@@ -369,7 +369,7 @@ export default function Show({ issue, assignableUsers, teamMembers }: { issue: I
                         <div className="flex flex-col items-center gap-4 rounded border bg-card py-12 text-center">
                             <Spinner className="h-7 w-7 text-primary" />
                             <p className="font-medium">Generating remediation guide…</p>
-                            <p className="text-sm text-muted-foreground">This may take up to a minute.</p>
+                            <p className="text-sm ">This may take up to a minute.</p>
                         </div>
                     )}
 

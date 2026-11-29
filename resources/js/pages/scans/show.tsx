@@ -291,7 +291,7 @@ export default function Show({
                                     </div>
                                 </>
                             ) : (
-                                <p className="text-sm text-muted-foreground">No violations recorded.</p>
+                                <p className="text-sm ">No violations recorded.</p>
                             )}
                         </div>
 
@@ -331,7 +331,7 @@ export default function Show({
                                     </div>
                                 </>
                             ) : (
-                                <p className="text-sm text-muted-foreground">No experience score yet.</p>
+                                <p className="text-sm ">No experience score yet.</p>
                             )}
                         </div>
 
@@ -388,7 +388,7 @@ export default function Show({
                                     </>
                                 );
                             })() : (
-                                <p className="text-sm text-muted-foreground">No Lighthouse data.</p>
+                                <p className="text-sm ">No Lighthouse data.</p>
                             )}
                         </div>
                     </div>

@@ -408,7 +408,7 @@ export default function Show({
                                 </p>
                             </>
                         ) : (
-                            <p className="text-sm text-muted-foreground">No score yet.</p>
+                            <p className="text-sm ">No score yet.</p>
                         )}
                     </div>
 
@@ -448,7 +448,7 @@ export default function Show({
                                 })}
                             </div>
                         ) : (
-                            <p className="text-sm text-muted-foreground">No Lighthouse data yet.</p>
+                            <p className="text-sm ">No Lighthouse data yet.</p>
                         )}
                     </div>
                 </div>
@@ -716,7 +716,7 @@ export default function Show({
                                         <GaugeCard label="SEO" score={overview.lighthouseAverages.seo} />
                                     </div>
                                 ) : (
-                                    <p className="text-sm text-muted-foreground">No Lighthouse data available.</p>
+                                    <p className="text-sm ">No Lighthouse data available.</p>
                                 )}
                             </div>
 
@@ -746,7 +746,7 @@ export default function Show({
                                         })}
                                     </div>
                                 ) : (
-                                    <p className="text-sm text-muted-foreground">No violation data available.</p>
+                                    <p className="text-sm ">No violation data available.</p>
                                 )}
                             </div>
                         </div>

@@ -126,7 +126,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                             <ArrowLeft className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="text-2xl font-semibold">{audit.title}</h1>
+                            <h1 className="mb-4 text-2xl font-bold">{audit.title}</h1>
                             {audit.property && (
                                 <p className="text-sm">{audit.property.name}</p>
                             )}
@@ -185,7 +185,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         <p className="font-medium">
                             {audit.status === 'processing' ? 'Analysing your site…' : 'Waiting to start…'}
                         </p>
-                        <p className="text-sm text-muted-foreground">This page will refresh automatically.</p>
+                        <p className="text-sm ">This page will refresh automatically.</p>
                     </div>
                 )}
 
@@ -193,7 +193,7 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                 {audit.status === 'failed' && (
                     <div className="rounded border border-destructive/30 bg-destructive/5 p-6">
                         <h2 className="mb-2 font-semibold text-destructive">Audit failed</h2>
-                        <p className="text-sm text-muted-foreground">{audit.error_message ?? 'An unknown error occurred.'}</p>
+                        <p className="text-sm ">{audit.error_message ?? 'An unknown error occurred.'}</p>
                     </div>
                 )}
 

@@ -73,8 +73,8 @@ export default function Index({ properties }: { properties: PropertyRow[] }) {
 
             <div className="flex flex-col gap-6 p-6">
                 <div>
-                    <h1 className="text-2xl font-semibold">Issue Clusters</h1>
-                    <p className="text-sm text-muted-foreground">
+                    <h1 className="mb-4 text-2xl font-bold">Issue Clusters</h1>
+                    <p className="text-sm ">
                         Grouped accessibility issues by root cause and component, per property.
                     </p>
                 </div>

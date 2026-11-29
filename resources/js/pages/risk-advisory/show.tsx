@@ -64,7 +64,7 @@ export default function Show({ advisory }: PageProps) {
                         </Link>
                         <div>
                             <h1 className="mb-4 text-2xl font-bold">Risk Advisory — {propertyName}</h1>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm ">
                                 {advisory.property?.base_url}
                                 {advisory.generated_at && (
                                     <> &middot; Generated {new Date(advisory.generated_at).toLocaleDateString()}</>
@@ -97,7 +97,7 @@ export default function Show({ advisory }: PageProps) {
                 <div className="hidden print:block">
                     <h1 className="mb-4 text-2xl font-bold">Risk Advisory — {propertyName}</h1>
                     {advisory.generated_at && (
-                        <p className="text-sm text-muted-foreground">Generated: {new Date(advisory.generated_at).toLocaleDateString()}</p>
+                        <p className="text-sm ">Generated: {new Date(advisory.generated_at).toLocaleDateString()}</p>
                     )}
                 </div>
 
@@ -166,7 +166,7 @@ export default function Show({ advisory }: PageProps) {
 
                 {advisory.priorities.length === 0 && advisory.status === 'completed' && (
                     <div className="rounded border p-8 text-center">
-                        <p className="text-sm text-muted-foreground">No priorities generated for this advisory.</p>
+                        <p className="text-sm ">No priorities generated for this advisory.</p>
                     </div>
                 )}
             </div>

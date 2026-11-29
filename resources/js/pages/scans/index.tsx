@@ -521,7 +521,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                                         <OverviewBarCard label="SEO" score={overview.lighthouseAverages.seo} />
                                     </div>
                                 ) : (
-                                    <p className="text-sm text-muted-foreground">No Lighthouse data available.</p>
+                                    <p className="text-sm ">No Lighthouse data available.</p>
                                 )}
                             </div>
 
@@ -552,7 +552,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                                         })}
                                     </div>
                                 ) : (
-                                    <p className="text-sm text-muted-foreground">No violation data available.</p>
+                                    <p className="text-sm ">No violation data available.</p>
                                 )}
                             </div>
 

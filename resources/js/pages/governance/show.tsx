@@ -264,9 +264,9 @@ export default function Show({ report }: PageProps) {
                 {/* Print header (only visible in print) */}
                 <div className="hidden print:block">
                     <h1 className="text-2xl font-bold">Governance Report — {scopeLabel}</h1>
-                    <p className="text-sm text-muted-foreground">Period: {report.period_from} to {report.period_to}</p>
+                    <p className="text-sm ">Period: {report.period_from} to {report.period_to}</p>
                     {report.generated_at && (
-                        <p className="text-sm text-muted-foreground">Generated: {new Date(report.generated_at).toLocaleDateString()}</p>
+                        <p className="text-sm ">Generated: {new Date(report.generated_at).toLocaleDateString()}</p>
                     )}
                 </div>
 
@@ -603,7 +603,7 @@ export default function Show({ report }: PageProps) {
                                                         </Badge>
                                                         <div className="min-w-0">
                                                             <p className="text-lg font-bold">{rec.title}</p>
-                                                            <p className="text-sm text-muted-foreground">{rec.category} &middot; {rec.due_by_quarter}</p>
+                                                            <p className="text-sm ">{rec.category} &middot; {rec.due_by_quarter}</p>
                                                         </div>
                                                     </div>
                                                     {isExpanded ? <ChevronUp className="mt-3 h-6 w-6 shrink-0 text-muted-foreground" /> : <ChevronDown className="mt-3 h-6 w-6 shrink-0 text-muted-foreground" />}

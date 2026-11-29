@@ -55,8 +55,8 @@ export default function AuditsDashboard({ audits, properties }: { audits: Pagina
             <div className="flex flex-col gap-6 p-6">
                 <div className="flex items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-semibold">Audit Dashboard</h1>
-                        <p className="text-sm text-muted-foreground">Score trends and history for all completed audits.</p>
+                        <h1 className="mb-4 text-2xl font-bold">Audit Dashboard</h1>
+                        <p className="text-sm ">Score trends and history for all completed audits.</p>
                     </div>
                     <Link href="/audits">
                         <Button variant="outline" size="sm">

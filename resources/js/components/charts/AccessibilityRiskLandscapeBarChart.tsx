@@ -66,10 +66,10 @@ export function AccessibilityRiskLandscapeBarChart({ siteId }: AccessibilityRisk
         return () => ctrl.abort();
     }, [siteId]);
 
-    if (!siteId) return <p className="text-sm text-muted-foreground">No property selected.</p>;
+    if (!siteId) return <p className="text-sm ">No property selected.</p>;
     if (loading) return <Skeleton className="h-64 w-full rounded" />;
     if (error) return <p className="text-sm text-destructive">{error}</p>;
-    if (!data || data.length === 0) return <p className="text-sm text-muted-foreground">No page risk data available for this property.</p>;
+    if (!data || data.length === 0) return <p className="text-sm ">No page risk data available for this property.</p>;
 
     const items = [...data].sort((a, b) => b.riskScore - a.riskScore).slice(0, MAX_PAGES);
     const chartHeight = Math.min(280, Math.max(200, items.length * 34));

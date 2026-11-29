@@ -86,7 +86,7 @@ function ActivityItem({ activity }: { activity: Activity }) {
                         <p className="text-sm text-foreground">{highlightMentions(activity.body ?? '')}</p>
                     </>
                 ) : (
-                    <p className="text-sm text-muted-foreground">{systemText(activity)}</p>
+                    <p className="text-sm ">{systemText(activity)}</p>
                 )}
                 <p className="text-xs text-muted-foreground">{time}</p>
             </div>

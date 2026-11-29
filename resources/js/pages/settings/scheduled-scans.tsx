@@ -178,7 +178,7 @@ export default function ScheduledScansIndex({
                 <div className="flex items-start justify-between gap-4">
                     <div>
                         <h1 className="mb-4 text-2xl font-bold">Scheduled Scans</h1>
-                        <p className="text-sm text-muted-foreground">View and manage all automated scan schedules across your agency.</p>
+                        <p className="text-sm ">View and manage all automated scan schedules across your agency.</p>
                     </div>
                     <Button size="sm" onClick={(event) => { rememberOpener(event.currentTarget); openScheduleDialog(); }}>Schedule Scan</Button>
                 </div>

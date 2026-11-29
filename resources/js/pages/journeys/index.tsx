@@ -36,7 +36,7 @@ export default function Index({ journeys }: { journeys: Journey[] }) {
 
             <div className="flex flex-col gap-6 p-6">
                 <div className="flex items-center justify-between gap-4">
-                    <h1 className="text-2xl font-semibold">User Journeys</h1>
+                    <h1 className="mb-4 text-2xl font-bold">User Journeys</h1>
                     <Button asChild size="sm">
                         <Link href="/journeys/create">New Journey</Link>
                     </Button>

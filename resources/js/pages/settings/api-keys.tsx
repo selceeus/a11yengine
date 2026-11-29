@@ -298,7 +298,7 @@ export default function ApiKeysIndex({ apiKeys, availableScopes, newToken }: Pro
                             </p>
                         </div>
                         <div className="space-y-4 p-4">
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm ">
                                 Authenticate all requests using an <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">Authorization</code> header:
                             </p>
                             <pre className="overflow-x-auto rounded bg-muted px-4 py-3 font-mono text-xs">
