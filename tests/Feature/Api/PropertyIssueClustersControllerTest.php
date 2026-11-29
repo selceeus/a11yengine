@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\ClusterStatus;
+use App\Enums\UserRole;
 use App\Models\Agency;
+use App\Models\Issue;
 use App\Models\IssueCluster;
 use App\Models\Organization;
 use App\Models\Property;
@@ -111,4 +113,76 @@ it('exposes the error_message for a failed cluster report', function (): void {
         ->assertOk()
         ->assertJsonPath('status', 'failed')
         ->assertJsonPath('error_message', 'AI quota exceeded.');
+});
+
+it('returns only available issues belonging to the selected cluster and property', function (): void {
+    $issue = Issue::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+    $otherIssue = Issue::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $otherProperty->id,
+    ]);
+    $deletedIssue = Issue::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $deletedIssue->delete();
+    $report = IssueCluster::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'clusters' => [
+            ['issue_ids' => [$otherIssue->id]],
+            ['issue_ids' => [$issue->id, $otherIssue->id, $deletedIssue->id]],
+        ],
+    ]);
+
+    $this->actingAs($this->actor)
+        ->getJson(route('api.properties.issue-clusters.issues', [$this->property, $report, 1]))
+        ->assertOk()
+        ->assertJsonCount(1, 'issues')
+        ->assertJsonPath('issues.0.id', $issue->id)
+        ->assertJsonPath('issues.0.property.name', $this->property->name)
+        ->assertJsonPath('can_assign', false)
+        ->assertJsonCount(0, 'users');
+
+    $editor = User::factory()->withRole(UserRole::Editor, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+    $otherUser = User::factory()->create(['agency_id' => Agency::factory()->create()->id]);
+    $this->actingAs($editor)
+        ->getJson(route('api.properties.issue-clusters.issues', [$this->property, $report, 1]))
+        ->assertOk()
+        ->assertJsonPath('can_assign', true)
+        ->assertJsonFragment(['id' => $editor->id, 'name' => $editor->name, 'email' => $editor->email])
+        ->assertJsonMissing(['email' => $otherUser->email]);
+});
+
+it('rejects inaccessible reports, invalid indexes, and malformed cluster IDs', function (): void {
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+    $report = IssueCluster::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'clusters' => [['issue_ids' => [[1]]]],
+    ]);
+    $url = route('api.properties.issue-clusters.issues', [$this->property, $report, 0]);
+
+    $this->getJson($url)->assertUnauthorized();
+    $this->actingAs($this->actor)->getJson($url)->assertUnprocessable();
+    $this->getJson(route('api.properties.issue-clusters.issues', [$this->property, $report, 3]))->assertNotFound();
+    $this->getJson(route('api.properties.issue-clusters.issues', [$otherProperty, $report, 0]))->assertNotFound();
+    $outsider = User::factory()->create(['agency_id' => Agency::factory()->create()->id]);
+    $this->actingAs($outsider)->getJson($url)->assertForbidden();
 });

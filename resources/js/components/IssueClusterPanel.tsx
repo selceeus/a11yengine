@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Sparkles } from 'lucide-react';
 
+import { ClusterIssuesDialog } from '@/components/ClusterIssuesDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 
 type ClusterItem = {
     cluster_name: string;
@@ -72,6 +74,15 @@ function priorityVariant(p: string): 'default' | 'secondary' | 'destructive' | '
     }
 }
 
+function csvCell(value: string | number | null): string {
+    let text = String(value ?? '');
+    if (/^[\t\r\n]|^[\s]*[=+\-@]/u.test(text)) {
+        text = `'${text}`;
+    }
+
+    return `"${text.replaceAll('"', '""')}"`;
+}
+
 export type IssueClusterPanelProps = {
     propertyId: number;
 };
@@ -79,7 +90,10 @@ export type IssueClusterPanelProps = {
 export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
     const [report, setReport] = useState<ClusterReport | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [exportError, setExportError] = useState<string | null>(null);
     const [generating, setGenerating] = useState(false);
+    const [selectedCluster, setSelectedCluster] = useState<{ name: string; index: number; reportId: number; issueCount: number } | null>(null);
+    const { rememberOpener, restoreFocus } = useDialogFocusReturn();
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const isInProgress = report?.status === 'pending' || report?.status === 'processing';
@@ -165,9 +179,50 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
         }
     }
 
+    function handleExport() {
+        if (!report || !hasResult) return;
+
+        setExportError(null);
+        try {
+            const rows = [
+                ['Cluster', 'Component', 'Priority', 'Severity', 'WCAG categories', 'Recommended fix', 'Notes', 'Issue count', 'Issue IDs', 'Generated at', 'Clusters', 'Issues analysed'],
+                ...Object.entries(clustersByPriority)
+                    .toSorted(([a], [b]) => PRIORITY_ORDER.indexOf(a) - PRIORITY_ORDER.indexOf(b))
+                    .flatMap(([, clusters]) => clusters.map(({ cluster }) => [
+                        cluster.cluster_name,
+                        cluster.common_component,
+                        cluster.priority,
+                        cluster.severity,
+                        cluster.wcag_categories.join(', '),
+                        cluster.recommended_fix,
+                        cluster.ai_notes,
+                        cluster.issue_ids.length,
+                        cluster.issue_ids.join(', '),
+                        report.generated_at,
+                        report.total_clusters,
+                        report.open_issues_analyzed,
+                    ])),
+            ];
+            const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+            const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+            const link = document.createElement('a');
+            try {
+                link.href = url;
+                link.download = `issue-clusters-property-${propertyId}-report-${report.id}.csv`;
+                document.body.appendChild(link);
+                link.click();
+            } finally {
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+        } catch {
+            setExportError('Could not export issue clusters. Please try again.');
+        }
+    }
+
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 className="mb-4">Issue Clusters</h3>
                     {hasResult && report.generated_at && (
@@ -178,19 +233,30 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
                     )}
                 </div>
 
-                <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generating || isInProgress}>
-                    {generating || isInProgress ? (
-                        <Spinner className="mr-1.5 h-3.5 w-3.5" />
-                    ) : hasResult ? (
-                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                    ) : (
-                        <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                <div className="flex flex-wrap gap-2">
+                    {hasResult && report.clusters.length > 0 && (
+                        <Button type="button" size="sm" variant="outline" onClick={handleExport}>
+                            Export clusters CSV
+                        </Button>
                     )}
-                    {hasResult ? 'Regenerate' : 'Generate Clusters'}
-                </Button>
+                    <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generating || isInProgress}>
+                        {generating || isInProgress ? (
+                            <Spinner className="mr-1.5 h-3.5 w-3.5" />
+                        ) : hasResult ? (
+                            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                        ) : (
+                            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                        )}
+                        {hasResult ? 'Regenerate' : 'Generate Clusters'}
+                    </Button>
+                </div>
             </div>
 
+            <p role="status" className="sr-only">
+                {generating || isInProgress ? 'Analysing your open issues.' : hasResult && report.clusters.length > 0 ? 'Issue clusters are ready to export.' : ''}
+            </p>
             {loadError && <p className="text-sm text-destructive">{loadError}</p>}
+            {exportError && <p role="alert" className="text-sm text-destructive">{exportError}</p>}
 
             {hasFailed && (
                 <p className="text-sm text-destructive">Clustering failed: {report.error_message ?? 'Unknown error'}</p>
@@ -221,7 +287,7 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
                                 {clusters.map(({ cluster, index }) => (
                                     <article
                                         key={index}
-                                        className={`min-w-0 rounded border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]`}
+                                        className={`flex flex-col min-w-0 rounded border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]`}
                                     >
                                         <div className="flex items-start flex-col gap-2">
                                             <div className="mb-4 flex items-center gap-2">
@@ -233,15 +299,15 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
                                                 </Badge>
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <h5 className="mb-4 font-bold">{cluster.cluster_name}</h5>
+                                                <h5 className="mb-4 pb-4 border-b-1 font-bold text-[18px]">{cluster.cluster_name}</h5>
                                                 {cluster.common_component && (
-                                                    <p className="mb-4">{cluster.common_component}</p>
+                                                    <p className="mb-4 pb-4 border-b-1 ">{cluster.common_component}</p>
                                                 )}
                                             </div>
                                         </div>
 
                                         {cluster.recommended_fix && (
-                                            <p className="mt-4">
+                                            <p className="mt-2">
                                                 <p className="mb-4 font-bold">Fix: </p>
                                                 {cluster.recommended_fix}
                                             </p>
@@ -255,29 +321,54 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
                                         )}
 
                                         {cluster.wcag_categories.length > 0 && (
-                                            <div className="mb-4 gap-4 flex flex-wrap">
-                                                <p className="my-2 font-bold">WCAG Categories: </p>
+                                            <div className="my-4 gap-4 flex flex-wrap">
                                                 {cluster.wcag_categories.map((cat) => (
                                                     <span
                                                         key={cat}
-                                                        className="inline-flex items-center rounded bg-muted px-3 text-[14px]"
+                                                        className="my-4 inline-flex items-center rounded bg-muted p-2 text-[14px]"
                                                     >
-                                                        {cat}
+                                                        WCAG {cat}
                                                     </span>
                                                 ))}
                                             </div>
                                         )}
 
-                                        <p className="mt-2 text-[16px] text-muted-foreground">
-                                            <span className="mb-4 font-bold">Issues: </span>
+                                        <p className="mb-4 text-[16px] text-muted-foreground">
+                                            <span className="mb-4 font-bold">Issue Count: </span>
                                             {cluster.issue_ids.length}
                                         </p>
+                                        {report.id !== null && (
+                                            <Button
+                                                type="button"
+                                                variant="link"
+                                                className="mt-auto self-start px-0 text-background bg-foreground"
+                                                aria-label={`View issues in ${cluster.cluster_name}`}
+                                                onClick={(event) => {
+                                                    rememberOpener(event.currentTarget);
+                                                    if (report.id === null) return;
+                                                    setSelectedCluster({
+                                                        name: cluster.cluster_name,
+                                                        index,
+                                                        reportId: report.id,
+                                                        issueCount: new Set(cluster.issue_ids).size,
+                                                    });
+                                                }}
+                                            >
+                                                View issues
+                                            </Button>
+                                        )}
                                     </article>
                                 ))}
                             </section>
                         ))}
                 </div>
             )}
+            <ClusterIssuesDialog
+                propertyId={propertyId}
+                selection={selectedCluster}
+                onClose={() => setSelectedCluster(null)}
+                restoreFocus={restoreFocus}
+            />
         </div>
     );
 }

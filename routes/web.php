@@ -163,6 +163,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('api/properties/{property}/issue-clusters', PropertyIssueClustersController::class)
         ->name('api.properties.issue-clusters');
 
+    Route::get('api/properties/{property}/issue-clusters/{issueCluster}/clusters/{clusterIndex}/issues', [PropertyIssueClustersController::class, 'issues'])
+        ->whereNumber('clusterIndex')
+        ->name('api.properties.issue-clusters.issues');
+
     Route::post('api/properties/{property}/issue-clusters/generate', GenerateIssueClustersController::class)
         ->name('api.properties.issue-clusters.generate');
 

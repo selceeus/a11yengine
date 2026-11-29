@@ -26,7 +26,8 @@ interface IssueAssignerProps {
     issue: AssignableIssue;
     users: AssignableUser[];
     canAssign: boolean;
-    onAssigned?: (assignedUser: AssignedUser | null) => void;
+    label?: string;
+    onAssigned?: (assignedUser: AssignedUser | null, status: string) => void;
 }
 
 type AlertState = { type: 'success' | 'error'; message: string } | null;
@@ -35,7 +36,7 @@ function getCsrfToken(): string {
     return (document.head.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
 }
 
-export default function IssueAssigner({ issue, users, canAssign, onAssigned }: IssueAssignerProps) {
+export default function IssueAssigner({ issue, users, canAssign, label = 'Assignee', onAssigned }: IssueAssignerProps) {
     const [assignedUserId, setAssignedUserId] = useState<number | null>(issue.assigned_user_id);
     const [submitting, setSubmitting] = useState(false);
     const [alert, setAlert] = useState<AlertState>(null);
@@ -64,9 +65,11 @@ export default function IssueAssigner({ issue, users, canAssign, onAssigned }: I
             clearTimeout(dismissTimerRef.current);
         }
 
-        dismissTimerRef.current = setTimeout(() => {
-            setAlert(null);
-        }, 3000);
+        if (type === 'success') {
+            dismissTimerRef.current = setTimeout(() => {
+                setAlert(null);
+            }, 3000);
+        }
     }
 
     async function handleAssign(value: string) {
@@ -96,11 +99,11 @@ export default function IssueAssigner({ issue, users, canAssign, onAssigned }: I
                 return;
             }
 
-            const updated = (await response.json()) as { assigned_user: AssignedUser | null; assigned_user_id: number | null };
+            const updated = (await response.json()) as { assigned_user: AssignedUser | null; assigned_user_id: number | null; status: string };
             setAssignedUserId(updated.assigned_user_id);
             const assignee = userId !== null ? (users.find((u) => u.id === userId) ?? null) : null;
             showAlert('success', assignee ? `Assigned to ${assignee.name}.` : 'Issue unassigned.');
-            onAssigned?.(updated.assigned_user);
+            onAssigned?.(updated.assigned_user, updated.status);
         } catch {
             showAlert('error', 'An unexpected error occurred.');
         } finally {
@@ -116,7 +119,7 @@ export default function IssueAssigner({ issue, users, canAssign, onAssigned }: I
                 {submitting && <Spinner className="h-4 w-4 shrink-0" />}
 
                 <Select value={selectValue} onValueChange={handleAssign} disabled={submitting}>
-                    <SelectTrigger className="w-44" aria-label="Assignee">
+                    <SelectTrigger className="w-44" aria-label={label}>
                         <SelectValue placeholder="Unassigned" />
                     </SelectTrigger>
                     <SelectContent>
