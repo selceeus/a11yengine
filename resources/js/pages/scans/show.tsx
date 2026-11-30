@@ -175,7 +175,7 @@ export default function Show({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Scan — ${scan.property?.name ?? `#${scan.id}`}`} />
 
-            <div className="flex flex-col gap-6 p-6">
+            <div className="flex flex-col gap-4 p-6">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
@@ -269,7 +269,7 @@ export default function Show({
                     <div className="grid gap-4 sm:grid-cols-3">
                         {/* Col 1: WCAG violations */}
                         <div className="rounded border bg-card p-4">
-                            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">WCAG Violations</h3>
+                            <h3 className="mb-4">WCAG Violations</h3>
                             {severityBreakdown.length > 0 ? (
                                 <>
                                     <div className="space-y-1.5 mb-3">
@@ -297,7 +297,7 @@ export default function Show({
 
                         {/* Col 2: Experience Score */}
                         <div className="rounded border bg-card p-4">
-                            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Experience Score</h3>
+                            <h3 className="mb-4">Experience Score</h3>
                             {experiencePillars !== null ? (
                                 <>
                                     <div className="mb-3 flex items-baseline gap-2">
@@ -337,7 +337,7 @@ export default function Show({
 
                         {/* Col 3: Lighthouse averages */}
                         <div className="rounded border bg-card p-4">
-                            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lighthouse Averages</h3>
+                            <h3 className="mb-4">Lighthouse Averages</h3>
                             {lighthouseResults.length > 0 ? (() => {
                                 const avgFor = (results: LighthouseResult[], pick: (r: LighthouseResult) => number | null) => {
                                     const vals = results.map(pick).filter((v): v is number => v !== null);
