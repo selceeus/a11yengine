@@ -945,7 +945,7 @@ function GaugeCard({ label, score }: { label: string; score: number | null }) {
         'text-red-600';
 
     return (
-        <div className="flex flex-col gap-2 bg-card p-4">
+        <div className="flex flex-col gap-2 bg-card">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className={`text-2xl font-bold tabular-nums leading-none ${textColour}`}>
                 {score ?? '—'}

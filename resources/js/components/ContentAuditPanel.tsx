@@ -364,7 +364,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                 >
                                                     {/* Issue header — click to expand */}
                                                     <button
-                                                        className="flex w-full items-center gap-4 px-4 py-3 text-left"
+                                                        className="flex w-full items-center gap-4 p-6 text-left"
                                                         onClick={() =>
                                                             setExpandedIssue(isExpanded ? null : globalIdx)
                                                         }
