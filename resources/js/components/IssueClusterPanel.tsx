@@ -289,7 +289,7 @@ export function IssueClusterPanel({ propertyId }: IssueClusterPanelProps) {
 
                                         {cluster.recommended_fix && (
                                             <p className="mt-2">
-                                                <p className="mb-4 font-bold">Fix: </p>
+                                                <span className="mb-4 font-bold">Fix: </span>
                                                 {cluster.recommended_fix}
                                             </p>
                                         )}
