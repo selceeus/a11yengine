@@ -49,7 +49,7 @@ export default function AccessReviewShow({ review, users }: { review: Review; us
     }
 
     function revoke(userId: number) {
-        if (!confirm(`Remove all agency roles for this user?`)) return;
+        if (!window.confirm(`Remove all agency roles for this user?`)) return;
         router.post(`/settings/access-reviews/${review.id}/users/${userId}/revoke`);
     }
 

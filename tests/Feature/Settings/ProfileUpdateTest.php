@@ -12,6 +12,21 @@ test('profile page is displayed', function () {
     $response->assertOk();
 });
 
+test('shared profile data includes the email verification status', function () {
+    $user = User::factory()->unverified()->create();
+
+    $this->actingAs($user)
+        ->get(route('profile.edit'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('auth.user.email_verified_at', null));
+
+    $user->forceFill(['email_verified_at' => now()])->save();
+
+    $this->get(route('profile.edit'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('auth.user.email_verified_at', $user->email_verified_at->toIso8601String()));
+});
+
 test('profile information can be updated', function () {
     $user = User::factory()->create();
 

@@ -27,13 +27,13 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function Dashboard() {
-    const { auth, defaultPropertyId, latestAudits, ragIndexed, activityFeed } = usePage().props as {
+    const { auth, defaultPropertyId, latestAudits, ragIndexed, activityFeed } = usePage<{
         auth: Auth;
         defaultPropertyId: number | null;
         latestAudits: AuditSummary[] | null;
         ragIndexed: boolean;
         activityFeed: ActivityFeedData | null;
-    };
+    }>().props;
     const [ragDismissed, setRagDismissed] = useState(false);
 
     return (

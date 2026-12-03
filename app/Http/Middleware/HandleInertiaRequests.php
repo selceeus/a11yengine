@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'email_verified_at' => $user->email_verified_at?->toIso8601String(),
                     'agency_id' => $user->agency_id,
                     'avatar' => $user->avatar,
                     'must_change_password' => $user->must_change_password,

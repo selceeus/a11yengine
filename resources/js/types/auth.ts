@@ -2,6 +2,7 @@ export type User = {
     id: number;
     name: string;
     email: string;
+    email_verified_at: string | null;
     agency_id: number | null;
     avatar?: string | null;
     must_change_password: boolean;
