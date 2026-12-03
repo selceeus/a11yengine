@@ -1,14 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { Head, Link, router, usePoll } from '@inertiajs/react';
 import ScanController from '@/actions/App/Http/Controllers/ScanController';
 import PdfDocumentController from '@/actions/App/Http/Controllers/PdfDocumentController';
 import AuditController from '@/actions/App/Http/Controllers/AuditController';
 import ContentAuditController from '@/actions/App/Http/Controllers/ContentAuditController';
 import RiskAdvisoryController from '@/actions/App/Http/Controllers/RiskAdvisoryController';
+import { ScanStatusBadge } from '@/components/ScanStatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
+import { SEVERITY_COLOURS } from '@/lib/scan-presentation';
+import type { ScanStatus, SeverityRow } from '@/lib/scan-presentation';
 import type { BreadcrumbItem } from '@/types';
 
 type Property = {
@@ -24,11 +27,6 @@ type ScanPage = {
     status: 'completed' | 'failed';
 };
 
-type SeverityRow = {
-    severity: 'critical' | 'serious' | 'moderate' | 'minor' | 'info';
-    count: number;
-};
-
 type ScanJourneyStep = {
     id: number;
     position: number;
@@ -38,7 +36,7 @@ type ScanJourneyStep = {
 
 type Scan = {
     id: number;
-    status: 'pending' | 'running' | 'completed' | 'failed';
+    status: ScanStatus;
     pages_scanned: number | null;
     pages_discovered: number | null;
     total_violations: number | null;
@@ -96,27 +94,6 @@ type ScreenReaderResult = {
     count: number;
 };
 
-const SEVERITY_COLOURS: Record<SeverityRow['severity'], string> = {
-    critical: 'bg-red-500',
-    serious: 'bg-orange-500',
-    moderate: 'bg-yellow-500',
-    minor: 'bg-blue-400',
-    info: 'bg-slate-400',
-};
-
-function statusVariant(status: Scan['status']): 'default' | 'secondary' | 'destructive' | 'outline' {
-    switch (status) {
-        case 'completed':
-            return 'default';
-        case 'running':
-            return 'secondary';
-        case 'failed':
-            return 'destructive';
-        default:
-            return 'outline';
-    }
-}
-
 function pageStatusVariant(status: ScanPage['status']): 'default' | 'destructive' {
     return status === 'completed' ? 'default' : 'destructive';
 }
@@ -133,7 +110,6 @@ function pdfStatusVariant(status: PdfDocument['status']): 'default' | 'secondary
 export default function Show({
     scan,
     severityBreakdown,
-    topRules,
     screenReaderResults,
     lighthouseResults,
     delta,
@@ -152,9 +128,29 @@ export default function Show({
     pdfScannerAvailable: boolean;
 }) {
     const isActive = scan.status === 'pending' || scan.status === 'running';
-    const { start, stop } = usePoll(3000, {}, { autoStart: false, only: ['scan', 'severityBreakdown', 'topRules', 'screenReaderResults', 'lighthouseResults'] });
+    const { start, stop } = usePoll(3000, { only: ['scan', 'severityBreakdown', 'topRules', 'screenReaderResults', 'lighthouseResults', 'delta', 'experiencePillars', 'pdfDocuments', 'pdfScannerAvailable'] }, { autoStart: false });
     const [tab, setTab] = useState<'wcag' | 'screen-reader' | 'lighthouse' | 'pdfs'>('wcag');
     const [lighthouseFormFactor, setLighthouseFormFactor] = useState<'mobile' | 'desktop'>('mobile');
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    const activePagesRef = useRef<HTMLTableElement | null>(null);
+    const completedPagesRef = useRef<HTMLTableElement>(null);
+    const removedPageFocus = useRef<string | null>(null);
+    const activePagesTableRef = useCallback((table: HTMLTableElement | null) => {
+        if (!table && activePagesRef.current?.contains(document.activeElement) && document.activeElement instanceof HTMLAnchorElement) {
+            removedPageFocus.current = document.activeElement.dataset.pageId ?? null;
+        }
+        activePagesRef.current = table;
+    }, []);
+
+    useLayoutEffect(() => {
+        const pageId = removedPageFocus.current;
+        removedPageFocus.current = null;
+        if (pageId && document.activeElement === document.body) {
+            const link = Array.from(completedPagesRef.current?.querySelectorAll<HTMLAnchorElement>('a[data-page-id]') ?? [])
+                .find((element) => element.dataset.pageId === pageId);
+            (link ?? headingRef.current)?.focus();
+        }
+    }, [isActive, scan.scan_pages]);
 
     const mobileLighthouse = lighthouseResults.filter((r) => r.form_factor === 'mobile');
     const desktopLighthouse = lighthouseResults.filter((r) => r.form_factor === 'desktop');
@@ -164,7 +160,7 @@ export default function Show({
             start();
             return () => stop();
         }
-    }, [isActive]);
+    }, [isActive, start, stop]);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Scans', href: ScanController.index().url },
@@ -179,7 +175,7 @@ export default function Show({
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
-                        <h1 className="mb-4 text-2xl font-bold">
+                        <h1 ref={headingRef} tabIndex={-1} className="mb-4 text-2xl font-bold">
                             {scan.property?.name ?? `Scan #${scan.id}`}
                         </h1>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
@@ -190,12 +186,7 @@ export default function Show({
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                         <GenerateReports scan={scan} />
-                        <Badge variant={statusVariant(scan.status)} className="capitalize">
-                            {scan.status === 'running' && (
-                                <span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-current" />
-                            )}
-                            {scan.status}
-                        </Badge>
+                        <ScanStatusBadge status={scan.status} className="capitalize" showRunningIndicator />
                     </div>
                 </div>
 
@@ -269,7 +260,7 @@ export default function Show({
                     <div className="grid gap-4 sm:grid-cols-3">
                         {/* Col 1: WCAG violations */}
                         <div className="rounded border bg-card p-4">
-                            <h3 className="mb-4">WCAG Violations</h3>
+                            <h2 className="mb-4">WCAG Violations</h2>
                             {severityBreakdown.length > 0 ? (
                                 <>
                                     <div className="space-y-1.5 mb-3">
@@ -297,7 +288,7 @@ export default function Show({
 
                         {/* Col 2: Experience Score */}
                         <div className="rounded border bg-card p-4">
-                            <h3 className="mb-4">Experience Score</h3>
+                            <h2 className="mb-4">Experience Score</h2>
                             {experiencePillars !== null ? (
                                 <>
                                     <div className="mb-3 flex items-baseline gap-2">
@@ -337,7 +328,7 @@ export default function Show({
 
                         {/* Col 3: Lighthouse averages */}
                         <div className="rounded border bg-card p-4">
-                            <h3 className="mb-4">Lighthouse Averages</h3>
+                            <h2 className="mb-4">Lighthouse Averages</h2>
                             {lighthouseResults.length > 0 ? (() => {
                                 const avgFor = (results: LighthouseResult[], pick: (r: LighthouseResult) => number | null) => {
                                     const vals = results.map(pick).filter((v): v is number => v !== null);
@@ -479,7 +470,7 @@ export default function Show({
                         {tab === 'wcag' && (
                             scan.scan_pages.length > 0 ? (
                                 <div className="rounded border">
-                                    <table className="w-full text-sm data-table">
+                                    <table ref={completedPagesRef} className="w-full text-sm data-table">
                                         <caption className="px-4 py-3">WCAG Scoring Results</caption>
                                         <thead className="border-b bg-muted/50">
                                             <tr className="text-xs text-muted-foreground">
@@ -493,6 +484,7 @@ export default function Show({
                                                 <tr key={page.id} className="transition-colors hover:bg-muted/30">
                                                     <td className="max-w-sm truncate px-4 py-3 font-mono text-xs">
                                                         <a
+                                                            data-page-id={page.id}
                                                             href={page.url}
                                                             target="_blank"
                                                             rel="noreferrer"
@@ -704,7 +696,7 @@ export default function Show({
                 {/* In-progress pages list (shown during active scan) */}
                 {isActive && scan.scan_pages.length > 0 && (
                     <div className="rounded border">
-                        <table className="w-full text-sm data-table">
+                        <table ref={activePagesTableRef} className="w-full text-sm data-table">
                             <thead className="border-b bg-muted/50">
                                 <tr className="text-xs text-muted-foreground">
                                     <th className="px-4 py-3 text-left font-medium">Page URL</th>
@@ -717,6 +709,7 @@ export default function Show({
                                     <tr key={page.id} className="transition-colors hover:bg-muted/30">
                                         <td className="max-w-sm truncate px-4 py-3 font-mono text-xs">
                                             <a
+                                                data-page-id={page.id}
                                                 href={page.url}
                                                 target="_blank"
                                                 rel="noreferrer"
@@ -751,12 +744,12 @@ export default function Show({
 }
 
 function GenerateReports({ scan }: { scan: Scan }) {
-    if (scan.status !== 'completed' || !scan.property) return null;
-
-    const propertyId = scan.property.id;
     const [auditLoading, setAuditLoading] = useState(false);
     const [contentLoading, setContentLoading] = useState(false);
     const [riskLoading, setRiskLoading] = useState(false);
+    if (scan.status !== 'completed' || !scan.property) return null;
+
+    const propertyId = scan.property.id;
     const anyLoading = auditLoading || contentLoading || riskLoading;
 
     function generateAudit() {
@@ -842,78 +835,4 @@ function ScoreChip({ score }: { score: number | null }) {
         'text-red-600';
 
     return <span className={`font-semibold tabular-nums ${colour}`}>{score}</span>;
-}
-
-function StatCard({ label, value }: { label: string; value: string | number }) {
-    return (
-        <div className="rounded border bg-card p-4">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-        </div>
-    );
-}
-
-function GaugeCard({ label, score }: { label: string; score: number | null }) {
-    const pct = score !== null ? Math.max(0, Math.min(100, score)) : 0;
-
-    const barColour =
-        score === null ? 'bg-slate-300' :
-        score >= 90 ? 'bg-green-500' :
-        score >= 50 ? 'bg-orange-500' :
-        'bg-red-500';
-
-    const textColour =
-        score === null ? 'text-muted-foreground' :
-        score >= 90 ? 'text-green-600' :
-        score >= 50 ? 'text-orange-500' :
-        'text-red-600';
-
-    return (
-        <div className="rounded border bg-card p-4 flex flex-col gap-2">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className={`text-2xl font-bold tabular-nums leading-none ${textColour}`}>
-                {score ?? '—'}
-            </p>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                    className={`h-2 rounded-full transition-all ${barColour}`}
-                    style={{ width: `${pct}%` }}
-                />
-            </div>
-        </div>
-    );
-}
-
-function PillarCard({ label, weight, score }: { label: string; weight: string; score: number | null }) {
-    const pct = score !== null ? Math.max(0, Math.min(100, score)) : 0;
-
-    const barColour =
-        score === null ? 'bg-slate-300' :
-        score >= 90 ? 'bg-green-500' :
-        score >= 50 ? 'bg-orange-500' :
-        'bg-red-500';
-
-    const textColour =
-        score === null ? 'text-muted-foreground' :
-        score >= 90 ? 'text-green-600' :
-        score >= 50 ? 'text-orange-500' :
-        'text-red-600';
-
-    return (
-        <div className="flex flex-col gap-1.5 rounded border bg-muted/30 p-3">
-            <div className="flex items-center justify-between">
-                <p className="text-xs font-medium">{label}</p>
-                <span className="text-xs text-muted-foreground">{weight}</span>
-            </div>
-            <p className={`text-2xl font-bold tabular-nums leading-none ${textColour}`}>
-                {score !== null ? Math.round(score) : '—'}
-            </p>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                    className={`h-1.5 rounded-full transition-all ${barColour}`}
-                    style={{ width: `${pct}%` }}
-                />
-            </div>
-        </div>
-    );
 }

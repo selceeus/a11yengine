@@ -1,22 +1,25 @@
-import { useState, useEffect } from 'react';
 import { Head, Link, useForm, usePoll } from '@inertiajs/react';
+import { useState, useEffect } from 'react';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import ScanController from '@/actions/App/Http/Controllers/ScanController';
+import { PropertyRiskTrendsChart } from '@/components/charts/PropertyRiskTrendsChart';
+import { PropertyScanActivityChart } from '@/components/charts/PropertyScanActivityChart';
+import { ContentAuditPanel } from '@/components/ContentAuditPanel';
+import { IssueClusterPanel } from '@/components/IssueClusterPanel';
+import { RiskPriorityPanel } from '@/components/RiskPriorityPanel';
+import { ScanStatusBadge } from '@/components/ScanStatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PropertyRiskTrendsChart } from '@/components/charts/PropertyRiskTrendsChart';
-import { PropertyScanActivityChart } from '@/components/charts/PropertyScanActivityChart';
-import { IssueClusterPanel } from '@/components/IssueClusterPanel';
-import { RiskPriorityPanel } from '@/components/RiskPriorityPanel';
-import { ContentAuditPanel } from '@/components/ContentAuditPanel';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
+import { SEVERITY_COLOURS } from '@/lib/scan-presentation';
+import type { ScanStatus, SeverityRow } from '@/lib/scan-presentation';
 import type { BreadcrumbItem } from '@/types';
 
 type Organization = {
@@ -37,7 +40,7 @@ type Property = {
 
 type Scan = {
     id: number;
-    status: 'pending' | 'running' | 'completed' | 'failed';
+    status: ScanStatus;
     pages_scanned: number | null;
     pages_discovered: number | null;
     total_violations: number | null;
@@ -50,11 +53,6 @@ type LighthouseAverages = {
     best_practices_score: number;
     seo_score: number;
 } | null;
-
-type SeverityRow = {
-    severity: 'critical' | 'serious' | 'moderate' | 'minor' | 'info';
-    count: number;
-};
 
 type ScheduledScan = {
     id: number;
@@ -85,27 +83,6 @@ type OverviewState =
     | { open: true; scanId: number; loading: true }
     | { open: true; scanId: number; loading: false; severityBreakdown: SeverityRow[]; lighthouseAverages: LighthouseOverviewAverages | null };
 
-const SEVERITY_COLOURS: Record<SeverityRow['severity'], string> = {
-    critical: 'bg-red-500',
-    serious: 'bg-orange-500',
-    moderate: 'bg-yellow-500',
-    minor: 'bg-blue-400',
-    info: 'bg-slate-400',
-};
-
-function statusVariant(status: Scan['status']): 'default' | 'secondary' | 'destructive' | 'outline' {
-    switch (status) {
-        case 'completed':
-            return 'default';
-        case 'running':
-            return 'secondary';
-        case 'failed':
-            return 'destructive';
-        default:
-            return 'outline';
-    }
-}
-
 function toLocalInputValue(utcIso: string): string {
     const d = new Date(utcIso);
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -135,13 +112,13 @@ export default function Show({
     const { delete: destroy, processing } = useForm();
     const [overview, setOverview] = useState<OverviewState>({ open: false });
     const hasActiveScans = recentScans.some((s) => s.status === 'pending' || s.status === 'running');
-    const { start, stop } = usePoll(3000, {}, { autoStart: false, only: ['recentScans'] });
+    const { start, stop } = usePoll(3000, { only: ['recentScans', 'lighthouseAverages', 'severityBreakdown', 'topRules', 'latestExperienceScore', 'experienceScoreDelta'] }, { autoStart: false });
     useEffect(() => {
         if (hasActiveScans) {
             start();
             return () => stop();
         }
-    }, [hasActiveScans]);
+    }, [hasActiveScans, start, stop]);
     const [scheduledScan, setScheduledScan] = useState<ScheduledScan | null>(initialScheduledScan);
     const [scheduleDialog, setScheduleDialog] = useState<ScheduleDialogState>({ open: false });
     const [scheduleType, setScheduleType] = useState<'once' | 'recurring'>('recurring');
@@ -620,9 +597,7 @@ export default function Show({
                                         className="transition-colors hover:bg-muted/30"
                                     >
                                         <td className="px-4 py-3">
-                                            <Badge variant={statusVariant(scan.status)}>
-                                                {scan.status}
-                                            </Badge>
+                                            <ScanStatusBadge status={scan.status} />
                                         </td>
                                         <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
                                             {(scan.status === 'running' || scan.status === 'pending') && scan.pages_discovered != null && scan.pages_scanned != null ? (

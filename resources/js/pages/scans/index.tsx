@@ -1,7 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
 import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
-import ScanController from '@/actions/App/Http/Controllers/ScanController';
+import { ExternalLink, Trash2 } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
+import ScanController from '@/actions/App/Http/Controllers/ScanController';
+import { ScanStatusBadge } from '@/components/ScanStatusBadge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,8 +14,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner';
 import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
+import { SEVERITY_COLOURS } from '@/lib/scan-presentation';
+import type { ScanStatus, SeverityRow } from '@/lib/scan-presentation';
 import type { BreadcrumbItem } from '@/types';
-import { ExternalLink, Trash2 } from 'lucide-react';
 
 type Property = {
     id: number;
@@ -29,7 +32,7 @@ type ScanJourney = {
 
 type Scan = {
     id: number;
-    status: 'pending' | 'running' | 'completed' | 'failed';
+    status: ScanStatus;
     pages_scanned: number | null;
     pages_discovered: number | null;
     total_violations: number | null;
@@ -38,11 +41,6 @@ type Scan = {
     scan_journey_id: number | null;
     property: Property | null;
     canDelete: boolean;
-};
-
-type SeverityRow = {
-    severity: 'critical' | 'serious' | 'moderate' | 'minor' | 'info';
-    count: number;
 };
 
 type LighthouseAverages = {
@@ -66,34 +64,13 @@ type PropertyGroup = {
     scans: Scan[];
 };
 
-const SEVERITY_COLOURS: Record<SeverityRow['severity'], string> = {
-    critical: 'bg-red-500',
-    serious: 'bg-orange-500',
-    moderate: 'bg-yellow-500',
-    minor: 'bg-blue-400',
-    info: 'bg-slate-400',
-};
-
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Scans', href: ScanController.index().url },
 ];
 
-function statusVariant(status: Scan['status']): 'default' | 'secondary' | 'destructive' | 'outline' {
-    switch (status) {
-        case 'completed':
-            return 'default';
-        case 'running':
-            return 'secondary';
-        case 'failed':
-            return 'destructive';
-        default:
-            return 'outline';
-    }
-}
-
 export default function Index({ scans, properties }: { scans: Scan[]; properties: Property[] }) {
     const { rememberOpener, restoreFocus } = useDialogFocusReturn();
-    const { data, setData, post, processing, errors } = useForm({ property_id: '', target_url: '', scan_journey_id: '' });
+    const { data, setData, transform, post, processing, errors } = useForm({ property_id: '', target_url: '', scan_journey_id: '' });
     const [scanMode, setScanMode] = useState<'full' | 'single' | 'journey'>('full');
     const [journeys, setJourneys] = useState<ScanJourney[]>([]);
     const [overview, setOverview] = useState<OverviewState>({ open: false });
@@ -198,13 +175,13 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
     }
 
     const hasActiveScans = scans.some((s) => s.status === 'pending' || s.status === 'running');
-    const { start, stop } = usePoll(3000, {}, { autoStart: false, only: ['scans'] });
+    const { start, stop } = usePoll(3000, { only: ['scans'] }, { autoStart: false });
     useEffect(() => {
         if (hasActiveScans) {
             start();
             return () => stop();
         }
-    }, [hasActiveScans]);
+    }, [hasActiveScans, start, stop]);
 
     async function onPropertyChange(propertyId: string) {
         setData('property_id', propertyId);
@@ -233,13 +210,12 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        const payload: Record<string, string> = { property_id: data.property_id };
-        if (scanMode === 'single' && data.target_url) {
-            payload.target_url = data.target_url;
-        } else if (scanMode === 'journey' && data.scan_journey_id) {
-            payload.scan_journey_id = data.scan_journey_id;
-        }
-        post(ScanController.store().url, { data: payload });
+        transform((values) => ({
+            property_id: values.property_id,
+            ...(scanMode === 'single' && values.target_url ? { target_url: values.target_url } : {}),
+            ...(scanMode === 'journey' && values.scan_journey_id ? { scan_journey_id: values.scan_journey_id } : {}),
+        }));
+        post(ScanController.store().url);
     }
 
     function deleteScan(scan: Scan) {
@@ -419,9 +395,7 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                                                 <tr key={scan.id} className="transition-colors hover:bg-muted/30">
                                                     <td className="px-4 py-3">
                                                         <div className="flex items-center gap-2">
-                                                            <Badge variant={statusVariant(scan.status)}>
-                                                                {scan.status}
-                                                            </Badge>
+                                                            <ScanStatusBadge status={scan.status} />
                                                             {scan.target_url && (
                                                                 <Badge variant="outline" className="text-xs">Single page</Badge>
                                                             )}
