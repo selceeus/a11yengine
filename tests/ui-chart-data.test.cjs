@@ -5,6 +5,158 @@ const test = require('node:test');
 const esbuild = require('esbuild');
 const { chromium } = require('../crawler/node_modules/playwright');
 
+test('scan activity adapters preserve chart data, accessibility and layouts', async () => {
+    const root = path.resolve(__dirname, '..');
+    const bundle = await esbuild.build({
+        stdin: {
+            contents: `
+                import React from 'react';
+                import { createRoot } from 'react-dom/client';
+                import { ScanActivityChart } from './resources/js/components/charts/ScanActivityChart';
+                import { PropertyScanActivityChart } from './resources/js/components/charts/PropertyScanActivityChart';
+                window.requests = [];
+                window.fetch = (url, options) => new Promise((resolve) => {
+                    window.requests.push({ url, options, resolve });
+                });
+                window.finishRequests = (history, failure) => {
+                    for (const request of window.requests) {
+                        request.resolve(new Response(JSON.stringify({
+                            days: [
+                                { date: '2025-01-01', scans: 1, violations: 4 },
+                                { date: '2025-01-11', scans: 2, violations: 7 },
+                            ],
+                            generated_at: '2025-01-12',
+                            all_time: history,
+                        }), { status: failure ? 500 : 200 }));
+                    }
+                };
+                const root = createRoot(document.getElementById('root'));
+                window.unmountCharts = () => root.unmount();
+                root.render(<>
+                    <section id="agency"><ScanActivityChart agencyId={11} /></section>
+                    <section id="organization"><ScanActivityChart agencyId={11} organizationId={22} /></section>
+                    <section id="property"><PropertyScanActivityChart propertyId={33} /></section>
+                </>);
+            `,
+            resolveDir: root,
+            loader: 'tsx',
+        },
+        plugins: [{
+            name: 'capture-scan-chart',
+            setup(build) {
+                build.onResolve({ filter: /^react-chartjs-2$/ }, () => ({
+                    path: 'chart', namespace: 'test-chart',
+                }));
+                build.onLoad({ filter: /.*/, namespace: 'test-chart' }, () => ({
+                    contents: `
+                        import React from 'react';
+                        export const Line = (props) => <div role={props.role} aria-label={props['aria-label']}
+                            style={props.style} data-chart={JSON.stringify({
+                                data: props.data,
+                                x: props.options.scales.x,
+                                tooltip: props.options.plugins.tooltip.callbacks.label({dataIndex: 1}),
+                                title: props.options.plugins.tooltip.callbacks.title?.([{dataIndex: 1}]),
+                                responsive: props.options.responsive,
+                                maintainAspectRatio: props.options.maintainAspectRatio,
+                            })}>chart</div>;
+                    `,
+                    loader: 'jsx',
+                    resolveDir: root,
+                }));
+            },
+        }],
+        alias: { '@': path.join(root, 'resources', 'js') },
+        bundle: true,
+        write: false,
+        format: 'iife',
+    });
+    const server = http.createServer((request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end(`<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    let browser;
+    try {
+        browser = await chromium.launch({ headless: true });
+        const page = await browser.newPage();
+        const url = `http://127.0.0.1:${server.address().port}`;
+        for (const history of [false, true]) {
+            await page.goto(url);
+            await page.waitForFunction(() => window.requests.length === 3);
+            assert.deepEqual(await page.evaluate(() => window.requests.map(({ url, options }) => ({
+                url, accept: options.headers.Accept, hasSignal: options.signal instanceof AbortSignal,
+            }))), [
+                { url: '/api/agencies/11/scans/activity', accept: 'application/json', hasSignal: true },
+                { url: '/api/organizations/22/scans/activity', accept: 'application/json', hasSignal: true },
+                { url: '/api/properties/33/scans/activity', accept: 'application/json', hasSignal: true },
+            ]);
+            for (const context of ['agency', 'organization', 'property']) {
+                assert.equal(await page.locator(`#${context} .h-48.w-full.rounded`).count(), 1);
+            }
+            await page.evaluate((history) => window.finishRequests(history, false), history);
+            for (const context of ['agency', 'organization', 'property']) {
+                const property = context === 'property';
+                const section = page.locator(`#${context}`);
+                const caption = `${property ? 'Property scan activity' : 'Scan activity'}${history ? ' — all available history' : ''}`;
+                const imageName = property
+                    ? (history ? caption : 'Scan activity over the last 30 days')
+                    : `${caption} – line chart`;
+                const image = section.getByRole('img', { name: imageName, exact: true });
+                await image.waitFor();
+                assert.equal(await image.locator('..').getAttribute('class'), property ? 'h-40' : 'h-[180px]');
+                assert.equal(await image.locator('../..').getAttribute('class'), property ? 'flex flex-col' : 'w-full');
+                assert.equal(await image.getAttribute('style'), property ? 'height: 100%;' : null);
+                const chart = JSON.parse(await image.getAttribute('data-chart'));
+                assert.equal(chart.responsive, true);
+                assert.equal(chart.maintainAspectRatio, false);
+                assert.deepEqual(chart.tooltip, ['Scans: 2', 'Violations: 7']);
+                assert.equal(chart.title, history ? '2025-01-11' : undefined);
+                assert.deepEqual(chart.data.labels, await page.evaluate((history) =>
+                    ['2025-01-01', '2025-01-11'].map((date) =>
+                        new Date(date + 'T00:00:00').toLocaleDateString(undefined, {
+                            month: 'short', day: 'numeric', ...(history && { year: 'numeric' }),
+                        })), history));
+                const timestamps = await page.evaluate(() =>
+                    ['2025-01-01', '2025-01-11'].map((date) => new Date(date + 'T00:00:00').getTime()));
+                assert.deepEqual(chart.data.datasets[0].data, history
+                    ? [{ x: timestamps[0], y: 1 }, { x: timestamps[1], y: 2 }]
+                    : [1, 2]);
+                assert.equal(chart.x.type, history ? 'linear' : undefined);
+                if (history) {
+                    assert.equal(chart.x.min, timestamps[0]);
+                    assert.equal(chart.x.max, timestamps[1]);
+                }
+                assert.equal(await section.locator('p').textContent(), history
+                    ? 'No scans in the last 30 days. Showing all available history: 3 completed scans'
+                    : '3 completed scans in the last 30 days');
+                const summary = section.locator('details > summary');
+                assert.equal(await summary.textContent(), `View ${caption.toLowerCase()} data table`);
+                await summary.focus();
+                await summary.press('Enter');
+                const table = section.getByRole('table', { name: caption });
+                assert.equal(await table.isVisible(), true);
+                assert.deepEqual(await table.locator('th[scope="col"]').allTextContents(), ['Date', 'Scans', 'Violations']);
+                assert.deepEqual(await table.locator('tbody td').allTextContents(), ['2025-01-01', '1', '4', '2025-01-11', '2', '7']);
+            }
+            await page.evaluate(() => window.unmountCharts());
+            assert.deepEqual(await page.evaluate(() => window.requests.map((request) => request.options.signal.aborted)), [true, true, true]);
+        }
+        await page.goto(url);
+        await page.waitForFunction(() => window.requests.length === 3);
+        await page.evaluate(() => window.finishRequests(false, true));
+        for (const context of ['agency', 'organization', 'property']) {
+            const alert = page.locator(`#${context}`).getByRole('alert');
+            await alert.waitFor();
+            assert.equal(await alert.textContent(), 'Failed to load scan activity.');
+        }
+    } finally {
+        if (browser) await browser.close();
+        await new Promise((resolve, reject) =>
+            server.close((error) => (error ? reject(error) : resolve())),
+        );
+    }
+});
+
 test('audit trend chart renders at half the default chart height', async () => {
     const root = path.resolve(__dirname, '..');
     const bundle = await esbuild.build({
