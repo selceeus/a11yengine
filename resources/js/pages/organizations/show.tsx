@@ -1,12 +1,13 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import * as OrganizationController from '@/actions/App/Http/Controllers/OrganizationController';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { IssueSeverityChart } from '@/components/charts/IssueSeverityChart';
 import { ScanActivityChart } from '@/components/charts/ScanActivityChart';
 import { OrgRiskTrendsChart } from '@/components/charts/OrgRiskTrendsChart';
 import { TopAtRiskPropertiesBarChart } from '@/components/charts/TopAtRiskPropertiesBarChart';
+import { StatCard } from '@/components/StatCard';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import type { Auth, BreadcrumbItem } from '@/types';
 
@@ -37,15 +38,6 @@ type Organization = {
     status: string;
     properties: Property[];
 };
-
-function StatCard({ label, value, capitalize }: { label: string; value: string; capitalize?: boolean }) {
-    return (
-        <div className="rounded border bg-card p-4">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className={`mt-1 font-medium${capitalize ? ' capitalize' : ''}`}>{value}</dd>
-        </div>
-    );
-}
 
 export default function Show({ organization, stats, recentScans }: { organization: Organization; stats: OrgStats; recentScans: RecentScan[] }) {
     const { delete: destroy, processing } = useForm();

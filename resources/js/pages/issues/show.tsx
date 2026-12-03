@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import * as IssueController from '@/actions/App/Http/Controllers/IssueController';
 import { AlertCircle, BookOpen, Bot, Clock, History, RefreshCw, Scale } from 'lucide-react';
+import IssueAssigner, { type AssignableUser } from '@/components/IssueAssigner';
+import IssueActivityLog from '@/components/IssueActivityLog';
+import { StatCard } from '@/components/StatCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import IssueAssigner, { type AssignableUser } from '@/components/IssueAssigner';
-import IssueActivityLog from '@/components/IssueActivityLog';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -107,15 +108,6 @@ const statusLabels: Record<string, string> = {
     resolved: 'Resolved',
     accepted_risk: 'Accepted risk',
 };
-
-function StatCard({ label, value, capitalize }: { label: string; value: string; capitalize?: boolean }) {
-    return (
-        <div className="rounded border bg-card p-4">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className={`mt-1 font-medium${capitalize ? ' capitalize' : ''}`}>{value}</dd>
-        </div>
-    );
-}
 
 export default function Show({ issue, assignableUsers, teamMembers }: { issue: Issue; assignableUsers: AssignableUser[]; teamMembers: TeamMember[] }) {
     const breadcrumbs: BreadcrumbItem[] = [
