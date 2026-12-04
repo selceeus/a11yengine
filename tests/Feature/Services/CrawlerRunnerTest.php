@@ -2,6 +2,7 @@
 
 use App\Domain\Issues\ProcessHtmlScan;
 use App\Domain\Scans\Scan as ScanDomain;
+use App\Enums\ScanAuthType;
 use App\Exceptions\ScanProcessException;
 use App\Models\Agency;
 use App\Models\Finding;
@@ -9,6 +10,7 @@ use App\Models\Issue;
 use App\Models\Organization;
 use App\Models\Property;
 use App\Models\Scan;
+use App\Models\ScanAuthProfile;
 use App\Models\User;
 use App\Services\CrawlerRunner;
 use Illuminate\Support\Facades\Process;
@@ -118,6 +120,51 @@ it('applies the supplied timeout to the process', function (): void {
     $this->runner->run('https://example.com', 120);
 
     Process::assertRan(fn ($process) => $process->timeout === 120);
+});
+
+it('passes authentication data through stdin without placing secrets in the command', function (): void {
+    $profile = ScanAuthProfile::factory()->create([
+        'type' => ScanAuthType::Basic,
+        'config' => ['username' => 'scanner', 'password' => 'top-secret-password'],
+    ]);
+    crawlerOutput([pageResult()]);
+
+    $this->runner->run($profile->property->base_url, 60, authProfile: $profile);
+
+    Process::assertRan(function ($process): bool {
+        $command = implode(' ', (array) $process->command);
+
+        return in_array('--auth-stdin', $process->command, true)
+            && ! str_contains($command, 'top-secret-password')
+            && str_contains($process->input, 'top-secret-password');
+    });
+});
+
+it('rejects authentication profiles when the scan URL is outside the property origin', function (): void {
+    $profile = ScanAuthProfile::factory()->create();
+
+    expect(fn () => $this->runner->run('https://different.example/', 60, authProfile: $profile))
+        ->toThrow(ScanProcessException::class, 'base origin');
+
+    Process::assertNothingRan();
+});
+
+it('redacts authentication secrets from crawler output', function (): void {
+    $secret = 'top-secret-password';
+    $profile = ScanAuthProfile::factory()->create([
+        'type' => ScanAuthType::Basic,
+        'config' => ['username' => 'scanner', 'password' => $secret],
+    ]);
+    Process::fake([
+        '*' => Process::result(json_encode([
+            'pages' => [['url' => $profile->property->base_url, 'visibleText' => $secret]],
+            'pdfs' => [],
+        ])),
+    ]);
+
+    $result = $this->runner->run($profile->property->base_url, 60, authProfile: $profile);
+
+    expect($result['pages'][0]['visibleText'])->toBe('[REDACTED]');
 });
 
 // ─── Return value ─────────────────────────────────────────────────────────────

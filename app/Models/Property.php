@@ -73,6 +73,11 @@ class Property extends Model
         return $this->hasMany(Scan::class);
     }
 
+    public function authProfiles(): HasMany
+    {
+        return $this->hasMany(ScanAuthProfile::class);
+    }
+
     public function scheduledScan(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(ScheduledScan::class)->where('is_active', true)->latest();

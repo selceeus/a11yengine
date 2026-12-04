@@ -90,11 +90,16 @@ class RunScanJob implements ShouldQueue
             $scanConfig = new ScanConfig(orderedUrls: $steps, wcagVersion: $scanConfig->wcagVersion);
         }
 
+        $authProfile = $this->scan->property->authProfiles()
+            ->where('is_active', true)
+            ->first();
+
         try {
             $pageResults = $crawlerRunner->run(
                 $crawlUrl,
                 config('crawler.timeout', 300),
                 $scanConfig,
+                $authProfile,
             );
         } catch (Throwable $e) {
             $scanDomain->fail($this->scan, $e->getMessage());

@@ -39,6 +39,7 @@ use App\Http\Controllers\IssueCommentController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PdfDocumentController;
+use App\Http\Controllers\PropertyAuthProfileController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\RiskAdvisoryController;
 use App\Http\Controllers\ScanController;
@@ -69,6 +70,18 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('properties/{property}/edit', [PropertyController::class, 'edit'])->name('properties.edit');
     Route::patch('properties/{property}', [PropertyController::class, 'update'])->name('properties.update');
     Route::delete('properties/{property}', [PropertyController::class, 'destroy'])->name('properties.destroy');
+    Route::post('properties/{property}/auth-profiles', [PropertyAuthProfileController::class, 'store'])
+        ->name('properties.auth-profiles.store');
+    Route::patch('properties/{property}/auth-profiles/{profile_id}', [PropertyAuthProfileController::class, 'update'])
+        ->whereNumber('profile_id')
+        ->name('properties.auth-profiles.update');
+    Route::delete('properties/{property}/auth-profiles/{profile_id}', [PropertyAuthProfileController::class, 'destroy'])
+        ->whereNumber('profile_id')
+        ->name('properties.auth-profiles.destroy');
+    Route::post('properties/{property}/auth-profiles/{profile_id}/test', [PropertyAuthProfileController::class, 'test'])
+        ->whereNumber('profile_id')
+        ->middleware('throttle:3,1')
+        ->name('properties.auth-profiles.test');
 
     Route::get('issues', [IssueController::class, 'index'])->name('issues.index');
     Route::get('issues/{issue}', [IssueController::class, 'show'])->name('issues.show');

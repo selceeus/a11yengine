@@ -49,6 +49,11 @@ enum ActivityLogEvent: string
     case IntegrationDisconnected = 'integration.disconnected';
     case IntegrationTestFailed = 'integration.test_failed';
 
+    // ── Scan authentication ────────────────────────────────────────────────
+    case ScanAuthProfileCreated = 'scan_auth_profile.created';
+    case ScanAuthProfileUpdated = 'scan_auth_profile.updated';
+    case ScanAuthProfileDeleted = 'scan_auth_profile.deleted';
+
     // ── Scan journeys ───────────────────────────────────────────────────────
     case JourneyCreated = 'journey.created';
     case JourneyUpdated = 'journey.updated';
@@ -116,6 +121,9 @@ enum ActivityLogEvent: string
             self::IntegrationUpdated => 'Integration updated',
             self::IntegrationDisconnected => 'Integration disconnected',
             self::IntegrationTestFailed => 'Integration test failed',
+            self::ScanAuthProfileCreated => 'Scan authentication profile created',
+            self::ScanAuthProfileUpdated => 'Scan authentication profile updated',
+            self::ScanAuthProfileDeleted => 'Scan authentication profile deleted',
             self::JourneyCreated => 'Scan journey created',
             self::JourneyUpdated => 'Scan journey updated',
             self::JourneyDeleted => 'Scan journey deleted',
@@ -168,6 +176,9 @@ enum ActivityLogEvent: string
             self::IntegrationUpdated,
             self::IntegrationDisconnected,
             self::IntegrationTestFailed,
+            self::ScanAuthProfileCreated,
+            self::ScanAuthProfileUpdated,
+            self::ScanAuthProfileDeleted,
             self::JourneyCreated,
             self::JourneyUpdated,
             self::JourneyDeleted,

@@ -226,6 +226,29 @@ class PropertyController extends Controller
         return Inertia::render('properties/edit', [
             'property' => $property,
             'organizations' => $organizations,
+            'authProfiles' => $property->authProfiles()
+                ->orderBy('id')
+                ->get()
+                ->map(fn ($profile) => [
+                    'id' => $profile->id,
+                    'name' => $profile->name,
+                    'type' => $profile->type->value,
+                    'is_active' => $profile->is_active,
+                    'config' => collect($profile->config)->only([
+                        'login_url',
+                        'username_selector',
+                        'password_selector',
+                        'submit_selector',
+                        'success_selector',
+                        'success_url_pattern',
+                    ])->all(),
+                    'credential_names' => match ($profile->type->value) {
+                        'header' => array_keys($profile->config['headers'] ?? []),
+                        'cookie' => array_column($profile->config['cookies'] ?? [], 'name'),
+                        default => [],
+                    },
+                ])
+                ->values(),
             'industries' => array_map(
                 fn (PropertyIndustry $i) => ['value' => $i->value, 'label' => $i->label(), 'risk' => $i->legalRiskLevel()],
                 PropertyIndustry::cases(),

@@ -40,5 +40,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->dontFlash([
+            'username',
+            'password',
+            'headers_json',
+            'cookies_json',
+            'storage_state_json',
+        ]);
     })->create();
