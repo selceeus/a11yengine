@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\MessagingPlatform;
 use App\Enums\NotificationEmailCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\StoreNotificationWebhookRouteRequest;
 use App\Models\NotificationWebhookRoute;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,7 +59,7 @@ class NotificationWebhookRouteController extends Controller
     {
         $agencyId = $request->user()->agency_id;
 
-        NotificationWebhookRoute::firstOrCreate(
+        $route = NotificationWebhookRoute::firstOrCreate(
             [
                 'agency_id' => $agencyId,
                 'category' => $request->validated('category'),
@@ -69,6 +71,18 @@ class NotificationWebhookRouteController extends Controller
             ],
         );
 
+        if ($route->wasRecentlyCreated) {
+            ActivityLogger::log(
+                ActivityLogEvent::WebhookNotificationRouteCreated,
+                $route,
+                $route->label ?: $route->platform->label(),
+                [
+                    'category' => $route->category->value,
+                    'platform' => $route->platform->value,
+                ],
+            );
+        }
+
         return redirect()->route('notification-webhook-routes.index');
     }
 
@@ -76,6 +90,15 @@ class NotificationWebhookRouteController extends Controller
     {
         $this->authorize('update', $notificationWebhookRoute->agency);
 
+        ActivityLogger::log(
+            ActivityLogEvent::WebhookNotificationRouteDeleted,
+            $notificationWebhookRoute,
+            $notificationWebhookRoute->label ?: $notificationWebhookRoute->platform->label(),
+            [
+                'category' => $notificationWebhookRoute->category->value,
+                'platform' => $notificationWebhookRoute->platform->value,
+            ],
+        );
         $notificationWebhookRoute->delete();
 
         return redirect()->route('notification-webhook-routes.index');

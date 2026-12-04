@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityLogEvent;
 use App\Http\Requests\StoreScanJourneyRequest;
 use App\Http\Requests\UpdateScanJourneyRequest;
 use App\Models\Agency;
 use App\Models\ScanJourney;
 use App\Models\ScanJourneyStep;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +54,7 @@ class ScanJourneyController extends Controller
     {
         $validated = $request->validated();
 
-        DB::transaction(function () use ($validated): void {
+        $journey = DB::transaction(function () use ($validated): ScanJourney {
             $journey = ScanJourney::create([
                 'agency_id' => $this->agency->id,
                 'organization_id' => $this->agency->properties()->findOrFail($validated['property_id'])->organization_id,
@@ -69,7 +71,11 @@ class ScanJourneyController extends Controller
                     'url' => $step['url'],
                 ]);
             }
+
+            return $journey;
         });
+
+        ActivityLogger::log(ActivityLogEvent::JourneyCreated, $journey, $journey->name);
 
         return redirect()->route('journeys.index');
     }
@@ -115,6 +121,8 @@ class ScanJourneyController extends Controller
             }
         });
 
+        ActivityLogger::log(ActivityLogEvent::JourneyUpdated, $scanJourney, $scanJourney->name);
+
         return redirect()->route('journeys.index');
     }
 
@@ -122,6 +130,7 @@ class ScanJourneyController extends Controller
     {
         $this->authorize('delete', $scanJourney);
 
+        ActivityLogger::log(ActivityLogEvent::JourneyDeleted, $scanJourney, $scanJourney->name);
         $scanJourney->delete();
 
         return redirect()->route('journeys.index');

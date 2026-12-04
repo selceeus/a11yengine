@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\IssueStatus;
 use App\Enums\ScanStatus;
 use App\Http\Requests\StoreOrganizationRequest;
@@ -11,6 +12,7 @@ use App\Models\Issue;
 use App\Models\Organization;
 use App\Models\RiskSnapshot;
 use App\Models\Scan;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -57,6 +59,8 @@ class OrganizationController extends Controller
             'domain' => $request->validated()['domain'] ?? null,
             'status' => 'active',
         ]);
+
+        ActivityLogger::log(ActivityLogEvent::OrganizationCreated, $organization, $organization->name);
 
         return redirect()->route('organizations.show', $organization);
     }
@@ -127,6 +131,7 @@ class OrganizationController extends Controller
         $this->authorize('update', $organization);
 
         $organization->update($request->validated());
+        ActivityLogger::log(ActivityLogEvent::OrganizationUpdated, $organization, $organization->name);
 
         return redirect()->route('organizations.show', $organization);
     }
@@ -135,6 +140,7 @@ class OrganizationController extends Controller
     {
         $this->authorize('delete', $organization);
 
+        ActivityLogger::log(ActivityLogEvent::OrganizationDeleted, $organization, $organization->name);
         $organization->delete();
 
         return redirect()->route('organizations.index');

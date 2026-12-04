@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\MessagingPlatform;
 use App\Enums\NotificationEmailCategory;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\NotificationWebhookRoute;
 use App\Models\User;
@@ -52,6 +54,11 @@ it('stores a new webhook route', function (): void {
         'category' => NotificationEmailCategory::Scans->value,
         'platform' => MessagingPlatform::Slack->value,
     ]);
+    $activity = ActivityLog::where('event', ActivityLogEvent::WebhookNotificationRouteCreated->value)->sole();
+    expect($activity->metadata)->toBe([
+        'category' => NotificationEmailCategory::Scans->value,
+        'platform' => MessagingPlatform::Slack->value,
+    ])->and($activity->metadata)->not->toHaveKey('webhook_url');
 });
 
 it('rejects an invalid webhook url', function (): void {
@@ -94,6 +101,7 @@ it('destroys a webhook route', function (): void {
         ->assertRedirect(route('notification-webhook-routes.index'));
 
     $this->assertDatabaseMissing('notification_webhook_routes', ['id' => $route->id]);
+    expect(ActivityLog::where('event', ActivityLogEvent::WebhookNotificationRouteDeleted->value)->exists())->toBeTrue();
 });
 
 it('cannot destroy a webhook route belonging to another agency', function (): void {

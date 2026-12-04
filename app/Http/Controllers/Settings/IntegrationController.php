@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Settings;
 use App\Domain\Integrations\Actions\DeleteWrikeWebhook;
 use App\Domain\Integrations\Actions\RegisterWrikeWebhook;
 use App\Domain\Integrations\IntegrationProviderRegistry;
+use App\Enums\ActivityLogEvent;
 use App\Enums\IntegrationProvider;
 use App\Enums\IntegrationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Integration;
+use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,6 +87,13 @@ class IntegrationController extends Controller
             (new RegisterWrikeWebhook)($integration);
         }
 
+        ActivityLogger::log(
+            ActivityLogEvent::IntegrationConnected,
+            $integration,
+            $integration->name,
+            ['provider' => $provider->value],
+        );
+
         return redirect()->route('integrations.index');
     }
 
@@ -100,6 +109,12 @@ class IntegrationController extends Controller
             }
         }
 
+        ActivityLogger::log(
+            ActivityLogEvent::IntegrationDisconnected,
+            $integration,
+            $integration->name,
+            ['provider' => $integration->provider->value],
+        );
         $integration->delete();
 
         return redirect()->route('integrations.index');
@@ -134,6 +149,15 @@ class IntegrationController extends Controller
         $provider = IntegrationProviderRegistry::make($integration->provider);
 
         $result = $provider->testConnection($integration);
+
+        if (! ($result['ok'] ?? false)) {
+            ActivityLogger::log(
+                ActivityLogEvent::IntegrationTestFailed,
+                $integration,
+                $integration->name,
+                ['provider' => $integration->provider->value],
+            );
+        }
 
         return response()->json($result);
     }

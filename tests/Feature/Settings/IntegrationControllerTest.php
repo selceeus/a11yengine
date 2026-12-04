@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\IntegrationProvider;
 use App\Enums\IntegrationStatus;
 use App\Enums\UserRole;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Integration;
 use App\Models\User;
@@ -67,6 +69,10 @@ it('does not call the Wrike webhook API when creating a non-Wrike integration', 
         ->assertRedirect(route('integrations.index'));
 
     Http::assertNothingSent();
+
+    $activity = ActivityLog::where('event', ActivityLogEvent::IntegrationConnected->value)->sole();
+    expect($activity->metadata)->toBe(['provider' => 'monday'])
+        ->and($activity->metadata)->not->toHaveKey('credentials');
 });
 
 // ── Wrike webhook cleanup on destroy ──────────────────────────────────────────
@@ -90,5 +96,8 @@ it('deletes the Wrike webhook when the integration is removed', function (): voi
         ->assertRedirect(route('integrations.index'));
 
     expect(Integration::withoutGlobalScopes()->find($integration->id))->toBeNull();
+    $activity = ActivityLog::where('event', ActivityLogEvent::IntegrationDisconnected->value)->sole();
+    expect($activity->metadata)->toBe(['provider' => 'wrike'])
+        ->and($activity->metadata)->not->toHaveKey('webhook_secret');
     Http::assertSentCount(1);
 });

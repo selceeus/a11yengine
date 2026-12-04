@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ActivityLogEvent;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreScheduledScanRequest;
 use App\Models\Property;
 use App\Models\ScheduledScan;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
@@ -32,7 +34,13 @@ class ScheduledScanController extends Controller
         $this->authorize('create', \App\Models\Scan::class);
         abort_if($scheduledScan->property_id !== $property->id, 403);
 
-        $scheduledScan->update(['is_active' => ! $scheduledScan->is_active]);
+        $isActive = ! $scheduledScan->is_active;
+        $scheduledScan->update(['is_active' => $isActive]);
+        ActivityLogger::log(
+            $isActive ? ActivityLogEvent::ScheduledScanUpdated : ActivityLogEvent::ScheduledScanPaused,
+            $scheduledScan,
+            $property->name,
+        );
 
         return response()->json(['scheduledScan' => $this->formatScheduleFull($scheduledScan->fresh())]);
     }
@@ -62,6 +70,13 @@ class ScheduledScanController extends Controller
             ]
         );
 
+        ActivityLogger::log(
+            $schedule->wasRecentlyCreated ? ActivityLogEvent::ScheduledScanCreated : ActivityLogEvent::ScheduledScanUpdated,
+            $schedule,
+            $property->name,
+            ['frequency' => $schedule->frequency],
+        );
+
         return response()->json(['scheduledScan' => $this->formatSchedule($schedule)]);
     }
 
@@ -86,6 +101,13 @@ class ScheduledScanController extends Controller
             'is_active' => true,
         ]);
 
+        ActivityLogger::log(
+            ActivityLogEvent::ScheduledScanUpdated,
+            $scheduledScan,
+            $property->name,
+            ['frequency' => $scheduledScan->frequency],
+        );
+
         return response()->json(['scheduledScan' => $this->formatSchedule($scheduledScan->fresh())]);
     }
 
@@ -94,6 +116,12 @@ class ScheduledScanController extends Controller
         $this->authorize('create', \App\Models\Scan::class);
         abort_if($scheduledScan->property_id !== $property->id, 403);
 
+        ActivityLogger::log(
+            ActivityLogEvent::ScheduledScanDeleted,
+            $scheduledScan,
+            $property->name,
+            ['frequency' => $scheduledScan->frequency],
+        );
         $scheduledScan->delete();
 
         return response()->json(['success' => true]);

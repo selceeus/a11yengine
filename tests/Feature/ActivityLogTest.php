@@ -65,6 +65,13 @@ it('logs a generic user event when acting as authenticated user', function (): v
         ->and($log->user_id)->toBe($this->user->id);
 });
 
+it('provides labels and categories for every activity event', function (): void {
+    foreach (ActivityLogEvent::cases() as $event) {
+        expect($event->label())->not->toBeEmpty()
+            ->and($event->category())->not->toBeEmpty();
+    }
+});
+
 // ── ActivityLogger::system ───────────────────────────────────────────────────
 
 it('logs a system event without a user', function (): void {

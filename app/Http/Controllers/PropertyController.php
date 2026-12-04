@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\FindingSeverity;
 use App\Enums\PropertyIndustry;
 use App\Enums\ScanStatus;
@@ -12,6 +13,7 @@ use App\Models\Finding;
 use App\Models\LighthouseResult;
 use App\Models\Property;
 use App\Models\ScanMetric;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
@@ -84,6 +86,8 @@ class PropertyController extends Controller
             'industry' => $validated['industry'] ?? null,
             'status' => 'active',
         ]);
+
+        ActivityLogger::log(ActivityLogEvent::PropertyCreated, $property, $property->name);
 
         return redirect()->route('properties.show', $property)
             ->with('status', 'Property created.');
@@ -234,6 +238,7 @@ class PropertyController extends Controller
         $this->authorize('update', $property);
 
         $property->update($request->validated());
+        ActivityLogger::log(ActivityLogEvent::PropertyUpdated, $property, $property->name);
 
         return redirect()->route('properties.show', $property)
             ->with('status', 'Property updated.');
@@ -243,6 +248,7 @@ class PropertyController extends Controller
     {
         $this->authorize('delete', $property);
 
+        ActivityLogger::log(ActivityLogEvent::PropertyDeleted, $property, $property->name);
         $property->delete();
 
         return redirect()->route('properties.index')

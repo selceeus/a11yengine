@@ -38,8 +38,33 @@ enum ActivityLogEvent: string
     // ── Properties / Organisations ──────────────────────────────────────────
     case PropertyCreated = 'property.created';
     case PropertyUpdated = 'property.updated';
+    case PropertyDeleted = 'property.deleted';
     case OrganizationCreated = 'organization.created';
     case OrganizationUpdated = 'organization.updated';
+    case OrganizationDeleted = 'organization.deleted';
+
+    // ── Integrations ────────────────────────────────────────────────────────
+    case IntegrationConnected = 'integration.connected';
+    case IntegrationUpdated = 'integration.updated';
+    case IntegrationDisconnected = 'integration.disconnected';
+    case IntegrationTestFailed = 'integration.test_failed';
+
+    // ── Scan journeys ───────────────────────────────────────────────────────
+    case JourneyCreated = 'journey.created';
+    case JourneyUpdated = 'journey.updated';
+    case JourneyDeleted = 'journey.deleted';
+
+    // ── Scheduled scans ─────────────────────────────────────────────────────
+    case ScheduledScanCreated = 'scheduled_scan.created';
+    case ScheduledScanUpdated = 'scheduled_scan.updated';
+    case ScheduledScanDeleted = 'scheduled_scan.deleted';
+    case ScheduledScanPaused = 'scheduled_scan.paused';
+
+    // ── Notification routes ─────────────────────────────────────────────────
+    case EmailNotificationRouteCreated = 'notification_route.email.created';
+    case EmailNotificationRouteDeleted = 'notification_route.email.deleted';
+    case WebhookNotificationRouteCreated = 'notification_route.webhook.created';
+    case WebhookNotificationRouteDeleted = 'notification_route.webhook.deleted';
 
     // ── Security ────────────────────────────────────────────────────────────
     case UserLoginFailed = 'user.login_failed';
@@ -75,8 +100,10 @@ enum ActivityLogEvent: string
             self::AuditGenerated => 'Audit generated',
             self::PropertyCreated => 'Property created',
             self::PropertyUpdated => 'Property updated',
+            self::PropertyDeleted => 'Property deleted',
             self::OrganizationCreated => 'Organisation created',
             self::OrganizationUpdated => 'Organisation updated',
+            self::OrganizationDeleted => 'Organisation deleted',
             self::UserLoginFailed => 'Failed login attempt',
             self::AccessReviewStarted => 'Access review started',
             self::AccessReviewCompleted => 'Access review completed',
@@ -85,6 +112,21 @@ enum ActivityLogEvent: string
             self::ApiKeyExpiringSoon => 'API key expiring soon',
             self::ApiKeyAutoRevoked => 'API key auto-revoked',
             self::ActivityLogPruned => 'Activity log pruned',
+            self::IntegrationConnected => 'Integration connected',
+            self::IntegrationUpdated => 'Integration updated',
+            self::IntegrationDisconnected => 'Integration disconnected',
+            self::IntegrationTestFailed => 'Integration test failed',
+            self::JourneyCreated => 'Scan journey created',
+            self::JourneyUpdated => 'Scan journey updated',
+            self::JourneyDeleted => 'Scan journey deleted',
+            self::ScheduledScanCreated => 'Scheduled scan created',
+            self::ScheduledScanUpdated => 'Scheduled scan updated',
+            self::ScheduledScanDeleted => 'Scheduled scan deleted',
+            self::ScheduledScanPaused => 'Scheduled scan paused',
+            self::EmailNotificationRouteCreated => 'Email notification route created',
+            self::EmailNotificationRouteDeleted => 'Email notification route deleted',
+            self::WebhookNotificationRouteCreated => 'Webhook notification route created',
+            self::WebhookNotificationRouteDeleted => 'Webhook notification route deleted',
         };
     }
 
@@ -118,8 +160,25 @@ enum ActivityLogEvent: string
 
             self::PropertyCreated,
             self::PropertyUpdated,
+            self::PropertyDeleted,
             self::OrganizationCreated,
             self::OrganizationUpdated => 'settings',
+            self::OrganizationDeleted,
+            self::IntegrationConnected,
+            self::IntegrationUpdated,
+            self::IntegrationDisconnected,
+            self::IntegrationTestFailed,
+            self::JourneyCreated,
+            self::JourneyUpdated,
+            self::JourneyDeleted,
+            self::ScheduledScanCreated,
+            self::ScheduledScanUpdated,
+            self::ScheduledScanDeleted,
+            self::ScheduledScanPaused,
+            self::EmailNotificationRouteCreated,
+            self::EmailNotificationRouteDeleted,
+            self::WebhookNotificationRouteCreated,
+            self::WebhookNotificationRouteDeleted => 'settings',
 
             self::UserLoginFailed => 'authentication',
 

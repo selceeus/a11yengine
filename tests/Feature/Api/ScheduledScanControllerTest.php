@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\UserRole;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
@@ -49,6 +51,7 @@ it('creates a recurring scheduled scan', function (): void {
         'frequency' => 'weekly',
         'is_active' => true,
     ]);
+    expect(ActivityLog::where('event', ActivityLogEvent::ScheduledScanCreated->value)->exists())->toBeTrue();
 
     Carbon::setTestNow();
 });
@@ -144,6 +147,7 @@ it('updates an existing scheduled scan', function (): void {
         ->assertJsonPath('scheduledScan.frequency', 'monthly');
 
     expect($schedule->fresh()->frequency)->toBe('monthly');
+    expect(ActivityLog::where('event', ActivityLogEvent::ScheduledScanUpdated->value)->exists())->toBeTrue();
 });
 
 // ── cross-agency isolation ─────────────────────────────────────────────────────
@@ -185,6 +189,23 @@ it('deletes a schedule on destroy', function (): void {
         ->assertJsonPath('success', true);
 
     $this->assertDatabaseMissing('scheduled_scans', ['id' => $schedule->id]);
+    expect(ActivityLog::where('event', ActivityLogEvent::ScheduledScanDeleted->value)->exists())->toBeTrue();
+});
+
+it('logs when a schedule is paused', function (): void {
+    $schedule = ScheduledScan::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->actor)
+        ->patchJson(route('api.properties.scheduled-scan.toggle', [$this->property, $schedule]))
+        ->assertOk();
+
+    expect($schedule->fresh()->is_active)->toBeFalse()
+        ->and(ActivityLog::where('event', ActivityLogEvent::ScheduledScanPaused->value)->exists())->toBeTrue();
 });
 
 it('returns 404 when deleting a scheduled scan from another agency', function (): void {

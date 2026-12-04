@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\UserRole as UserRoleEnum;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\User;
@@ -181,6 +183,7 @@ it('deletes the organization and redirects to index', function (): void {
         ->assertRedirect(route('organizations.index'));
 
     expect(Organization::withoutGlobalScopes()->find($this->organization->id))->toBeNull();
+    expect(ActivityLog::where('event', ActivityLogEvent::OrganizationDeleted->value)->exists())->toBeTrue();
 });
 
 it('returns 404 when deleting an organization from another agency', function (): void {

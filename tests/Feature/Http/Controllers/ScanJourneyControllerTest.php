@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\UserRole as UserRoleEnum;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
@@ -81,6 +83,7 @@ it('creates a journey with steps', function (): void {
         ->and($journey->agency_id)->toBe($this->agency->id);
 
     expect(ScanJourneyStep::query()->where('scan_journey_id', $journey->id)->count())->toBe(2);
+    expect(ActivityLog::where('event', ActivityLogEvent::JourneyCreated->value)->exists())->toBeTrue();
 });
 
 it('assigns positions in order when creating steps', function (): void {
@@ -155,6 +158,7 @@ it('updates journey name and re-syncs steps', function (): void {
     $journey->refresh();
     expect($journey->name)->toBe('Updated name');
     expect(ScanJourneyStep::query()->where('scan_journey_id', $journey->id)->count())->toBe(2);
+    expect(ActivityLog::where('event', ActivityLogEvent::JourneyUpdated->value)->exists())->toBeTrue();
 });
 
 // ─── destroy ──────────────────────────────────────────────────────────────────
@@ -172,6 +176,7 @@ it('deletes a journey and its steps', function (): void {
 
     expect(ScanJourney::query()->find($journey->id))->toBeNull();
     expect(ScanJourneyStep::query()->where('scan_journey_id', $journey->id)->count())->toBe(0);
+    expect(ActivityLog::where('event', ActivityLogEvent::JourneyDeleted->value)->exists())->toBeTrue();
 });
 
 it('returns 403 when deleting a journey from another agency', function (): void {

@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\NotificationEmailCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\StoreNotificationEmailRouteRequest;
 use App\Models\NotificationEmailRoute;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +50,7 @@ class NotificationEmailRouteController extends Controller
     {
         $agencyId = $request->user()->agency_id;
 
-        NotificationEmailRoute::firstOrCreate(
+        $route = NotificationEmailRoute::firstOrCreate(
             [
                 'agency_id' => $agencyId,
                 'category' => $request->validated('category'),
@@ -59,6 +61,15 @@ class NotificationEmailRouteController extends Controller
             ],
         );
 
+        if ($route->wasRecentlyCreated) {
+            ActivityLogger::log(
+                ActivityLogEvent::EmailNotificationRouteCreated,
+                $route,
+                $route->label ?: $route->category->label(),
+                ['category' => $route->category->value],
+            );
+        }
+
         return redirect()->route('notification-email-routes.index');
     }
 
@@ -66,6 +77,12 @@ class NotificationEmailRouteController extends Controller
     {
         $this->authorize('update', $notificationEmailRoute->agency);
 
+        ActivityLogger::log(
+            ActivityLogEvent::EmailNotificationRouteDeleted,
+            $notificationEmailRoute,
+            $notificationEmailRoute->label ?: $notificationEmailRoute->category->label(),
+            ['category' => $notificationEmailRoute->category->value],
+        );
         $notificationEmailRoute->delete();
 
         return redirect()->route('notification-email-routes.index');

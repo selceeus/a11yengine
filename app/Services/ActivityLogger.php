@@ -39,7 +39,7 @@ class ActivityLogger
             'subject_id' => $subject?->getKey(),
             'subject_label' => $subjectLabel,
             'metadata' => empty($metadata) ? null : $metadata,
-            'ip_address' => $ipAddress,
+            'ip_address' => $ipAddress ?? request()->ip(),
         ]);
     }
 

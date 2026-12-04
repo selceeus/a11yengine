@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\PropertyIndustry;
 use App\Enums\UserRole as UserRoleEnum;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
@@ -261,6 +263,7 @@ it('deletes the property and redirects to index', function (): void {
         ->assertRedirect(route('properties.index'));
 
     expect(Property::withoutGlobalScopes()->find($this->property->id))->toBeNull();
+    expect(ActivityLog::where('event', ActivityLogEvent::PropertyDeleted->value)->exists())->toBeTrue();
 });
 
 it('returns 404 when deleting a property from another agency', function (): void {

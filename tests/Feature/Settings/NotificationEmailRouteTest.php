@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\NotificationEmailCategory;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\NotificationEmailRoute;
 use App\Models\User;
@@ -50,6 +52,9 @@ it('stores a new email route', function (): void {
         'email' => 'notify@example.com',
         'label' => 'Test Route',
     ]);
+    $activity = ActivityLog::where('event', ActivityLogEvent::EmailNotificationRouteCreated->value)->sole();
+    expect($activity->metadata)->toBe(['category' => NotificationEmailCategory::Scans->value])
+        ->and($activity->metadata)->not->toHaveKey('email');
 });
 
 it('rejects a duplicate email and category for the same agency', function (): void {
@@ -95,6 +100,7 @@ it('destroys a route', function (): void {
         ->assertRedirect(route('notification-email-routes.index'));
 
     $this->assertDatabaseMissing('notification_email_routes', ['id' => $route->id]);
+    expect(ActivityLog::where('event', ActivityLogEvent::EmailNotificationRouteDeleted->value)->exists())->toBeTrue();
 });
 
 it('cannot destroy a route belonging to another agency', function (): void {
