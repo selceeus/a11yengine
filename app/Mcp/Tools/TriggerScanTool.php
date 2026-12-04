@@ -2,12 +2,9 @@
 
 namespace App\Mcp\Tools;
 
-use App\Domain\Scans\ScanConfig;
-use App\Enums\ScanStatus;
-use App\Jobs\RunScanJob;
+use App\Domain\Scans\QueueScan;
 use App\Models\Agency;
 use App\Models\Property;
-use App\Models\Scan;
 use App\Models\Scopes\TenantScope;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -18,7 +15,10 @@ use Laravel\Mcp\Server\Tool;
 #[Description('Trigger a new accessibility scan for a property. The scan will be queued and run asynchronously using the property\'s default scan configuration.')]
 class TriggerScanTool extends Tool
 {
-    public function __construct(private readonly Agency $agency) {}
+    public function __construct(
+        private readonly Agency $agency,
+        private readonly QueueScan $queueScan,
+    ) {}
 
     public function handle(Request $request): Response
     {
@@ -35,17 +35,10 @@ class TriggerScanTool extends Tool
             return Response::error('Property not found for the given slug.');
         }
 
-        $resolvedConfig = $property->defaultScanConfig()->merge(new ScanConfig);
-
-        $scan = Scan::create([
-            'agency_id' => $this->agency->id,
-            'organization_id' => $property->organization_id,
-            'property_id' => $property->id,
-            'status' => ScanStatus::Pending,
-            'scan_config' => $resolvedConfig->toArray(),
-        ]);
-
-        RunScanJob::dispatch($scan);
+        $scan = $this->queueScan->handle(
+            $property,
+            systemMetadata: ['source' => 'mcp'],
+        );
 
         return Response::json([
             'scan_id' => $scan->id,

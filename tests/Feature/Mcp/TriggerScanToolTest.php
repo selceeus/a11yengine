@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Jobs\RunScanJob;
 use App\Mcp\Servers\PropertyAccessibilityServer;
 use App\Mcp\Tools\TriggerScanTool;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
@@ -28,6 +30,21 @@ it('creates a pending scan for the property', function (): void {
     ])->assertOk()->assertSee('Scan queued successfully');
 
     expect(Scan::where('property_id', $this->property->id)->where('status', 'pending')->exists())->toBeTrue();
+});
+
+it('uses the property scan defaults and logs the scan as system-initiated', function (): void {
+    Queue::fake();
+
+    PropertyAccessibilityServer::tool(TriggerScanTool::class, [
+        'property_slug' => 'scan-target',
+    ])->assertOk();
+
+    $scan = Scan::where('property_id', $this->property->id)->firstOrFail();
+    $activity = ActivityLog::where('event', ActivityLogEvent::ScanStarted)->firstOrFail();
+
+    expect($scan->scan_config['wcag_version'])->toBe('wcag22')
+        ->and($activity->actor_type)->toBe('system')
+        ->and($activity->metadata)->toBe(['source' => 'mcp']);
 });
 
 it('dispatches a RunScanJob', function (): void {

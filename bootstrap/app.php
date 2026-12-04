@@ -35,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => SetTenant::class,
             'mcp.auth' => \App\Http\Middleware\VerifyMcpToken::class,
             'api.key' => \App\Http\Middleware\VerifyApiKey::class,
+            'api.key.throttle' => \App\Http\Middleware\ThrottleApiKey::class,
         ]);
 
     })

@@ -1,0 +1,255 @@
+openapi: 3.1.0
+info:
+  title: A11yEngine API
+  version: 1.0.0
+  description: Agency-scoped read and scan-trigger API.
+servers:
+  - url: /api/v1
+security:
+  - bearerApiKey: []
+paths:
+  /properties:
+    get:
+      operationId: listProperties
+      description: Requires the scans:read scope.
+      responses:
+        "200":
+          description: Cursor-paginated properties and latest experience scores.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyCollection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /properties/{property}/scans:
+    parameters:
+      - $ref: "#/components/parameters/PropertySlug"
+    get:
+      operationId: listPropertyScans
+      description: Requires the scans:read scope.
+      responses:
+        "200":
+          description: Cursor-paginated scans.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanCollection"
+    post:
+      operationId: queuePropertyScan
+      description: Requires the scans:trigger scope. Returns 409 if the property already has a pending or running scan.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target_url:
+                  type: string
+                  format: uri
+                journey_id:
+                  type: integer
+                wcag_version:
+                  type: string
+                  enum: [wcag21, wcag22]
+                  default: wcag22
+                max_pages:
+                  type: integer
+                  minimum: 1
+                  maximum: 500
+      responses:
+        "201":
+          description: Scan queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResponse"
+        "409":
+          description: A scan is already pending or running for the property.
+        "422":
+          description: Invalid options or unsafe target URL.
+  /scans/{scan}:
+    parameters:
+      - $ref: "#/components/parameters/ScanId"
+    get:
+      operationId: getScan
+      description: Requires the scans:read scope.
+      responses:
+        "200":
+          description: Scan status, counts, and experience score.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResponse"
+        "404":
+          description: Scan not found in the API key agency.
+  /scans/{scan}/diff:
+    parameters:
+      - $ref: "#/components/parameters/ScanId"
+      - name: baseline
+        in: query
+        required: false
+        schema:
+          oneOf:
+            - type: string
+              const: latest
+            - type: integer
+        description: Compare against the latest completed scan or a scan ID.
+    get:
+      operationId: getScanDiff
+      description: Requires the scans:read scope.
+      responses:
+        "200":
+          description: New, resolved, and persisting finding counts.
+        "404":
+          description: Scan or baseline not found in the API key agency.
+  /issues:
+    get:
+      operationId: listIssues
+      description: Requires the issues:read scope.
+      parameters:
+        - name: property
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, in_progress, resolved, ignored, false_positive]
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [low, medium, high, critical]
+        - name: wcag
+          in: query
+          schema:
+            type: string
+        - name: updated_since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        "200":
+          description: Cursor-paginated issue collection.
+  /issues/{issue}:
+    parameters:
+      - name: issue
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      operationId: getIssue
+      description: Requires the issues:read scope.
+      responses:
+        "200":
+          description: Issue and linked external tickets.
+        "404":
+          description: Issue not found in the API key agency.
+  /reports/audits:
+    get:
+      operationId: listAuditReports
+      description: Requires the reports:read scope.
+      responses:
+        "200":
+          description: Cursor-paginated audit reports.
+  /reports/audits/{audit}:
+    parameters:
+      - name: audit
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      operationId: getAuditReport
+      description: Requires the reports:read scope.
+      responses:
+        "200":
+          description: Audit report data.
+        "404":
+          description: Report not found in the API key agency.
+  /reports/governance/{report}:
+    parameters:
+      - name: report
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      operationId: getGovernanceReport
+      description: Requires the reports:read scope.
+      responses:
+        "200":
+          description: Governance report data.
+        "404":
+          description: Report not found in the API key agency.
+components:
+  securitySchemes:
+    bearerApiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+  parameters:
+    PropertySlug:
+      name: property
+      in: path
+      required: true
+      schema:
+        type: string
+    ScanId:
+      name: scan
+      in: path
+      required: true
+      schema:
+        type: integer
+  responses:
+    Unauthorized:
+      description: API key is missing, invalid, expired, or revoked.
+    Forbidden:
+      description: API key does not have the required scope.
+  schemas:
+    PropertyCollection:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+        links:
+          type: object
+        meta:
+          type: object
+    ScanCollection:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+        links:
+          type: object
+        meta:
+          type: object
+    ScanResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            wcag_version:
+              type: string
+              enum: [wcag21, wcag22]
+            wcag_version_label:
+              type: string
+              example: WCAG 2.2 AA

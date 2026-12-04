@@ -10,6 +10,10 @@ use App\Http\Controllers\Api\OrganizationUserImpactController;
 use App\Http\Controllers\Api\TenantGovernanceSummaryController;
 use App\Http\Controllers\Api\TenantIssueSummaryController;
 use App\Http\Controllers\Api\TenantScanActivityController;
+use App\Http\Controllers\Api\V1\IssueController as V1IssueController;
+use App\Http\Controllers\Api\V1\PropertyController as V1PropertyController;
+use App\Http\Controllers\Api\V1\ReportController as V1ReportController;
+use App\Http\Controllers\Api\V1\ScanController as V1ScanController;
 use App\Http\Controllers\Api\WordPressIssuesController;
 use App\Http\Controllers\Api\WordPressPropertiesController;
 use App\Http\Controllers\Api\WordPressRiskSummaryController;
@@ -60,6 +64,50 @@ Route::prefix('wordpress')
             ->name('properties.scans');
     });
 
+// Versioned API routes are registered before the catch-all tenant routes below.
+Route::prefix('v1')
+    ->name('v1.')
+    ->group(function (): void {
+        Route::middleware(['api.key:scans:read', 'api.key.throttle:120,read'])
+            ->group(function (): void {
+                Route::get('properties', [V1PropertyController::class, 'index'])
+                    ->name('properties.index');
+                Route::get('properties/{property}/scans', [V1ScanController::class, 'propertyScans'])
+                    ->name('properties.scans.index');
+                Route::get('scans/{scan}/diff', [V1ScanController::class, 'diff'])
+                    ->whereNumber('scan')
+                    ->name('scans.diff');
+                Route::get('scans/{scan}', [V1ScanController::class, 'show'])
+                    ->whereNumber('scan')
+                    ->name('scans.show');
+            });
+
+        Route::middleware(['api.key:scans:trigger', 'api.key.throttle:10,trigger'])
+            ->post('properties/{property}/scans', [V1ScanController::class, 'store'])
+            ->name('properties.scans.store');
+
+        Route::middleware(['api.key:issues:read', 'api.key.throttle:120,read'])
+            ->group(function (): void {
+                Route::get('issues', [V1IssueController::class, 'index'])
+                    ->name('issues.index');
+                Route::get('issues/{issue}', [V1IssueController::class, 'show'])
+                    ->whereNumber('issue')
+                    ->name('issues.show');
+            });
+
+        Route::middleware(['api.key:reports:read', 'api.key.throttle:120,read'])
+            ->group(function (): void {
+                Route::get('reports/audits', [V1ReportController::class, 'audits'])
+                    ->name('reports.audits.index');
+                Route::get('reports/audits/{audit}', [V1ReportController::class, 'audit'])
+                    ->whereNumber('audit')
+                    ->name('reports.audits.show');
+                Route::get('reports/governance/{report}', [V1ReportController::class, 'governance'])
+                    ->whereNumber('report')
+                    ->name('reports.governance.show');
+            });
+    });
+
 // ---------------------------------------------------------------------------
 // Tenant-scoped routes
 // ---------------------------------------------------------------------------
@@ -81,6 +129,7 @@ Route::prefix('wordpress')
 //   }
 // ---------------------------------------------------------------------------
 Route::prefix('{tenant}')
+    ->where(['tenant' => '^(?!v1$)[a-z0-9-]+$'])
     ->middleware(['tenant', 'api.key:scans:read', 'throttle:120,1'])
     ->name('tenant.')
     ->group(function (): void {

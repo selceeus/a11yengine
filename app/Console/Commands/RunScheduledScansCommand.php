@@ -2,8 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\ScanStatus;
-use App\Jobs\RunScanJob;
+use App\Domain\Scans\QueueScan;
 use App\Models\ScheduledScan;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -14,12 +13,12 @@ class RunScheduledScansCommand extends Command
 
     protected $description = 'Fire any scheduled scans whose next_run_at has passed';
 
-    public function handle(): int
+    public function handle(QueueScan $queueScan): int
     {
         $now = Carbon::now();
 
         $due = ScheduledScan::query()
-            ->with('property:id,agency_id,organization_id')
+            ->with('property')
             ->where('is_active', true)
             ->where('next_run_at', '<=', $now)
             ->get();
@@ -31,14 +30,10 @@ class RunScheduledScansCommand extends Command
         }
 
         foreach ($due as $schedule) {
-            $scan = \App\Models\Scan::create([
-                'agency_id' => $schedule->agency_id,
-                'organization_id' => $schedule->organization_id,
-                'property_id' => $schedule->property_id,
-                'status' => ScanStatus::Pending,
-            ]);
-
-            RunScanJob::dispatch($scan);
+            $scan = $queueScan->handle(
+                $schedule->property,
+                systemMetadata: ['source' => 'scheduled_scan'],
+            );
 
             if ($schedule->type === 'once') {
                 $schedule->update([

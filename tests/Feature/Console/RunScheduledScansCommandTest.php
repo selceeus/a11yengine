@@ -1,9 +1,12 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Jobs\RunScanJob;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
+use App\Models\Scan;
 use App\Models\ScheduledScan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
@@ -43,6 +46,12 @@ it('dispatches RunScanJob for each due schedule', function (): void {
     $this->artisan('scans:run-scheduled')->assertSuccessful();
 
     Queue::assertPushed(RunScanJob::class, 1);
+    expect(Scan::where('property_id', $this->property->id)->firstOrFail()->scan_config['wcag_version'])
+        ->toBe('wcag22');
+
+    $activity = ActivityLog::where('event', ActivityLogEvent::ScanStarted)->firstOrFail();
+    expect($activity->actor_type)->toBe('system')
+        ->and($activity->metadata)->toBe(['source' => 'scheduled_scan']);
 });
 
 it('deactivates a one-time schedule after running', function (): void {

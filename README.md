@@ -43,6 +43,7 @@ A web accessibility auditing and risk management platform. It automatically craw
 - **SOC2 Evidence Package** — Single-page evidence hub at **Settings → SOC2 Evidence** that bundles three point-in-time exports: user/role assignments, API key inventory, and access review history
 - **Failed Login Alerting** — Consecutive failed login attempts trigger a `SuspiciousLoginNotification` to the targeted user and agency admins; all failed attempts are recorded in the activity log
 - **WordPress Plugin API** — Dedicated REST endpoints (`GET /api/wordpress/properties`, `/issues`, `/risk-summary`, `POST /api/wordpress/scans`) authenticated via scoped `wordpress` API keys
+- **Versioned REST API** — Agency-scoped `/api/v1` endpoints for properties, scans and diffs, issues, and audit/governance reports; API keys use `scans:read`, `scans:trigger`, `issues:read`, and `reports:read` scopes; see [`docs/api/v1.yaml`](docs/api/v1.yaml)
 - **Multi-Tenant Architecture** — Agencies contain organisations which contain properties; all data is strictly tenant-isolated
 - **Six-Role RBAC** — SuperUser, AgencyAdmin, OrgAdmin, PropAdmin, Editor, and Viewer roles assignable at any scope level
 - **Team Management** — Invite team members via 7-day email tokens with role pre-assignment and forced password reset on first login

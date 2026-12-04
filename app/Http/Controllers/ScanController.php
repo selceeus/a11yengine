@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Concerns\Exportable;
+use App\Domain\Scans\QueueScan;
 use App\Domain\Scans\ScanConfig;
 use App\Enums\ScanPageStatus;
 use App\Enums\ScanStatus;
 use App\Http\Requests\StoreScanRequest;
-use App\Jobs\RunScanJob;
 use App\Models\Agency;
 use App\Models\Finding;
 use App\Models\LighthouseResult;
@@ -69,29 +69,18 @@ class ScanController extends Controller
         return redirect()->route('scans.index');
     }
 
-    public function store(StoreScanRequest $request): RedirectResponse
+    public function store(StoreScanRequest $request, QueueScan $queueScan): RedirectResponse
     {
         $property = Property::findOrFail($request->validated()['property_id']);
 
         $this->authorize('create', [Scan::class, $property]);
 
-        $propertyConfig = $property->defaultScanConfig();
-        $requestConfig = isset($request->validated()['scan_config'])
-            ? ScanConfig::fromArray($request->validated()['scan_config'])
-            : new ScanConfig;
-        $resolvedConfig = $propertyConfig->merge($requestConfig);
-
-        $scan = Scan::create([
-            'agency_id' => $this->agency->id,
-            'organization_id' => $property->organization_id,
-            'property_id' => $property->id,
-            'target_url' => $request->validated()['target_url'] ?? null,
-            'scan_journey_id' => $request->validated()['scan_journey_id'] ?? null,
-            'status' => ScanStatus::Pending,
-            'scan_config' => $resolvedConfig->toArray(),
-        ]);
-
-        RunScanJob::dispatch($scan);
+        $scan = $queueScan->handle(
+            property: $property,
+            targetUrl: $request->validated('target_url'),
+            journeyId: $request->validated('scan_journey_id'),
+            options: $request->validated('scan_config') ?? [],
+        );
 
         return redirect()->route('scans.show', $scan);
     }

@@ -2,50 +2,26 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Domain\Scans\ScanConfig;
-use App\Enums\ActivityLogEvent;
-use App\Enums\ScanStatus;
+use App\Domain\Scans\QueueScan;
 use App\Http\Controllers\Controller;
-use App\Jobs\RunScanJob;
 use App\Models\Agency;
 use App\Models\ApiKey;
 use App\Models\Property;
-use App\Models\Scan;
-use App\Models\Scopes\TenantScope;
-use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class WordPressScansController extends Controller
 {
-    public function __invoke(Request $request, string $propertySlug): JsonResponse
+    public function __invoke(string $propertySlug, QueueScan $queueScan): JsonResponse
     {
         $agency = app(Agency::class);
         $apiKey = app(ApiKey::class);
 
-        $property = Property::withoutGlobalScope(TenantScope::class)
+        $property = Property::withoutGlobalScopes()
             ->where('agency_id', $agency->id)
             ->where('slug', $propertySlug)
             ->firstOrFail();
 
-        $resolvedConfig = $property->defaultScanConfig()->merge(new ScanConfig);
-
-        $scan = Scan::create([
-            'agency_id' => $agency->id,
-            'organization_id' => $property->organization_id,
-            'property_id' => $property->id,
-            'status' => ScanStatus::Pending,
-            'scan_config' => $resolvedConfig->toArray(),
-        ]);
-
-        RunScanJob::dispatch($scan);
-
-        ActivityLogger::logForApiKey(
-            $apiKey,
-            ActivityLogEvent::ScanStarted,
-            $scan,
-            $property->name,
-        );
+        $scan = $queueScan->handle(property: $property, apiKey: $apiKey);
 
         return response()->json([
             'scan_id' => $scan->id,
