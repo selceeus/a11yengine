@@ -3,11 +3,10 @@
 const { chromium } = require('playwright');
 const config = require('./config');
 const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, fetchRobotsTxt, isAllowedByRobots } = require('./crawlUtils');
-const { runAxe } = require('./axeRunner');
-const { runScreenReader } = require('./screenReaderRunner');
-const { runContent } = require('./contentRunner');
-const { runKeyboard } = require('./keyboardRunner');
-const { runInteractive } = require('./interactiveRunner');
+const { auditPage } = require('./pageAuditor');
+const { configureAuth, contextOptionsForAuth, originsMatch, redactSecrets } = require('./authenticator');
+
+let activeAuth = null;
 
 /**
  * Log to stderr only — stdout is reserved for the JSON payload consumed by
@@ -19,7 +18,7 @@ const { runInteractive } = require('./interactiveRunner');
 function log(level, message) {
     const levels = { silent: 0, error: 1, warn: 2, info: 3 };
     if (levels[level] <= levels[config.logLevel]) {
-        process.stderr.write(`[${level.toUpperCase()}] ${message}\n`);
+        process.stderr.write(`[${level.toUpperCase()}] ${redactSecrets(message, activeAuth)}\n`);
     }
 }
 
@@ -46,6 +45,7 @@ function parseArgs() {
     const includePatterns = [];
     const excludePatterns = [];
     const urlList = [];
+    let authStdin = false;
 
     for (let i = 1; i < args.length; i++) {
         const arg = args[i];
@@ -61,6 +61,8 @@ function parseArgs() {
             excludePatterns.push(args[++i]);
         } else if (arg === '--urls' && args[i + 1]) {
             urlList.push(args[++i]);
+        } else if (arg === '--auth-stdin') {
+            authStdin = true;
         } else if (!arg.startsWith('--') && i === 1) {
             // Legacy positional depth
             maxDepth = parseInt(arg, 10);
@@ -78,31 +80,28 @@ function parseArgs() {
         includePatterns,
         excludePatterns,
         urlList,
+        authStdin,
     };
 }
 
-/**
- * Race a promise against a hard timeout.
- * Rejects with a descriptive error if the promise does not settle in time.
- * This is the primary guard against Playwright operations hanging indefinitely
- * on Windows, where killing child processes (Chromium) via PHP's Process
- * facade is unreliable.
- *
- * @param {Promise<T>} promise
- * @param {number} ms
- * @param {string} label
- * @returns {Promise<T>}
- * @template T
- */
-function withTimeout(promise, ms, label = 'operation') {
-    return Promise.race([
-        promise,
-        new Promise((_, reject) =>
-            setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms),
-        ),
-    ]);
+async function readAuthFromStdin() {
+    let input = '';
+    for await (const chunk of process.stdin) {
+        input += chunk;
+    }
+
+    try {
+        const auth = JSON.parse(input);
+        if (!auth || typeof auth !== 'object' || Array.isArray(auth)) {
+            throw new Error();
+        }
+        return auth;
+    } catch {
+        throw new Error('Authentication profile input is invalid.');
+    }
 }
 
+/**
 /**
  * Returns true if the URL should be crawled given the include/exclude pattern lists.
  * - If includePatterns is non-empty, the URL must match at least one.
@@ -115,12 +114,14 @@ function withTimeout(promise, ms, label = 'operation') {
  */
 function matchesPatterns(url, includePatterns, excludePatterns) {
     if (includePatterns.length > 0) {
-        const included = includePatterns.some((p) => url.includes(p));
+        const lowerUrl = url.toLowerCase();
+        const included = includePatterns.some((p) => lowerUrl.includes(p.toLowerCase()));
         if (!included) return false;
     }
 
     if (excludePatterns.length > 0) {
-        const excluded = excludePatterns.some((p) => url.includes(p));
+        const lowerUrl = url.toLowerCase();
+        const excluded = excludePatterns.some((p) => lowerUrl.includes(p.toLowerCase()));
         if (excluded) return false;
     }
 
@@ -132,23 +133,30 @@ function matchesPatterns(url, includePatterns, excludePatterns) {
  * Each URL is visited in sequence; axe runs on each.
  * Returns the same { pages, pdfs: [] } shape as the BFS crawler.
  *
- * @param {{ urlList: string[], wcagVersion: string, axeConfig: object, browser: import('playwright').Browser }} opts
+ * @param {{ urlList: string[], excludePatterns: string[], axeConfig: object, page: import('playwright').Page, authOrigin?: string|null }} opts
  * @returns {Promise<{pages: object[], pdfs: string[]}>}
  */
-async function scanUrlList({ urlList, wcagVersion: _wcagVersion, axeConfig, browser }) {
+async function scanUrlList({ urlList, excludePatterns, axeConfig, page, authOrigin = null }) {
     const results = [];
 
     for (let i = 0; i < urlList.length; i++) {
         const normalisedUrl = normaliseUrl(urlList[i]);
+        if (authOrigin && !originsMatch(authOrigin, normalisedUrl)) {
+            log('warn', `Skipping journey step outside the authenticated origin ${normalisedUrl}`);
+            results.push({ url: normalisedUrl, violations: [], error: true, httpStatus: null });
+            continue;
+        }
+
+        if (!matchesPatterns(normalisedUrl, [], excludePatterns)) {
+            log('warn', `Skipping excluded journey step ${normalisedUrl}`);
+            results.push({ url: normalisedUrl, violations: [], error: true, httpStatus: null });
+            continue;
+        }
         log('info', `Scanning journey step [${i + 1}/${urlList.length}] ${normalisedUrl}`);
 
         if (i > 0 && config.requestDelayMs > 0) {
             await new Promise((resolve) => setTimeout(resolve, config.requestDelayMs));
         }
-
-        const page = await browser.newPage();
-        page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
-        page.setDefaultTimeout(config.pageTimeoutMs);
 
         try {
             const response = await page.goto(normalisedUrl, {
@@ -162,64 +170,11 @@ async function scanUrlList({ urlList, wcagVersion: _wcagVersion, axeConfig, brow
                 continue;
             }
 
-            const pageResult = await runAxe(page, axeConfig);
-
-            let screenReaderViolations = [];
-            if (config.screenReader.enabled) {
-                try {
-                    const srResult = await runScreenReader(page, config.screenReader);
-                    screenReaderViolations = srResult.violations;
-                } catch (srError) {
-                    log('warn', `Screen reader check failed for ${normalisedUrl}: ${srError.message}`);
-                }
-            }
-
-            let contentViolations = [];
-            let visibleText = '';
-            if (config.content.enabled) {
-                try {
-                    const contentResult = await runContent(page, config.content);
-                    contentViolations = contentResult.violations;
-                    visibleText = contentResult.visibleText;
-                } catch (contentError) {
-                    log('warn', `Content check failed for ${normalisedUrl}: ${contentError.message}`);
-                }
-            }
-
-            let keyboardViolations = [];
-            if (config.keyboard.enabled) {
-                try {
-                    const kbResult = await withTimeout(
-                        runKeyboard(page, config.keyboard),
-                        config.keyboard.timeoutMs ?? 10000,
-                        'keyboard check',
-                    );
-                    keyboardViolations = kbResult.violations;
-                } catch (kbError) {
-                    log('warn', `Keyboard check failed for ${normalisedUrl}: ${kbError.message}`);
-                }
-            }
-
-            let interactiveViolations = [];
-            if (config.interactive.enabled) {
-                try {
-                    const intResult = await withTimeout(
-                        runInteractive(page, config.interactive),
-                        config.interactive.timeoutMs ?? 25000,
-                        'interactive check',
-                    );
-                    interactiveViolations = intResult.violations;
-                } catch (intError) {
-                    log('warn', `Interactive check failed for ${normalisedUrl}: ${intError.message}`);
-                }
-            }
-
-            results.push({ ...pageResult, screenReaderViolations, contentViolations, visibleText, keyboardViolations, interactiveViolations });
-            log('info', `Found ${pageResult.violations.length} axe, ${screenReaderViolations.length} SR, ${contentViolations.length} content, ${keyboardViolations.length} keyboard, ${interactiveViolations.length} interactive issue(s) on ${normalisedUrl}`);
+            const pageResult = await auditPage(page, normalisedUrl, axeConfig);
+            results.push(pageResult);
+            log('info', `Found ${pageResult.violations.length} axe, ${pageResult.screenReaderViolations.length} SR, ${pageResult.contentViolations.length} content, ${pageResult.keyboardViolations.length} keyboard, ${pageResult.interactiveViolations.length} interactive issue(s) on ${normalisedUrl}`);
         } catch (pageError) {
             log('error', `Error scanning ${normalisedUrl}: ${pageError.message}`);
-        } finally {
-            await page.close();
         }
     }
 
@@ -230,7 +185,8 @@ async function scanUrlList({ urlList, wcagVersion: _wcagVersion, axeConfig, brow
  * Main crawler entry point.
  */
 async function scan() {
-    const { baseUrl, maxDepth, maxPages, wcagVersion, includePatterns, excludePatterns, urlList } = parseArgs();
+    const { baseUrl, maxDepth, maxPages, wcagVersion, includePatterns, excludePatterns, urlList, authStdin } = parseArgs();
+    activeAuth = authStdin ? await readAuthFromStdin() : null;
 
     log('info', `Starting scan: ${baseUrl} (maxDepth=${maxDepth}, maxPages=${maxPages}, wcag=${wcagVersion})`);
 
@@ -254,22 +210,7 @@ async function scan() {
     axeConfig.runOnly = { type: 'tag', values: tags };
 
     const browser = await chromium.launch(config.playwright);
-
-    // Journey mode: scan an explicit ordered list of URLs, no crawling.
-    if (urlList.length > 0) {
-        log('info', `Journey mode: scanning ${urlList.length} URL(s) in order`);
-        try {
-            const output = await scanUrlList({ urlList, wcagVersion, axeConfig, browser });
-            process.stdout.write(JSON.stringify(output));
-        } finally {
-            await browser.close();
-        }
-        process.exitCode = 0;
-        return;
-    }
-
-    const robotsTxt = await fetchRobotsTxt(baseUrl);
-    log('info', robotsTxt ? 'Loaded robots.txt' : 'No robots.txt found — all paths allowed');
+    let context;
 
     /** @type {Set<string>} */
     const visited = new Set();
@@ -284,6 +225,30 @@ async function scan() {
     const discoveredPdfs = new Set();
 
     try {
+        const contextOptions = contextOptionsForAuth(activeAuth, baseUrl);
+        context = await browser.newContext(contextOptions);
+        const page = await context.newPage();
+        page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
+        page.setDefaultTimeout(config.pageTimeoutMs);
+        await configureAuth(context, page, activeAuth, baseUrl);
+
+        if (urlList.length > 0) {
+            log('info', `Journey mode: scanning ${urlList.length} URL(s) in order`);
+            const output = await scanUrlList({
+                urlList,
+                excludePatterns,
+                axeConfig,
+                page,
+                authOrigin: activeAuth ? baseUrl : null,
+            });
+            process.stdout.write(redactSecrets(JSON.stringify(output), activeAuth));
+            process.exitCode = 0;
+            return;
+        }
+
+        const robotsTxt = await fetchRobotsTxt(baseUrl);
+        log('info', robotsTxt ? 'Loaded robots.txt' : 'No robots.txt found — all paths allowed');
+
         while (queue.length > 0 && visited.size < maxPages && !abortScan) {
             const { url, depth } = queue.shift();
             const normalisedUrl = normaliseUrl(url);
@@ -300,10 +265,6 @@ async function scan() {
                 await new Promise((resolve) => setTimeout(resolve, config.requestDelayMs));
             }
 
-            const page = await browser.newPage();
-            page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
-            page.setDefaultTimeout(config.pageTimeoutMs);
-
             try {
                 const response = await page.goto(normalisedUrl, {
                     waitUntil: 'domcontentloaded',
@@ -316,73 +277,25 @@ async function scan() {
                     continue;
                 }
 
-                const pageResult = await runAxe(page, axeConfig);
-
-                let screenReaderViolations = [];
-                if (config.screenReader.enabled) {
-                    try {
-                        const srResult = await runScreenReader(page, config.screenReader);
-                        screenReaderViolations = srResult.violations;
-                    } catch (srError) {
-                        log('warn', `Screen reader check failed for ${normalisedUrl}: ${srError.message}`);
-                    }
-                }
-
-                let contentViolations = [];
-                let visibleText = '';
-                if (config.content.enabled) {
-                    try {
-                        const contentResult = await runContent(page, config.content);
-                        contentViolations = contentResult.violations;
-                        visibleText = contentResult.visibleText;
-                    } catch (contentError) {
-                        log('warn', `Content check failed for ${normalisedUrl}: ${contentError.message}`);
-                    }
-                }
-
-                let keyboardViolations = [];
-                if (config.keyboard.enabled) {
-                    try {
-                        const kbResult = await withTimeout(
-                            runKeyboard(page, config.keyboard),
-                            config.keyboard.timeoutMs ?? 10000,
-                            'keyboard check',
-                        );
-                        keyboardViolations = kbResult.violations;
-                    } catch (kbError) {
-                        log('warn', `Keyboard check failed for ${normalisedUrl}: ${kbError.message}`);
-                    }
-                }
-
-                let interactiveViolations = [];
-                if (config.interactive.enabled) {
-                    try {
-                        const intResult = await withTimeout(
-                            runInteractive(page, config.interactive),
-                            config.interactive.timeoutMs ?? 25000,
-                            'interactive check',
-                        );
-                        interactiveViolations = intResult.violations;
-                    } catch (intError) {
-                        log('warn', `Interactive check failed for ${normalisedUrl}: ${intError.message}`);
-                    }
-                }
-
-                results.push({ ...pageResult, screenReaderViolations, contentViolations, visibleText, keyboardViolations, interactiveViolations });
-                log('info', `Found ${pageResult.violations.length} axe, ${screenReaderViolations.length} SR, ${contentViolations.length} content, ${keyboardViolations.length} keyboard, ${interactiveViolations.length} interactive issue(s) on ${normalisedUrl}`);
+                const pageResult = await auditPage(page, normalisedUrl, axeConfig);
+                results.push(pageResult);
+                log('info', `Found ${pageResult.violations.length} axe, ${pageResult.screenReaderViolations.length} SR, ${pageResult.contentViolations.length} content, ${pageResult.keyboardViolations.length} keyboard, ${pageResult.interactiveViolations.length} interactive issue(s) on ${normalisedUrl}`);
 
                 if (depth < maxDepth) {
                     const links = await extractLinks(page, baseUrl);
                     const pdfLinks = await extractPdfLinks(page, baseUrl);
 
                     for (const pdf of pdfLinks) {
-                        discoveredPdfs.add(pdf);
+                        if (!activeAuth || originsMatch(baseUrl, pdf)) {
+                            discoveredPdfs.add(pdf);
+                        }
                     }
 
                     for (const link of links) {
                         if (
                             !visited.has(link) &&
                             isSameDomain(baseUrl, link) &&
+                            (!activeAuth || originsMatch(baseUrl, link)) &&
                             isAllowedByRobots(robotsTxt, link) &&
                             visited.size + queue.length < maxPages &&
                             matchesPatterns(link, includePatterns, excludePatterns)
@@ -393,15 +306,16 @@ async function scan() {
                 }
             } catch (pageError) {
                 log('error', `Error scanning ${normalisedUrl}: ${pageError.message}`);
-            } finally {
-                await page.close();
             }
         }
     } finally {
         clearTimeout(selfExitTimer);
+        if (context) {
+            await context.close();
+        }
         await browser.close();
     }
-    process.stdout.write(JSON.stringify({ pages: results, pdfs: [...discoveredPdfs] }));
+    process.stdout.write(redactSecrets(JSON.stringify({ pages: results, pdfs: [...discoveredPdfs] }), activeAuth));
     process.exitCode = 0;
 }
 
@@ -409,7 +323,7 @@ module.exports = { scan, scanUrlList, log, parseArgs };
 
 if (require.main === module) {
     scan().catch((error) => {
-        process.stderr.write(`[FATAL] ${error.message}\n${error.stack}\n`);
+        process.stderr.write(`[FATAL] ${redactSecrets(error.message, activeAuth)}\n${redactSecrets(error.stack || '', activeAuth)}\n`);
         process.exit(1);
     });
 }

@@ -189,7 +189,7 @@ async function collectTabOrderAndFocusInfo(page, maxSteps) {
         if (route.request().method().toUpperCase() !== 'GET') {
             route.abort().catch(() => {});
         } else {
-            route.continue().catch(() => {});
+            route.fallback().catch(() => {});
         }
     });
 

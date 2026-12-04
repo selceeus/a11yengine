@@ -196,6 +196,37 @@ describe('runInteractive', () => {
         expect(page.emulateMedia).toHaveBeenCalledWith({ reducedMotion: null });
     });
 
+    test('falls back for GET requests so context-level authentication routes can run', async () => {
+        let routeHandler;
+        const page = buildPageMock({
+            route: jest.fn(async (_pattern, handler) => {
+                routeHandler = handler;
+            }),
+        });
+
+        await runInteractive(page, { maxTabSteps: 0, originalViewport: { width: 1280, height: 720 } });
+
+        const route = {
+            request: () => ({ method: () => 'GET' }),
+            fallback: jest.fn().mockResolvedValue(undefined),
+            abort: jest.fn().mockResolvedValue(undefined),
+        };
+        await routeHandler(route);
+
+        expect(route.fallback).toHaveBeenCalledTimes(1);
+        expect(route.abort).not.toHaveBeenCalled();
+
+        const postRoute = {
+            request: () => ({ method: () => 'POST' }),
+            fallback: jest.fn().mockResolvedValue(undefined),
+            abort: jest.fn().mockResolvedValue(undefined),
+        };
+        await routeHandler(postRoute);
+
+        expect(postRoute.abort).toHaveBeenCalledTimes(1);
+        expect(postRoute.fallback).not.toHaveBeenCalled();
+    });
+
     test('detects int-reflow-horizontal-scroll when evaluate returns a scroll violation', async () => {
         let evaluateCallCount = 0;
 

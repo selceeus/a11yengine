@@ -10,7 +10,7 @@ jest.mock('../crawlUtils', () => ({
 const { chromium } = require('playwright');
 const { runAxe } = require('../axeRunner');
 const { fetchRobotsTxt } = require('../crawlUtils');
-const { scan, parseArgs } = require('../scan');
+const { scan, scanUrlList, parseArgs } = require('../scan');
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -28,9 +28,15 @@ function buildPageMock(overrides = {}) {
 }
 
 function buildBrowserMock(page) {
-    return {
+    const context = {
         newPage: jest.fn().mockResolvedValue(page),
         close: jest.fn().mockResolvedValue(undefined),
+    };
+
+    return {
+        newContext: jest.fn().mockResolvedValue(context),
+        close: jest.fn().mockResolvedValue(undefined),
+        context,
     };
 }
 
@@ -38,6 +44,7 @@ function buildBrowserMock(page) {
 
 let mockPage;
 let mockBrowser;
+let mockContext;
 let mockStdoutWrite;
 let mockStderrWrite;
 let mockExit;
@@ -49,6 +56,7 @@ beforeEach(() => {
 
     mockPage = buildPageMock();
     mockBrowser = buildBrowserMock(mockPage);
+    mockContext = mockBrowser.context;
 
     chromium.launch.mockResolvedValue(mockBrowser);
     runAxe.mockResolvedValue({ url: 'https://example.com/', violations: [] });
@@ -128,6 +136,7 @@ describe('scan — browser lifecycle', () => {
     test('closes the browser after the scan completes', async () => {
         await scan();
 
+        expect(mockContext.close).toHaveBeenCalledTimes(1);
         expect(mockBrowser.close).toHaveBeenCalledTimes(1);
     });
 
@@ -136,7 +145,18 @@ describe('scan — browser lifecycle', () => {
 
         await scan();
 
+        expect(mockContext.close).toHaveBeenCalledTimes(1);
         expect(mockBrowser.close).toHaveBeenCalledTimes(1);
+    });
+
+    test('creates one browser context and page for the whole scan', async () => {
+        mockPage.$$eval.mockResolvedValue(['https://example.com/about']);
+
+        await scan();
+
+        expect(mockBrowser.newContext).toHaveBeenCalledTimes(1);
+        expect(mockContext.newPage).toHaveBeenCalledTimes(1);
+        expect(mockPage.goto).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -150,6 +170,27 @@ describe('scan — single page', () => {
             'https://example.com/',
             expect.objectContaining({ waitUntil: 'domcontentloaded' })
         );
+    });
+
+    describe('scan — authenticated journey origin', () => {
+        test('does not navigate journey URLs outside the authenticated origin', async () => {
+            const page = buildPageMock();
+
+            const result = await scanUrlList({
+                urlList: ['https://example.com:8443/private'],
+                excludePatterns: [],
+                axeConfig: {},
+                page,
+                authOrigin: 'https://example.com',
+            });
+
+            expect(page.goto).not.toHaveBeenCalled();
+            expect(result.pages[0]).toMatchObject({
+                url: 'https://example.com:8443/private',
+                error: true,
+                httpStatus: null,
+            });
+        });
     });
 
     test('calls runAxe on the page with the axe config', async () => {
@@ -193,8 +234,8 @@ describe('scan — BFS page discovery', () => {
 
         await scan();
 
-        // newPage should be called for base URL + /about
-        expect(mockBrowser.newPage).toHaveBeenCalledTimes(2);
+        expect(mockContext.newPage).toHaveBeenCalledTimes(1);
+        expect(mockPage.goto).toHaveBeenCalledTimes(2);
     });
 
     test('does not follow links at max depth', async () => {
@@ -205,7 +246,7 @@ describe('scan — BFS page discovery', () => {
         await scan();
 
         // Only the base URL should be visited at depth 0 with maxDepth 0
-        expect(mockBrowser.newPage).toHaveBeenCalledTimes(1);
+        expect(mockContext.newPage).toHaveBeenCalledTimes(1);
     });
 
     test('does not revisit already-visited URLs', async () => {
@@ -214,7 +255,7 @@ describe('scan — BFS page discovery', () => {
 
         await scan();
 
-        expect(mockBrowser.newPage).toHaveBeenCalledTimes(1);
+        expect(mockContext.newPage).toHaveBeenCalledTimes(1);
     });
 
     test('does not follow out-of-domain links', async () => {
@@ -222,7 +263,7 @@ describe('scan — BFS page discovery', () => {
 
         await scan();
 
-        expect(mockBrowser.newPage).toHaveBeenCalledTimes(1);
+        expect(mockContext.newPage).toHaveBeenCalledTimes(1);
     });
 
     test('respects the maxPages limit', async () => {
@@ -234,7 +275,8 @@ describe('scan — BFS page discovery', () => {
 
         await scan();
 
-        expect(mockBrowser.newPage).toHaveBeenCalledTimes(2);
+        expect(mockContext.newPage).toHaveBeenCalledTimes(1);
+        expect(mockPage.goto).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -268,7 +310,7 @@ describe('scan — page error resilience', () => {
     test('continues the scan and writes results when one page throws a navigation error', async () => {
         // First page throws, second page succeeds
         const secondPage = buildPageMock({ url: jest.fn().mockReturnValue('https://example.com/ok') });
-        mockBrowser.newPage
+        mockContext.newPage
             .mockResolvedValueOnce(buildPageMock({ goto: jest.fn().mockRejectedValue(new Error('Timeout')) }))
             .mockResolvedValueOnce(secondPage);
 
@@ -284,7 +326,7 @@ describe('scan — page error resilience', () => {
         const failPage = buildPageMock({
             goto: jest.fn().mockRejectedValue(new Error('Navigation timeout')),
         });
-        mockBrowser.newPage.mockReset().mockResolvedValue(failPage);
+        mockContext.newPage.mockReset().mockResolvedValue(failPage);
 
         await scan();
 
@@ -293,12 +335,12 @@ describe('scan — page error resilience', () => {
         expect(process.exitCode).toBe(0);
     });
 
-    test('closes the page even when runAxe throws', async () => {
+    test('closes the browser context even when runAxe throws', async () => {
         runAxe.mockRejectedValue(new Error('axe failed'));
 
         await scan();
 
-        expect(mockPage.close).toHaveBeenCalledTimes(1);
+        expect(mockContext.close).toHaveBeenCalledTimes(1);
         expect(process.exitCode).toBe(0);
     });
 });
@@ -352,7 +394,8 @@ describe('scan — robots.txt enforcement', () => {
         await scan();
 
         // Base URL + /about = 2; /private should be blocked by robots.txt
-        expect(mockBrowser.newPage).toHaveBeenCalledTimes(2);
+        expect(mockContext.newPage).toHaveBeenCalledTimes(1);
+        expect(mockPage.goto).toHaveBeenCalledTimes(2);
     });
 
     test('fetches robots.txt exactly once per scan', async () => {
