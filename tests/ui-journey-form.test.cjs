@@ -391,6 +391,7 @@ test('journey forms preserve data, accessible step controls and submissions', as
                             description: '',
                             steps: [
                                 {
+                                    id: 21,
                                     label: 'Second',
                                     url: 'https://example.test/second',
                                 },
@@ -400,6 +401,41 @@ test('journey forms preserve data, accessible step controls and submissions', as
                                 },
                             ],
                         },
+                    },
+                ]);
+            },
+        );
+
+        await t.test(
+            'edit: reordered and renamed steps keep their identities',
+            async () => {
+                await page.evaluate(() => window.mount('create'));
+                await page
+                    .getByRole('heading', { name: 'New Journey', level: 1 })
+                    .waitFor();
+                await page.evaluate(() => window.mount('edit'));
+                await page
+                    .getByRole('heading', { name: 'Edit Journey', level: 1 })
+                    .waitFor();
+                await page
+                    .getByRole('button', { name: 'Move step 2 up' })
+                    .click();
+                await page.getByLabel('Step label').first().fill('Renamed');
+                await page
+                    .getByRole('button', { name: 'Save changes' })
+                    .click();
+
+                const calls = await page.evaluate(() => window.calls);
+                assert.deepEqual(calls[0].data.steps, [
+                    {
+                        id: 21,
+                        label: 'Renamed',
+                        url: 'https://example.test/second',
+                    },
+                    {
+                        id: 20,
+                        label: 'First',
+                        url: 'https://example.test/first',
                     },
                 ]);
             },

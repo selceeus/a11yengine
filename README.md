@@ -93,7 +93,7 @@ Agency
     └── Property
         ├── ScanAuthProfile       (encrypted authentication config)
         ├── ScanJourney           (ordered multi-step URL sequence)
-        │   └── ScanJourneyStep   (labelled URL at a given position)
+        │   └── ScanJourneyStep   (labelled URL with a stable UUID and position)
         └── Scan
             ├── ScanPage          (per-page crawl record; stores screen_reader_completed,
             │                      content_completed, keyboard_completed, interactive_completed,

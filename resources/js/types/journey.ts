@@ -4,6 +4,7 @@ export type JourneyProperty = {
 };
 
 export type JourneyStep = {
+    id?: number;
     label: string;
     url: string;
 };

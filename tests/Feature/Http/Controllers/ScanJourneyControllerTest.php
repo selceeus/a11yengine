@@ -9,6 +9,11 @@ use App\Models\Property;
 use App\Models\ScanJourney;
 use App\Models\ScanJourneyStep;
 use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
@@ -125,10 +130,13 @@ it('returns the journey edit page', function (): void {
         'organization_id' => $this->organization->id,
         'property_id' => $this->property->id,
     ]);
+    $step = ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id]);
 
     $this->get(route('journeys.edit', $journey))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('journeys/edit'));
+        ->assertInertia(fn ($page) => $page
+            ->component('journeys/edit')
+            ->where('journey.steps.0.id', $step->id));
 });
 
 it('returns 404 when editing a journey from another agency', function (): void {
@@ -159,6 +167,108 @@ it('updates journey name and re-syncs steps', function (): void {
     expect($journey->name)->toBe('Updated name');
     expect(ScanJourneyStep::query()->where('scan_journey_id', $journey->id)->count())->toBe(2);
     expect(ActivityLog::where('event', ActivityLogEvent::JourneyUpdated->value)->exists())->toBeTrue();
+});
+
+it('preserves step identities when reordering and editing a journey', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $first = ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id, 'position' => 0]);
+    $second = ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id, 'position' => 1]);
+    $removed = ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id, 'position' => 2]);
+
+    $this->patch(route('journeys.update', $journey), [
+        'steps' => [
+            ['id' => $second->id, 'label' => 'Renamed', 'url' => 'https://example.com/changed'],
+            ['id' => $first->id, 'label' => $first->label, 'url' => $first->url],
+            ['label' => 'New step', 'url' => 'https://example.com/new'],
+        ],
+    ])->assertRedirect(route('journeys.index'));
+
+    $steps = $journey->steps()->get();
+    expect($steps->pluck('position')->all())->toBe([0, 1, 2])
+        ->and($steps[0]->id)->toBe($second->id)
+        ->and($steps[0]->uuid)->toBe($second->uuid)
+        ->and($steps[0]->label)->toBe('Renamed')
+        ->and($steps[1]->id)->toBe($first->id)
+        ->and($steps[1]->uuid)->toBe($first->uuid)
+        ->and(Str::isUuid($steps[2]->uuid))->toBeTrue()
+        ->and($steps[2]->uuid)->not->toBe($first->uuid)
+        ->and(ScanJourneyStep::query()->find($removed->id))->toBeNull();
+});
+
+it('rejects steps belonging to another journey without changing either journey', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $original = ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id]);
+    $other = ScanJourneyStep::factory()->create();
+
+    $this->patch(route('journeys.update', $journey), [
+        'name' => 'Should not save',
+        'steps' => [['id' => $other->id, 'label' => 'Foreign', 'url' => 'https://example.com']],
+    ])->assertSessionHasErrors('steps');
+
+    expect($journey->fresh()->name)->toBe($journey->name)
+        ->and($original->fresh()->uuid)->toBe($original->uuid)
+        ->and($other->fresh()->scan_journey_id)->toBe($other->scan_journey_id);
+});
+
+it('rejects duplicate step identities', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $step = ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id]);
+
+    $this->patch(route('journeys.update', $journey), [
+        'steps' => [
+            ['id' => $step->id, 'label' => 'First', 'url' => 'https://example.com/first'],
+            ['id' => $step->id, 'label' => 'Second', 'url' => 'https://example.com/second'],
+        ],
+    ])->assertSessionHasErrors('steps');
+
+    expect($journey->steps()->count())->toBe(1)
+        ->and($step->fresh()->label)->toBe($step->label);
+});
+
+it('backfills unique step identities for existing journeys', function (): void {
+    $originalConnection = DB::getDefaultConnection();
+    config(['database.connections.journey_migration_test' => [
+        'driver' => 'sqlite',
+        'database' => ':memory:',
+        'prefix' => '',
+    ]]);
+    DB::setDefaultConnection('journey_migration_test');
+
+    try {
+        Schema::create('scan_journey_steps', function (Blueprint $table): void {
+            $table->id();
+        });
+        DB::table('scan_journey_steps')->insert([['id' => 1], ['id' => 2]]);
+
+        $migration = require database_path('migrations/2026_12_04_224414_add_uuid_to_scan_journey_steps_table.php');
+        $migration->up();
+
+        $keys = DB::table('scan_journey_steps')->orderBy('id')->pluck('uuid')->all();
+        expect($keys)->toHaveCount(2)
+            ->and(Str::isUuid($keys[0]))->toBeTrue()
+            ->and(Str::isUuid($keys[1]))->toBeTrue()
+            ->and($keys[0])->not->toBe($keys[1]);
+        expect(fn () => DB::table('scan_journey_steps')->where('id', 2)->update(['uuid' => $keys[0]]))
+            ->toThrow(QueryException::class);
+
+        $migration->down();
+        expect(Schema::hasColumn('scan_journey_steps', 'uuid'))->toBeFalse();
+    } finally {
+        DB::setDefaultConnection($originalConnection);
+        DB::purge('journey_migration_test');
+    }
 });
 
 // ─── destroy ──────────────────────────────────────────────────────────────────

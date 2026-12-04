@@ -7,11 +7,11 @@ use App\Http\Requests\StoreScanJourneyRequest;
 use App\Http\Requests\UpdateScanJourneyRequest;
 use App\Models\Agency;
 use App\Models\ScanJourney;
-use App\Models\ScanJourneyStep;
 use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -64,8 +64,7 @@ class ScanJourneyController extends Controller
             ]);
 
             foreach ($validated['steps'] as $index => $step) {
-                ScanJourneyStep::create([
-                    'scan_journey_id' => $journey->id,
+                $journey->steps()->create([
                     'position' => $index,
                     'label' => $step['label'],
                     'url' => $step['url'],
@@ -101,24 +100,44 @@ class ScanJourneyController extends Controller
 
         $validated = $request->validated();
 
-        DB::transaction(function () use ($validated, $scanJourney): void {
+        $scanJourney = DB::transaction(function () use ($validated, $scanJourney): ScanJourney {
+            $scanJourney = ScanJourney::query()->lockForUpdate()->findOrFail($scanJourney->id);
             $scanJourney->update([
                 'name' => $validated['name'] ?? $scanJourney->name,
                 'description' => array_key_exists('description', $validated) ? $validated['description'] : $scanJourney->description,
             ]);
 
             if (isset($validated['steps'])) {
-                $scanJourney->steps()->delete();
+                $existingSteps = $scanJourney->steps()->lockForUpdate()->get()->keyBy('id');
+                $retainedIds = [];
 
                 foreach ($validated['steps'] as $index => $step) {
-                    ScanJourneyStep::create([
-                        'scan_journey_id' => $scanJourney->id,
+                    $attributes = [
                         'position' => $index,
                         'label' => $step['label'],
                         'url' => $step['url'],
-                    ]);
+                    ];
+
+                    if (isset($step['id'])) {
+                        $journeyStep = $existingSteps->get($step['id']);
+                        if ($journeyStep === null) {
+                            throw ValidationException::withMessages([
+                                'steps' => 'Some journey steps no longer exist. Reload this page and try again.',
+                            ]);
+                        }
+
+                        $journeyStep->update($attributes);
+                    } else {
+                        $journeyStep = $scanJourney->steps()->create($attributes);
+                    }
+
+                    $retainedIds[] = $journeyStep->id;
                 }
+
+                $scanJourney->steps()->whereNotIn('id', $retainedIds)->delete();
             }
+
+            return $scanJourney;
         });
 
         ActivityLogger::log(ActivityLogEvent::JourneyUpdated, $scanJourney, $scanJourney->name);

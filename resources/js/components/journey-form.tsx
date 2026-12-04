@@ -13,11 +13,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import type {
-    JourneyFormData,
-    JourneyProperty,
-    JourneyStep,
-} from '@/types/journey';
+import type { JourneyFormData, JourneyProperty } from '@/types/journey';
 
 type Props = {
     properties: JourneyProperty[];
@@ -105,11 +101,7 @@ export default function JourneyForm({
         setAnnouncement(`Step ${index + 1} moved to position ${swap + 1}.`);
     }
 
-    function updateStep(
-        index: number,
-        field: keyof JourneyStep,
-        value: string,
-    ) {
+    function updateStep(index: number, field: 'label' | 'url', value: string) {
         const next = [...data.steps];
         next[index] = { ...next[index], [field]: value };
         setData('steps', next);

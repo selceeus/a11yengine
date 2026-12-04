@@ -33,7 +33,7 @@ export default function Edit({
                         steps: journey.steps
                             .slice()
                             .sort((a, b) => a.position - b.position)
-                            .map(({ label, url }) => ({ label, url })),
+                            .map(({ id, label, url }) => ({ id, label, url })),
                     }}
                     method="patch"
                     url={`/journeys/${journey.id}`}

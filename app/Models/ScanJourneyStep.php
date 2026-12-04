@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class ScanJourneyStep extends Model
 {
@@ -16,6 +17,13 @@ class ScanJourneyStep extends Model
         'label',
         'url',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (ScanJourneyStep $step): void {
+            $step->uuid = (string) Str::uuid();
+        });
+    }
 
     protected function casts(): array
     {
