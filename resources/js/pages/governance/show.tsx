@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { ChartOptions } from 'chart.js';
-import { Line } from 'react-chartjs-2';
+import type { ChartOptions } from 'chart.js';
 import {
     ArrowLeft,
     ChevronDown,
@@ -13,6 +11,9 @@ import {
     TrendingUp,
     Minus,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Line } from 'react-chartjs-2';
+import { ShareLinkManager, type ShareLinkSummary } from '@/components/share-link-manager';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -81,7 +82,14 @@ type GovernanceReport = {
     agency: { id: number; name: string } | null;
 };
 
-type PageProps = { report: GovernanceReport };
+type PageProps = {
+    report: GovernanceReport;
+    canManageShareLinks: boolean;
+    canCreateShareLink: boolean;
+    shareLinks: ShareLinkSummary[];
+    shareUrl: string | null;
+    defaultExpiryDate: string;
+};
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Governance', href: '/governance' },
@@ -193,7 +201,14 @@ function RiskTrendMiniChart({ data }: { data: RiskTrendPoint[] }) {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-export default function Show({ report }: PageProps) {
+export default function Show({
+    report,
+    canManageShareLinks,
+    canCreateShareLink,
+    shareLinks,
+    shareUrl,
+    defaultExpiryDate,
+}: PageProps) {
     const [expandedRec, setExpandedRec] = useState<number | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [tab, setTab] = useState<'summary' | 'details'>('summary');
@@ -261,6 +276,17 @@ export default function Show({ report }: PageProps) {
                         </Button>
                     </div>
                 </div>
+
+                {canManageShareLinks && (
+                    <ShareLinkManager
+                        reportType="governance"
+                        reportId={report.id}
+                        canCreate={canCreateShareLink}
+                        links={shareLinks}
+                        shareUrl={shareUrl}
+                        defaultExpiryDate={defaultExpiryDate}
+                    />
+                )}
 
                 {/* Print header (only visible in print) */}
                 <div className="hidden print:block">

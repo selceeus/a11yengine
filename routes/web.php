@@ -42,11 +42,14 @@ use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PdfDocumentController;
 use App\Http\Controllers\PropertyAuthProfileController;
 use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\PublicShareController;
 use App\Http\Controllers\RiskAdvisoryController;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\ScanJourneyController;
 use App\Http\Controllers\SendInvitationController;
+use App\Http\Controllers\ShareLinkController;
 use App\Http\Controllers\TeamController;
+use App\Http\Middleware\ShareLinkResponseHeaders;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -188,6 +191,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('audits', [AuditController::class, 'store'])->name('audits.store');
     Route::get('audits/dashboard', [AuditController::class, 'dashboard'])->name('audits.dashboard');
     Route::get('audits/{audit}', [AuditController::class, 'show'])->name('audits.show');
+    Route::post('share-links', [ShareLinkController::class, 'store'])->name('share-links.store');
+    Route::delete('share-links/{sharedLink}', [ShareLinkController::class, 'destroy'])
+        ->whereNumber('sharedLink')
+        ->name('share-links.destroy');
     Route::delete('audits/{audit}', [AuditController::class, 'destroy'])->name('audits.destroy');
     Route::get('audits/{audit}/export/{format}', [AuditController::class, 'export'])
         ->name('audits.export')
@@ -294,6 +301,15 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         return response()->json($journeys);
     })->name('api.properties.journeys.index');
 });
+
+Route::get('share/{token}', [PublicShareController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{64}')
+    ->middleware(['throttle:60,1', ShareLinkResponseHeaders::class])
+    ->name('share.show');
+Route::post('share/{token}/password', [PublicShareController::class, 'verifyPassword'])
+    ->where('token', '[A-Za-z0-9]{64}')
+    ->middleware(['throttle:5,1', ShareLinkResponseHeaders::class])
+    ->name('share.password');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('invitations/{token}', [AcceptInvitationController::class, 'show'])->name('invitations.show');

@@ -35,6 +35,8 @@ enum ActivityLogEvent: string
     // ── Audits ──────────────────────────────────────────────────────────────
     case AuditGenerated = 'audit.generated';
     case ReportExported = 'report.exported';
+    case ReportShared = 'report.shared';
+    case ReportShareRevoked = 'report.share_revoked';
 
     // ── Properties / Organisations ──────────────────────────────────────────
     case PropertyCreated = 'property.created';
@@ -106,6 +108,8 @@ enum ActivityLogEvent: string
 
             self::AuditGenerated => 'Audit generated',
             self::ReportExported => 'Report exported',
+            self::ReportShared => 'Report shared',
+            self::ReportShareRevoked => 'Report share link revoked',
             self::PropertyCreated => 'Property created',
             self::PropertyUpdated => 'Property updated',
             self::PropertyDeleted => 'Property deleted',
@@ -168,7 +172,9 @@ enum ActivityLogEvent: string
             self::IssueCommentAdded => 'issue',
 
             self::AuditGenerated => 'audit',
-            self::ReportExported => 'report',
+            self::ReportExported,
+            self::ReportShared,
+            self::ReportShareRevoked => 'report',
 
             self::PropertyCreated,
             self::PropertyUpdated,

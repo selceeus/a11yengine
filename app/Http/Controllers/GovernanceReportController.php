@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Actions\Governance\CreateGovernanceReport;
 use App\Concerns\Exportable;
 use App\Domain\Scans\ScanConfig;
+use App\Enums\ShareableReportType;
 use App\Http\Requests\StoreGovernanceReportRequest;
 use App\Models\GovernanceReport;
 use App\Models\Property;
 use App\Models\Scan;
+use App\Services\ShareLinkService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,11 +90,13 @@ class GovernanceReportController extends Controller
         return redirect()->route('governance.show', $report);
     }
 
-    public function show(GovernanceReport $report): Response
+    public function show(GovernanceReport $report, Request $request, ShareLinkService $shareLinks): Response
     {
         $this->authorize('view', $report);
 
         $report->load(['property:id,name,base_url', 'agency:id,name']);
+        $type = ShareableReportType::Governance;
+        $canManageShareLinks = $shareLinks->canManage($request->user(), $type, $report);
 
         return Inertia::render('governance/show', [
             'report' => [
@@ -123,6 +127,11 @@ class GovernanceReportController extends Controller
                     'name' => $report->agency->name,
                 ] : null,
             ],
+            'canManageShareLinks' => $canManageShareLinks,
+            'canCreateShareLink' => $canManageShareLinks && $type->isReady($report),
+            'shareLinks' => $canManageShareLinks ? $shareLinks->managerLinks($type, $report) : [],
+            'shareUrl' => session()->pull('shared_link_url'),
+            'defaultExpiryDate' => today()->addDays(30)->toDateString(),
         ]);
     }
 

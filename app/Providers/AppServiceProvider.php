@@ -13,6 +13,9 @@ use App\Listeners\LogSuccessfulLogout;
 use App\Listeners\NotifyScanCompleted;
 use App\Listeners\NotifyScanFailed;
 use App\Models\Agency;
+use App\Models\Audit;
+use App\Models\ConformanceReport;
+use App\Models\GovernanceReport;
 use App\Models\Issue;
 use App\Notifications\JobFailedNotification;
 use App\Observers\IssueObserver;
@@ -21,6 +24,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -47,6 +51,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Relation::morphMap([
+            'audit' => Audit::class,
+            'governance' => GovernanceReport::class,
+            'conformance' => ConformanceReport::class,
+        ]);
 
         Issue::observe(IssueObserver::class);
 

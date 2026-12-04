@@ -6,11 +6,13 @@ use App\Concerns\Exportable;
 use App\Domain\Audits\CompareAuditTrends;
 use App\Domain\Scans\ScanConfig;
 use App\Enums\AuditStatus;
+use App\Enums\ShareableReportType;
 use App\Http\Requests\StoreAuditRequest;
 use App\Jobs\GenerateAiAuditJob;
 use App\Models\Audit;
 use App\Models\Property;
 use App\Models\Scan;
+use App\Services\ShareLinkService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,7 +71,7 @@ class AuditController extends Controller
         return redirect()->route('audits.show', $audit);
     }
 
-    public function show(Audit $audit): InertiaResponse
+    public function show(Audit $audit, Request $request, ShareLinkService $shareLinks): InertiaResponse
     {
         $this->authorize('view', $audit);
 
@@ -78,10 +80,17 @@ class AuditController extends Controller
         $trend = $audit->status === AuditStatus::Completed
             ? $this->trends->handle($audit)
             : null;
+        $type = ShareableReportType::Audit;
+        $canManageShareLinks = $shareLinks->canManage($request->user(), $type, $audit);
 
         return Inertia::render('audits/show', [
             'audit' => $this->formatAudit($audit),
             'trend' => $trend,
+            'canManageShareLinks' => $canManageShareLinks,
+            'canCreateShareLink' => $canManageShareLinks && $type->isReady($audit),
+            'shareLinks' => $canManageShareLinks ? $shareLinks->managerLinks($type, $audit) : [],
+            'shareUrl' => session()->pull('shared_link_url'),
+            'defaultExpiryDate' => today()->addDays(30)->toDateString(),
         ]);
     }
 

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Download, Scale, TrendingDown, TrendingUp, Minus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AuditScoreTrendChart } from '@/components/charts/AuditScoreTrendChart';
+import { ShareLinkManager, type ShareLinkSummary } from '@/components/share-link-manager';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { AuditScoreTrendChart } from '@/components/charts/AuditScoreTrendChart';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -102,7 +103,23 @@ function scoreColor(score: number | null) {
     return 'bg-red-100 text-red-800';
 }
 
-export default function Show({ audit, trend }: { audit: Audit; trend: Trend | null }) {
+export default function Show({
+    audit,
+    trend,
+    canManageShareLinks,
+    canCreateShareLink,
+    shareLinks,
+    shareUrl,
+    defaultExpiryDate,
+}: {
+    audit: Audit;
+    trend: Trend | null;
+    canManageShareLinks: boolean;
+    canCreateShareLink: boolean;
+    shareLinks: ShareLinkSummary[];
+    shareUrl: string | null;
+    defaultExpiryDate: string;
+}) {
     const isPending = audit.status === 'pending' || audit.status === 'processing';
     const [tab, setTab] = useState<'details' | 'summary'>('summary');
 
@@ -156,6 +173,17 @@ export default function Show({ audit, trend }: { audit: Audit; trend: Trend | nu
                         </div>
                     )}
                 </div>
+
+                {canManageShareLinks && (
+                    <ShareLinkManager
+                        reportType="audit"
+                        reportId={audit.id}
+                        canCreate={canCreateShareLink}
+                        links={shareLinks}
+                        shareUrl={shareUrl}
+                        defaultExpiryDate={defaultExpiryDate}
+                    />
+                )}
 
                 {/* Tabs — only shown for completed audits */}
                 {audit.status === 'completed' && (

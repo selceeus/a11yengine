@@ -7,12 +7,14 @@ use App\Concerns\Exportable;
 use App\Enums\ActivityLogEvent;
 use App\Enums\ConformanceReportStatus;
 use App\Enums\ConformanceValue;
+use App\Enums\ShareableReportType;
 use App\Http\Requests\SaveConformanceReportCriterionRequest;
 use App\Http\Requests\StoreConformanceReportRequest;
 use App\Models\ConformanceReport;
 use App\Models\ConformanceReportCriterion;
 use App\Models\Property;
 use App\Services\ActivityLogger;
+use App\Services\ShareLinkService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,10 +59,12 @@ class ConformanceReportController extends Controller
         return redirect()->route('conformance-reports.show', $report);
     }
 
-    public function show(ConformanceReport $report): InertiaResponse
+    public function show(ConformanceReport $report, Request $request, ShareLinkService $shareLinks): InertiaResponse
     {
         $this->authorize('view', $report);
         $report->load(['property:id,name,base_url', 'criteria']);
+        $type = ShareableReportType::Conformance;
+        $canManageShareLinks = $shareLinks->canManage($request->user(), $type, $report);
 
         return Inertia::render('conformance-reports/show', [
             'report' => [
@@ -95,6 +99,11 @@ class ConformanceReportController extends Controller
             ]),
             'canEdit' => request()->user()->can('update', $report),
             'canPublish' => request()->user()->can('publish', $report),
+            'canManageShareLinks' => $canManageShareLinks,
+            'canCreateShareLink' => $canManageShareLinks && $type->isReady($report),
+            'shareLinks' => $canManageShareLinks ? $shareLinks->managerLinks($type, $report) : [],
+            'shareUrl' => session()->pull('shared_link_url'),
+            'defaultExpiryDate' => today()->addDays(30)->toDateString(),
         ]);
     }
 
