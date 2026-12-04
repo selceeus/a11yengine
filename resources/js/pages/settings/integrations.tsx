@@ -70,7 +70,6 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
     });
 
     const implementedProviders = providers.filter((p) => p.is_implemented);
-    const comingSoonProviders = providers.filter((p) => !p.is_implemented);
 
     function openConnect(provider: Provider) {
         setConnectingProvider(provider);
@@ -230,23 +229,6 @@ export default function IntegrationsIndex({ integrations, providers }: Props) {
                         </div>
                     </div>
 
-                    {/* Coming soon providers */}
-                    {comingSoonProviders.length > 0 && (
-                        <div className="space-y-3">
-                            <h2 className="mb-4 text-sm">Coming Soon</h2>
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                {comingSoonProviders.map((provider) => (
-                                    <div
-                                        key={provider.value}
-                                        className="rounded border border-dashed p-4 opacity-50"
-                                    >
-                                        <p className="font-medium">{provider.label}</p>
-                                        <p className="text-muted-foreground mt-0.5 text-xs">Coming soon</p>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
             </div>
 
             {/* Connect dialog */}
