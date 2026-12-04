@@ -18,7 +18,15 @@ class ScanJourney extends Model
         'property_id',
         'name',
         'description',
+        'actions_acknowledged_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'actions_acknowledged_at' => 'datetime',
+        ];
+    }
 
     protected static function booted(): void
     {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Scans\Scan as ScanDomain;
+use App\Enums\ScanJourneyAction;
 use App\Enums\ScanStatus;
 use App\Exceptions\ScanProcessException;
 use App\Jobs\RunScanJob;
@@ -9,6 +10,8 @@ use App\Models\Finding;
 use App\Models\Organization;
 use App\Models\Property;
 use App\Models\Scan;
+use App\Models\ScanJourney;
+use App\Models\ScanJourneyStep;
 use App\Models\User;
 use App\Services\CrawlerRunner;
 use App\Services\ScanPageDispatcher;
@@ -151,6 +154,92 @@ it('invokes the crawler with the property base_url', function (): void {
     (new RunScanJob($this->scan))->handle(new ScanDomain, app(ScanPageDispatcher::class), app(CrawlerRunner::class));
 
     Process::assertRan(fn ($process) => str_contains(implode(' ', (array) $process->command), 'https://example.com'));
+});
+
+it('continues to scan URL-only journeys in order', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id, 'position' => 1, 'url' => 'https://example.com/second']);
+    ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id, 'position' => 0, 'url' => 'https://example.com/first']);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    fakeCrawler();
+
+    (new RunScanJob($this->scan))->handle(new ScanDomain, app(ScanPageDispatcher::class), app(CrawlerRunner::class));
+
+    Process::assertRan(fn ($process): bool => array_slice($process->command, 5) === [
+        '--urls', 'https://example.com/first',
+        '--urls', 'https://example.com/second',
+    ]);
+});
+
+it('fails rather than running unsupported action journeys as URL-only scans', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Fill,
+        'url' => null,
+        'selector' => '#password',
+        'value' => 'private-test-action-value',
+        'is_sensitive' => true,
+    ]);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    Process::fake();
+
+    expect(fn () => (new RunScanJob($this->scan))->handle(
+        new ScanDomain,
+        app(ScanPageDispatcher::class),
+        app(CrawlerRunner::class),
+    ))->toThrow(ScanProcessException::class, 'Interactive journey actions are not available yet.');
+
+    expect($this->scan->fresh()->status)->toBe(ScanStatus::Failed)
+        ->and($this->scan->fresh()->error_message)->not->toContain('private-test-action-value');
+    Process::assertNothingRan();
+});
+
+it('fails an empty journey instead of crawling the entire property', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    Process::fake();
+
+    expect(fn () => (new RunScanJob($this->scan))->handle(
+        new ScanDomain,
+        app(ScanPageDispatcher::class),
+        app(CrawlerRunner::class),
+    ))->toThrow(ScanProcessException::class, 'The selected journey has no steps.');
+
+    expect($this->scan->fresh()->status)->toBe(ScanStatus::Failed);
+    Process::assertNothingRan();
+});
+
+it('fails a visit without a URL instead of crawling the entire property', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id, 'url' => null]);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    Process::fake();
+
+    expect(fn () => (new RunScanJob($this->scan))->handle(
+        new ScanDomain,
+        app(ScanPageDispatcher::class),
+        app(CrawlerRunner::class),
+    ))->toThrow(ScanProcessException::class, 'The selected journey contains a step without a URL.');
+
+    expect($this->scan->fresh()->status)->toBe(ScanStatus::Failed);
+    Process::assertNothingRan();
 });
 
 // ─── Finding persistence ──────────────────────────────────────────────────────

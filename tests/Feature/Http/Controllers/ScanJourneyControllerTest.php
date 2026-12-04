@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ActivityLogEvent;
+use App\Enums\ScanJourneyAction;
 use App\Enums\UserRole as UserRoleEnum;
 use App\Models\ActivityLog;
 use App\Models\Agency;
@@ -269,6 +270,77 @@ it('backfills unique step identities for existing journeys', function (): void {
         DB::setDefaultConnection($originalConnection);
         DB::purge('journey_migration_test');
     }
+});
+
+it('preserves existing URL steps when adding action storage', function (): void {
+    $originalConnection = DB::getDefaultConnection();
+    config(['database.connections.journey_action_migration_test' => [
+        'driver' => 'sqlite',
+        'database' => ':memory:',
+        'prefix' => '',
+    ]]);
+    DB::setDefaultConnection('journey_action_migration_test');
+
+    try {
+        Schema::create('scan_journeys', function (Blueprint $table): void {
+            $table->id();
+        });
+        Schema::create('scan_journey_steps', function (Blueprint $table): void {
+            $table->id();
+            $table->string('url', 2048);
+        });
+        DB::table('scan_journeys')->insert(['id' => 1]);
+        DB::table('scan_journey_steps')->insert(['id' => 1, 'url' => 'https://example.com']);
+
+        $migration = require database_path('migrations/2026_12_04_233021_add_actions_to_scan_journeys_and_steps.php');
+        $migration->up();
+
+        $step = DB::table('scan_journey_steps')->first();
+        expect($step->url)->toBe('https://example.com')
+            ->and($step->action)->toBe('visit')
+            ->and((bool) $step->audit_after)->toBeTrue()
+            ->and((bool) $step->is_sensitive)->toBeFalse()
+            ->and($step->value)->toBeNull()
+            ->and($step->timeout_ms)->toBe(10000)
+            ->and(DB::table('scan_journeys')->value('actions_acknowledged_at'))->toBeNull();
+
+        DB::table('scan_journey_steps')->insert(['id' => 2, 'url' => null, 'action' => 'fill']);
+        expect(fn () => $migration->down())
+            ->toThrow(RuntimeException::class, 'interactive or URL-less steps');
+
+        DB::table('scan_journey_steps')->where('id', 2)->update(['url' => 'https://example.com']);
+        expect(fn () => $migration->down())
+            ->toThrow(RuntimeException::class, 'interactive or URL-less steps');
+
+        DB::table('scan_journey_steps')->where('id', 2)->update(['url' => null, 'action' => 'visit']);
+        expect(fn () => $migration->down())
+            ->toThrow(RuntimeException::class, 'interactive or URL-less steps');
+
+        DB::table('scan_journey_steps')->where('id', 2)->delete();
+        $migration->down();
+        expect(Schema::hasColumn('scan_journey_steps', 'action'))->toBeFalse()
+            ->and(Schema::hasColumn('scan_journeys', 'actions_acknowledged_at'))->toBeFalse();
+    } finally {
+        DB::setDefaultConnection($originalConnection);
+        DB::purge('journey_action_migration_test');
+    }
+});
+
+it('encrypts action values and hides them from serialized journey steps', function (): void {
+    $secret = 'private-test-action-value';
+    $step = ScanJourneyStep::factory()->create([
+        'action' => ScanJourneyAction::Fill,
+        'url' => null,
+        'selector' => '#password',
+        'value' => $secret,
+        'is_sensitive' => true,
+    ]);
+
+    $stored = DB::table('scan_journey_steps')->where('id', $step->id)->value('value');
+    expect($stored)->not->toContain($secret)
+        ->and($step->fresh()->value)->toBe($secret)
+        ->and($step->fresh()->toArray())->not->toHaveKey('value')
+        ->and($step->fresh()->action)->toBe(ScanJourneyAction::Fill);
 });
 
 // ─── destroy ──────────────────────────────────────────────────────────────────

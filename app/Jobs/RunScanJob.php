@@ -4,10 +4,13 @@ namespace App\Jobs;
 
 use App\Domain\Scans\Scan as ScanDomain;
 use App\Domain\Scans\ScanConfig;
+use App\Enums\ScanJourneyAction;
 use App\Enums\ScanStatus;
 use App\Events\ScanFailed;
+use App\Exceptions\ScanProcessException;
 use App\Models\PdfDocument;
 use App\Models\Scan;
+use App\Models\ScanJourneyStep;
 use App\Services\CrawlerRunner;
 use App\Services\ScanPageDispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -85,16 +88,26 @@ class RunScanJob implements ShouldQueue
             $scanConfig = new ScanConfig(maxPages: 1, maxDepth: 1, wcagVersion: $scanConfig->wcagVersion);
         }
 
-        if ($this->scan->scan_journey_id !== null) {
-            $steps = $this->scan->scanJourney->steps()->orderBy('position')->pluck('url')->all();
-            $scanConfig = new ScanConfig(orderedUrls: $steps, wcagVersion: $scanConfig->wcagVersion);
-        }
-
-        $authProfile = $this->scan->property->authProfiles()
-            ->where('is_active', true)
-            ->first();
-
         try {
+            if ($this->scan->scan_journey_id !== null) {
+                $steps = $this->scan->scanJourney->steps()->get(['action', 'url']);
+                if ($steps->isEmpty()) {
+                    throw new ScanProcessException('The selected journey has no steps.');
+                }
+                if ($steps->contains(fn (ScanJourneyStep $step): bool => $step->action !== ScanJourneyAction::Visit)) {
+                    throw new ScanProcessException('Interactive journey actions are not available yet.');
+                }
+                if ($steps->contains(fn (ScanJourneyStep $step): bool => ! is_string($step->url) || trim($step->url) === '')) {
+                    throw new ScanProcessException('The selected journey contains a step without a URL.');
+                }
+
+                $scanConfig = new ScanConfig(orderedUrls: $steps->pluck('url')->all(), wcagVersion: $scanConfig->wcagVersion);
+            }
+
+            $authProfile = $this->scan->property->authProfiles()
+                ->where('is_active', true)
+                ->first();
+
             $pageResults = $crawlerRunner->run(
                 $crawlUrl,
                 config('crawler.timeout', 300),
