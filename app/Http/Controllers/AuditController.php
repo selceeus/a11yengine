@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\Exportable;
 use App\Domain\Audits\CompareAuditTrends;
 use App\Domain\Scans\ScanConfig;
 use App\Enums\AuditStatus;
@@ -21,6 +22,7 @@ use Inertia\Response as InertiaResponse;
 class AuditController extends Controller
 {
     use AuthorizesRequests;
+    use Exportable;
 
     public function __construct(private readonly CompareAuditTrends $trends) {}
 
@@ -134,7 +136,10 @@ class AuditController extends Controller
         return match ($format) {
             'json' => $this->exportJson($audit),
             'csv' => $this->exportCsv($audit),
-            default => $this->exportPdf($audit),
+            default => $this->exportPdf('audits.pdf', [
+                'audit' => $audit,
+                'wcagStandards' => $this->wcagStandards($audit),
+            ], 'audit-'.$audit->id.'-'.now()->format('Y-m-d').'.pdf'),
         };
     }
 
@@ -173,22 +178,6 @@ class AuditController extends Controller
 
             fclose($handle);
         }, $filename, ['Content-Type' => 'text/csv']);
-    }
-
-    private function exportPdf(Audit $audit): Response
-    {
-        $html = view('audits.pdf', [
-            'audit' => $audit,
-            'wcagStandards' => $this->wcagStandards($audit),
-        ])->render();
-
-        $filename = 'audit-'.$audit->id.'-'.now()->format('Y-m-d').'.html';
-
-        return response($html, 200, [
-            'Content-Type' => 'text/html; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
     }
 
     /**

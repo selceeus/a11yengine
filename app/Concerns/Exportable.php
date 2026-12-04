@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Services\PdfRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -42,9 +43,10 @@ trait Exportable
     protected function exportPdf(string $view, array $data, string $filename): Response
     {
         $html = view($view, $data)->render();
+        $pdf = app(PdfRenderer::class)->render($html);
 
-        return response($html, 200, [
-            'Content-Type' => 'text/html; charset=utf-8',
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);

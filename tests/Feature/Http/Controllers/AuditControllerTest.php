@@ -8,6 +8,7 @@ use App\Models\Audit;
 use App\Models\Organization;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\PdfRenderer;
 use Illuminate\Support\Facades\Queue;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
@@ -175,7 +176,7 @@ it('exports a completed audit as CSV', function (): void {
         ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
 });
 
-it('exports a completed audit as PDF (HTML)', function (): void {
+it('exports a completed audit as a PDF attachment', function (): void {
     $audit = Audit::factory()
         ->for($this->agency)
         ->for($this->organization)
@@ -183,11 +184,17 @@ it('exports a completed audit as PDF (HTML)', function (): void {
         ->completed()
         ->create();
 
+    $this->mock(PdfRenderer::class)
+        ->shouldReceive('render')
+        ->once()
+        ->andReturn('%PDF-1.7 test document');
+
     $this->get(route('audits.export', ['audit' => $audit, 'format' => 'pdf']))
         ->assertOk()
-        ->assertHeader('Content-Type', 'text/html; charset=utf-8')
+        ->assertHeader('Content-Type', 'application/pdf')
         ->assertHeader('Content-Disposition')
-        ->assertHeader('X-Content-Type-Options', 'nosniff');
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertSee('%PDF-1.7 test document');
 });
 
 // --- show: trend prop --------------------------------------------------------

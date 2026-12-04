@@ -27,4 +27,6 @@ return [
 
     'timeout' => (int) env('CRAWLER_TIMEOUT', 600),
 
+    'pdf_timeout' => (int) env('CRAWLER_PDF_TIMEOUT', 60),
+
 ];
