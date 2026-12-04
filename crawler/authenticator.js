@@ -113,7 +113,7 @@ async function configureAuth(context, page, auth, baseUrl) {
         try {
             requestOrigin = originOf(request.url());
         } catch {
-            return route.continue();
+            return route.fallback();
         }
 
         const headers = { ...request.headers() };
@@ -123,10 +123,10 @@ async function configureAuth(context, page, auth, baseUrl) {
                 delete headers[name.toLowerCase()];
             }
         } else {
-            return route.continue({ headers: { ...headers, ...authHeaders } });
+            return route.fallback({ headers: { ...headers, ...authHeaders } });
         }
 
-        return route.continue({ headers });
+        return route.fallback({ headers });
     });
 
     if (auth.type === 'cookie') {

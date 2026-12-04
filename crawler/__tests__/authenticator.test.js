@@ -15,7 +15,7 @@ function makeRoute(url, headers = {}) {
             url: () => url,
             headers: () => headers,
         }),
-        continue: jest.fn().mockResolvedValue(undefined),
+        fallback: jest.fn().mockResolvedValue(undefined),
     };
 }
 
@@ -80,7 +80,7 @@ describe('configureAuth', () => {
 
         const sameOriginRoute = makeRoute(`${baseUrl}/private`, { accept: 'text/html' });
         await context.routeHandler(sameOriginRoute);
-        expect(sameOriginRoute.continue).toHaveBeenCalledWith({
+        expect(sameOriginRoute.fallback).toHaveBeenCalledWith({
             headers: { accept: 'text/html', 'x-access-key': 'secret' },
         });
 
@@ -90,7 +90,7 @@ describe('configureAuth', () => {
             'x-access-key': 'secret',
         });
         await context.routeHandler(redirectedRoute);
-        expect(redirectedRoute.continue).toHaveBeenCalledWith({
+        expect(redirectedRoute.fallback).toHaveBeenCalledWith({
             headers: { accept: 'text/html' },
         });
     });
@@ -111,7 +111,7 @@ describe('configureAuth', () => {
             cookie: 'session=secret',
         });
         await context.routeHandler(request);
-        expect(request.continue).toHaveBeenCalledWith({ headers: { accept: 'text/html' } });
+        expect(request.fallback).toHaveBeenCalledWith({ headers: { accept: 'text/html' } });
     });
 
     test('converts storage-state cookies to host-only cookies for the property origin', async () => {
@@ -159,7 +159,7 @@ describe('configureAuth', () => {
             cookie: 'session=secret',
         });
         await context.routeHandler(request);
-        expect(request.continue).toHaveBeenCalledWith({ headers: {} });
+        expect(request.fallback).toHaveBeenCalledWith({ headers: {} });
     });
 
     test('rejects form login URLs outside the property origin', async () => {
