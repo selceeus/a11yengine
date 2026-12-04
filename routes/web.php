@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\ScheduledScanController;
 use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\UserAssignedIssuesController;
 use App\Http\Controllers\AuditController;
+use App\Http\Controllers\ConformanceReportController;
 use App\Http\Controllers\ContentAuditController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GovernanceReportController;
@@ -191,6 +192,21 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('audits/{audit}/export/{format}', [AuditController::class, 'export'])
         ->name('audits.export')
         ->where('format', 'json|csv|pdf');
+
+    Route::get('conformance-reports', [ConformanceReportController::class, 'index'])
+        ->name('conformance-reports.index');
+    Route::post('conformance-reports', [ConformanceReportController::class, 'store'])
+        ->name('conformance-reports.store');
+    Route::get('conformance-reports/{report}', [ConformanceReportController::class, 'show'])
+        ->name('conformance-reports.show');
+    Route::patch('conformance-reports/{report}/criteria/{criterion}', [ConformanceReportController::class, 'updateCriterion'])
+        ->whereNumber('criterion')
+        ->name('conformance-reports.criteria.update');
+    Route::post('conformance-reports/{report}/publish', [ConformanceReportController::class, 'publish'])
+        ->name('conformance-reports.publish');
+    Route::get('conformance-reports/{report}/export/{format}', [ConformanceReportController::class, 'export'])
+        ->where('format', 'pdf|html')
+        ->name('conformance-reports.export');
 
     Route::get('issue-clusters', [IssueClusterController::class, 'index'])->name('issue-clusters.index');
     Route::get('issue-clusters/{issueCluster}', [IssueClusterController::class, 'show'])->name('issue-clusters.show');

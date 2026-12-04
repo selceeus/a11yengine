@@ -34,6 +34,7 @@ enum ActivityLogEvent: string
 
     // ── Audits ──────────────────────────────────────────────────────────────
     case AuditGenerated = 'audit.generated';
+    case ReportExported = 'report.exported';
 
     // ── Properties / Organisations ──────────────────────────────────────────
     case PropertyCreated = 'property.created';
@@ -102,7 +103,9 @@ enum ActivityLogEvent: string
             self::IssueStatusChanged => 'Issue status changed',
             self::IssueAssigned => 'Issue assigned',
             self::IssueCommentAdded => 'Comment added to issue',
+
             self::AuditGenerated => 'Audit generated',
+            self::ReportExported => 'Report exported',
             self::PropertyCreated => 'Property created',
             self::PropertyUpdated => 'Property updated',
             self::PropertyDeleted => 'Property deleted',
@@ -165,6 +168,7 @@ enum ActivityLogEvent: string
             self::IssueCommentAdded => 'issue',
 
             self::AuditGenerated => 'audit',
+            self::ReportExported => 'report',
 
             self::PropertyCreated,
             self::PropertyUpdated,

@@ -22,6 +22,7 @@ A web accessibility auditing and risk management platform. It automatically craw
 - **Single-Page Scan** — Scope any scan to a single URL by providing a `target_url`; the crawler is forced into single-page mode, auditing only that URL rather than crawling the whole domain — ideal for quick spot-checks of a specific page without triggering a full site crawl
 - **User Avatars** — Users can upload a profile picture (JPEG, PNG, GIF, or WebP up to 2 MB) from the Profile settings page; avatars are stored on the public disk and displayed throughout the UI
 - **PDF Accessibility Scanning** — Automatically discovers linked PDFs during a crawl and audits each document against PDF/UA-1 rules via the veraPDF REST microservice; violations are stored with rule key, severity, WCAG criterion, description, and page number
+- **WCAG 2.2 Accessibility Conformance Reports** — Create draft ACR-style reports for all 55 WCAG 2.2 Level A and AA criteria, record evaluation methods and remarks, review automated evidence, publish internal reports, and download tagged PDF or HTML exports; automated suggestions never claim conformance without human review
 - **Issue Deduplication & Tracking** — Aggregates raw findings into unique, trackable issues with occurrence counts, severity, WCAG category, tags, element HTML, help URLs, and lifecycle status (`open` → `in_progress` → `resolved`)
 - **Issue Activity Log** — Full audit trail per issue: status changes, assignments, due date updates, bulk actions, and threaded comments
 - **Scan Diff** — Side-by-side comparison of two scans showing new, resolved, and persisting findings
@@ -241,6 +242,7 @@ Set `AI_DRIVER=openai` (or `anthropic`) and provide the corresponding API key. A
 | `CRAWLER_NAV_TIMEOUT_MS`   | Navigation timeout in milliseconds (default: `60000`)                          |
 | `CRAWLER_REQUEST_DELAY_MS` | Delay between page requests (default: `500`)                                   |
 | `CRAWLER_LOG_LEVEL`        | Crawler stderr verbosity: `silent`, `error`, `warn`, `info` (default: `error`) |
+| `CRAWLER_PDF_TIMEOUT`      | Max seconds for a PDF export render (default: `60`)                            |
 
 ### Lighthouse
 
@@ -695,12 +697,15 @@ Each page's visible text (nav/header/footer/scripts stripped, truncated to 8 000
 
 Reports can be exported via the `Exportable` concern:
 
+PDF exports are rendered by the local Playwright/Chromium PDF renderer and fail explicitly if rendering is unavailable; HTML is never returned with a `.pdf` filename. Keep the crawler's Node.js dependencies installed on web workers that serve PDF downloads.
+
 | Resource           | Formats        |
 | ------------------ | -------------- |
 | AI Audit Reports   | JSON, CSV, PDF |
 | Governance Reports | JSON, CSV, PDF |
 | Risk Advisories    | JSON, CSV, PDF |
 | Content Audits     | JSON, CSV, PDF |
+| ACR-style Reports  | HTML, PDF      |
 | Scans              | JSON, CSV      |
 
 ---

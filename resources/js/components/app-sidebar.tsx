@@ -1,5 +1,25 @@
 import { Link } from '@inertiajs/react';
-import { BarChart2, BookOpen, CalendarClock, File, Building2, CircleAlert, FileText, Folder, Globe, Boxes, KeyRound, LayoutGrid, Mail, Plug, ScanSearch, ScrollText, ShieldAlert, Users, Webhook } from 'lucide-react';
+import {
+    BarChart2,
+    BookOpen,
+    CalendarClock,
+    File,
+    Building2,
+    CircleAlert,
+    FileText,
+    Folder,
+    Globe,
+    Boxes,
+    KeyRound,
+    LayoutGrid,
+    Mail,
+    Plug,
+    ScanSearch,
+    ScrollText,
+    ShieldAlert,
+    Users,
+    Webhook,
+} from 'lucide-react';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -25,6 +45,7 @@ import OrganizationController from '@/actions/App/Http/Controllers/OrganizationC
 import PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import ScanController from '@/actions/App/Http/Controllers/ScanController';
 import TeamController from '@/actions/App/Http/Controllers/TeamController';
+import ConformanceReportController from '@/actions/App/Http/Controllers/ConformanceReportController';
 
 const overviewNavItems: NavItem[] = [
     {
@@ -95,6 +116,11 @@ const riskNavItems: NavItem[] = [
         icon: ShieldAlert,
     },
     {
+        title: 'ACR / VPAT Reports',
+        href: ConformanceReportController.index(),
+        icon: FileText,
+    },
+    {
         title: 'Governance',
         href: '/governance',
         icon: ScrollText,
@@ -149,7 +175,11 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch aria-label="Dashboard">
+                            <Link
+                                href={dashboard()}
+                                prefetch
+                                aria-label="Dashboard"
+                            >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -159,17 +189,19 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <nav aria-label="Primary">
-                <NavMain items={overviewNavItems} label="Overview" />
-                <NavMain items={accountNavItems} label="Account & Access" />
-                <NavMain items={scanningNavItems} label="Scanning & Issues" />
-                <NavMain items={auditNavItems} label="Auditing" />
-                <NavMain items={riskNavItems} label="Risk & Compliance" />
-                <NavMain items={appSettingsNavItems} label="Settings" />
+                    <NavMain items={overviewNavItems} label="Overview" />
+                    <NavMain items={accountNavItems} label="Account & Access" />
+                    <NavMain
+                        items={scanningNavItems}
+                        label="Scanning & Issues"
+                    />
+                    <NavMain items={auditNavItems} label="Auditing" />
+                    <NavMain items={riskNavItems} label="Risk & Compliance" />
+                    <NavMain items={appSettingsNavItems} label="Settings" />
                 </nav>
             </SidebarContent>
 
             <SidebarFooter>
-
                 <NavUser />
             </SidebarFooter>
         </Sidebar>
