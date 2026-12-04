@@ -108,6 +108,19 @@ it('preserves stored credentials when updating a profile with blank secret field
         ->and($profile->fresh()->config['password'])->toBe($password);
 });
 
+it('allows property admins to delete authentication profiles', function (): void {
+    $profile = ScanAuthProfile::factory()
+        ->for($this->property)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->delete(route('properties.auth-profiles.destroy', [$this->property, $profile->id]))
+        ->assertRedirect()
+        ->assertSessionHas('status', 'Authentication profile deleted.');
+
+    expect($profile->fresh())->toBeNull()
+        ->and(ActivityLog::query()->where('event', ActivityLogEvent::ScanAuthProfileDeleted->value)->exists())->toBeTrue();
+});
+
 it('tests authentication with a one-page scan and sends credentials only through stdin', function (): void {
     $password = 'test-login-secret';
     $profile = ScanAuthProfile::factory()

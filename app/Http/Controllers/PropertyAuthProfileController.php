@@ -11,11 +11,14 @@ use App\Models\Property;
 use App\Models\ScanAuthProfile;
 use App\Services\ActivityLogger;
 use App\Services\CrawlerRunner;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
 class PropertyAuthProfileController extends Controller
 {
+    use AuthorizesRequests;
+
     public function store(
         SaveScanAuthProfileRequest $request,
         Property $property,
