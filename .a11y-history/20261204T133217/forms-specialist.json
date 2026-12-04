@@ -1,0 +1,13 @@
+{
+  "skill": "forms-specialist",
+  "scope": [
+    "resources/js/components/share-link-manager.tsx",
+    "resources/js/pages/shared/show.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Password visibility toggle uses a changing action name without aria-pressed.",
+    "Expiry-date and maximum-view fields retain their help text in aria-describedby and add the error description when present.",
+    "Password fields have associated labels, appropriate autocomplete values, and linked error descriptions."
+  ]
+}

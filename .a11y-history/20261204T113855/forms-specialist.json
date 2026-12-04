@@ -1,0 +1,57 @@
+{
+  "skill": "forms-specialist",
+  "scope": [
+    "resources/js/components/properties/authentication-settings.tsx",
+    "resources/js/pages/properties/edit.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "FORM-REQUIRED-CUES",
+      "wcag": "3.3.2 A",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "resources/js/components/properties/authentication-settings.tsx:213",
+      "summary": "Required authentication fields have no visible required cue or instruction, so sighted users may not know which fields must be completed.",
+      "fix": "Add a visible required-fields explanation and mark required labels (including fields that become required for the selected authentication method). Keep the native required attributes; mark decorative asterisks aria-hidden=\"true\".",
+      "evidence": "Profile name and several method-specific fields use required, but the form provides no required-field note or visible label marker."
+    },
+    {
+      "rule": "FORM-REQUIRED-CHECKBOX",
+      "wcag": "3.3.2 A",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/components/properties/authentication-settings.tsx:439",
+      "summary": "The read-only account confirmation has an error slot but no required attribute or visible required cue, so users can submit without knowing confirmation is mandatory.",
+      "fix": "If this acknowledgment is mandatory, add required to the native checkbox and visibly identify it as required; retain the linked error message for any server-side validation.",
+      "evidence": "The checkbox starts unchecked and renders form.errors.read_only_acknowledged, but has no required prop."
+    },
+    {
+      "rule": "FORM-ERROR-ASSOCIATION",
+      "wcag": "3.3.1 A",
+      "severity": "serious",
+      "confidence": "high",
+      "location": "resources/js/pages/properties/edit.tsx:83",
+      "summary": "Property name, base URL, and industry errors are rendered beside their controls but are not programmatically associated, so screen readers may not identify which field has an error.",
+      "fix": "Give each InputError a stable id, set the corresponding control's aria-describedby to that id when an error exists, and set aria-invalid from the error state.",
+      "evidence": "The name, base_url, and industry controls render InputError messages without aria-invalid or aria-describedby."
+    },
+    {
+      "rule": "FORM-PASSWORD-AUTOCOMPLETE",
+      "wcag": "1.3.5 AA",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "resources/js/components/properties/authentication-settings.tsx:273",
+      "summary": "The target-site login password is marked as a new password, which can prevent password managers from recognizing it as an existing login credential.",
+      "fix": "Set autoComplete=\"current-password\" for this existing target-site login credential.",
+      "evidence": "The target-site password input uses autoComplete=\"new-password\"."
+    }
+  ],
+  "passed": [
+    "Authentication text fields and textareas have visible labels associated with their controls.",
+    "Authentication field errors generally set aria-invalid and link the error text with aria-describedby.",
+    "The authentication form focuses the first invalid field after server validation errors."
+  ],
+  "notes": [
+    "Static source review only; browser and assistive-technology behavior was not tested."
+  ]
+}

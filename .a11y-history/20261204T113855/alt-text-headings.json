@@ -1,0 +1,16 @@
+{
+  "skill": "alt-text-headings",
+  "scope": [
+    "resources/js/components/properties/authentication-settings.tsx",
+    "resources/js/pages/properties/edit.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Heading hierarchy: one page H1; nested H2 and H3 headings do not skip levels.",
+    "The page sets a descriptive title through Inertia Head.",
+    "No images, SVGs, or icon-font elements requiring text alternatives appear in the scoped files."
+  ],
+  "notes": [
+    "Neither scoped file declares a page-level main landmark; landmark coverage depends on the shared AppLayout, which was outside scope."
+  ]
+}

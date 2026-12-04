@@ -1,0 +1,28 @@
+{
+  "skill": "alt-text-headings",
+  "scope": [
+    "resources/js/pages/conformance-reports/index.tsx",
+    "resources/js/pages/conformance-reports/show.tsx",
+    "resources/views/conformance-reports/pdf.blade.php"
+  ],
+  "findings": [
+    {
+      "rule": "LANDMARK-MAIN",
+      "wcag": "2.4.1 A",
+      "severity": "moderate",
+      "location": "resources/views/conformance-reports/pdf.blade.php:98-107",
+      "summary": "The export template has no main landmark around the report's primary content.",
+      "fix": "Keep the page-level header outside and wrap the report details, criteria, and notice in one main element.",
+      "evidence": "The body contains a header, then report sections and a notice, with no main element."
+    }
+  ],
+  "passed": [
+    "Listing and editing page heading hierarchies: one H1 each, followed by descriptive H2 headings with no skipped levels.",
+    "Export template heading hierarchy: one H1, H2 sections, and a subordinate H3 with no skipped levels.",
+    "Page titles are declared for the listing, editing page, and export template.",
+    "Listing and editing pages inherit a main landmark from the shared application layout."
+  ],
+  "notes": [
+    "The generated PDF's final tagged structure and browser-rendered document titles were not runtime-verified."
+  ]
+}

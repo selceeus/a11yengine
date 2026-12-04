@@ -1,0 +1,30 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "resources/js/components/properties/authentication-settings.tsx",
+    "resources/js/pages/properties/edit.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "KEYBOARD-FOCUS-001",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "location": "resources/js/pages/properties/edit.tsx:83",
+      "summary": "Autofocus sends initial focus to the property-name field, bypassing the page heading and settings tabs.",
+      "fix": "Remove autoFocus or manage focus deliberately on navigation so users enter the page at its main heading or content while retaining the natural tab order.",
+      "evidence": "<Input id=\"name\" ... autoFocus />"
+    },
+    {
+      "rule": "KEYBOARD-FOCUS-002",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "location": "resources/js/components/properties/authentication-settings.tsx:473",
+      "summary": "Cancel editing removes the focused button without moving focus, leaving keyboard users without a reliable place in the form.",
+      "fix": "After resetting the editor, move focus to a stable element such as the profile-name field or editor heading; apply equivalent focus handling when deletion removes the focused control.",
+      "evidence": "The Cancel editing button is conditional on editingId; startNewProfile() sets editingId to null."
+    }
+  ],
+  "notes": [
+    "Static source review; runtime keyboard scanning was not performed."
+  ]
+}

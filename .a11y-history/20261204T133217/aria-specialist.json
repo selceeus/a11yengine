@@ -1,0 +1,14 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "resources/js/components/share-link-manager.tsx",
+    "resources/js/pages/shared/show.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Live-status precedence covers processing, action feedback, new-link availability, and copy feedback.",
+    "Password toggle has an action-oriented changing name without aria-pressed.",
+    "Password-field help and error descriptions remain associated.",
+    "Report-specific titles and the page-level footer are present."
+  ]
+}

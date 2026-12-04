@@ -1,0 +1,41 @@
+{
+  "skill": "live-region-controller",
+  "scope": [
+    "resources/js/pages/conformance-reports/index.tsx",
+    "resources/js/pages/conformance-reports/show.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "LR-VALIDATION-01",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "location": "resources/js/pages/conformance-reports/index.tsx:135-137,183-335; resources/js/pages/conformance-reports/show.tsx:192-228",
+      "summary": "Conditionally inserted assertive summary and field alerts can be missed or stack interruptions while focus also moves to the first invalid field.",
+      "fix": "Keep one concise validation status region mounted before submission and update it when errors arrive. Remove role=alert from field messages; they are already linked with aria-describedby and announced when the invalid field receives focus.",
+      "evidence": "Conditional role=alert on the summary and each inline error; onError also focuses the first aria-invalid control."
+    },
+    {
+      "rule": "LR-LOADING-01",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/pages/conformance-reports/index.tsx:346-354; resources/js/pages/conformance-reports/show.tsx:237-247,465-470",
+      "summary": "Create, save, and publish progress is conveyed only by changing and disabling the submit button, with no reliable status announcement for longer requests.",
+      "fix": "Add an always-rendered polite status region for pending actions and announce a concise loading message if a request exceeds two seconds; retain the existing saved confirmation.",
+      "evidence": "Progress changes the button text to Creating report, Saving, or Publishing; no pending status region is present."
+    },
+    {
+      "rule": "LR-PUBLISH-01",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/pages/conformance-reports/show.tsx:293-303,455-470",
+      "summary": "Publishing has no explicit success or error announcement, so screen-reader users may not learn whether the report was published or why publishing failed.",
+      "fix": "Keep a polite status region mounted and update it on publish success; render and announce publish errors in an accessible message without moving focus unnecessarily.",
+      "evidence": "publishForm.post has no outcome handlers, and publishForm errors are not rendered."
+    }
+  ],
+  "passed": [
+    "The saved-response confirmation uses an always-rendered role=status region."
+  ]
+}

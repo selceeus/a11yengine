@@ -1,0 +1,44 @@
+{
+  "skill": "contrast-master",
+  "scope": [
+    "resources/js/components/properties/authentication-settings.tsx",
+    "resources/js/pages/properties/edit.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "CONTRAST-001",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/js/components/properties/authentication-settings.tsx:172",
+      "summary": "Muted helper and status text is too low-contrast in the light theme, making instructions harder to read.",
+      "fix": "Darken the light-theme --muted-foreground token so text reaches at least 4.5:1 on both --card and --background; for example, #6f6f6f. Keep the dark-theme token only if it passes on its backgrounds.",
+      "evidence": "Light --muted-foreground oklch(0.54 0 0) ≈ #818181: 3.9:1 on white cards and 3.51:1 on #F3F3F3; 4.5:1 required. Repeats at helper text such as lines 185, 264, and 449.",
+      "component": "AuthenticationSettings helper and status text"
+    },
+    {
+      "rule": "NON-TEXT-CONTRAST-001",
+      "wcag": "1.4.11 AA",
+      "severity": "serious",
+      "location": "resources/js/components/properties/authentication-settings.tsx:215",
+      "summary": "Input, select, and checkbox boundaries do not contrast enough with their surrounding surfaces to identify the controls.",
+      "fix": "Adjust the light- and dark-theme --input token, or the controls’ border styles, so each necessary control boundary reaches at least 3:1 against its adjacent surface.",
+      "evidence": "Controls use border-input. Light --input oklch(0.922 0 0) ≈ #E9E9E9 measures 1.21:1 on white and 1.09:1 on #F3F3F3; dark --input oklch(0.269 0 0) ≈ #404040 measures 1.48:1 on #252525. 3:1 required.",
+      "component": "AuthenticationSettings form controls"
+    },
+    {
+      "rule": "FOCUS-001",
+      "wcag": "1.4.11 AA",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/js/components/properties/authentication-settings.tsx:459",
+      "summary": "The translucent focus ring on borderless buttons falls below the required contrast against light-theme surfaces.",
+      "fix": "Use a focus ring with at least 3:1 contrast against adjacent surfaces in both themes, such as an opaque ring or a contrasting double ring.",
+      "evidence": "The shared Button style uses focus-visible:ring-ring/50. In the light theme, the 50%-opacity ring over #F3F3F3 is approximately #929292, measuring 2.8:1; 3:1 required.",
+      "component": "AuthenticationSettings buttons"
+    }
+  ],
+  "passed": [],
+  "notes": [
+    "Theme colors were assessed from the CSS tokens; no rendered browser contrast scan was run."
+  ]
+}

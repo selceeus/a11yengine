@@ -1,0 +1,10 @@
+{
+  "skill": "contrast-master",
+  "scope": [
+    "resources/js/components/share-link-manager.tsx",
+    "resources/js/pages/shared/show.tsx",
+    "resources/js/components/ui/input.tsx",
+    "resources/css/theme.css"
+  ],
+  "findings": []
+}

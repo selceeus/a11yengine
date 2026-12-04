@@ -1,0 +1,22 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "resources/js/components/properties/authentication-settings.tsx",
+    "resources/js/pages/properties/edit.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "ARIA-ERROR-ASSOCIATION",
+      "wcag": "3.3.1 A",
+      "severity": "moderate",
+      "location": "resources/js/pages/properties/edit.tsx:82-110",
+      "summary": "Validation messages for the property name, base URL, and industry are not programmatically associated with their controls, so screen-reader users may not know which field has an error.",
+      "fix": "Give each InputError a unique id and set its control's aria-invalid={Boolean(error)} and aria-describedby={error ? 'matching-error-id' : undefined}; for Industry, apply these attributes to SelectTrigger.",
+      "evidence": "<InputError message={errors.name} />, <InputError message={errors.base_url} />, and <InputError message={errors.industry} /> have no ids or matching control references."
+    }
+  ],
+  "passed": [
+    "Authentication settings controls have accessible names and use aria-invalid/aria-describedby for their validation messages.",
+    "The tab triggers have visible names; the Radix tabs primitives provide tab roles and state relationships."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "skill": "live-region-controller",
+  "scope": [
+    "resources/js/components/share-link-manager.tsx",
+    "resources/js/pages/shared/show.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Copy confirmations take precedence over the creation message while the new URL remains visible.",
+    "Revocation confirmations take precedence over the creation message while the new URL remains visible."
+  ],
+  "notes": [
+    "Source review only; screen-reader behavior was not manually verified."
+  ]
+}

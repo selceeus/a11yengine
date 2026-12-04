@@ -1,0 +1,68 @@
+{
+  "skill": "live-region-controller",
+  "scope": [
+    "resources/js/components/properties/authentication-settings.tsx",
+    "resources/js/pages/properties/edit.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "LIVE-REGION-001",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "location": "resources/js/components/properties/authentication-settings.tsx:455-456",
+      "summary": "Test result regions are mounted only when their messages exist, so screen readers may miss the success or failure announcement.",
+      "fix": "Keep empty status and error regions mounted before the test starts, then update their text when it completes; clear them when starting another test.",
+      "evidence": "{testError && <p role=\"alert\">…</p>} and {testStatus && <p role=\"status\">…</p>}"
+    },
+    {
+      "rule": "LIVE-REGION-002",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/components/properties/authentication-settings.tsx:130-145",
+      "summary": "The asynchronous login test has no announced in-progress state, leaving users without feedback while the test and page scan run.",
+      "fix": "Set a testing state when the request starts and announce a brief message through a persistent polite status region; clear it when success or failure is announced.",
+      "evidence": "testProfile clears result messages and posts the request, but sets no pending state."
+    },
+    {
+      "rule": "LIVE-REGION-003",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/components/properties/authentication-settings.tsx:109-120",
+      "summary": "Saving an authentication profile resets the form without announcing that the save succeeded.",
+      "fix": "After a successful save, update a persistent polite status region with a short confirmation such as “Authentication profile saved.”",
+      "evidence": "The save onSuccess callback calls startNewProfile() without setting a success message."
+    },
+    {
+      "rule": "LIVE-REGION-004",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/components/properties/authentication-settings.tsx:148-159",
+      "summary": "Deleting a profile removes it and resets the form without announcing the outcome to screen-reader users.",
+      "fix": "On successful deletion, announce “Authentication profile deleted” through a persistent polite status region and move focus to an appropriate remaining profile control or heading.",
+      "evidence": "The delete onSuccess callback calls startNewProfile() without a status message."
+    },
+    {
+      "rule": "LIVE-REGION-005",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/pages/properties/edit.tsx:79-90",
+      "summary": "Property validation errors appear without focus management or a form-level announcement, so users may not learn that submission failed.",
+      "fix": "On validation failure, focus an error summary or the first invalid field and announce the failure; associate each field error with its input."
+    },
+    {
+      "rule": "LIVE-REGION-006",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/pages/properties/edit.tsx:134-137",
+      "summary": "The property save button shows a temporary saving label but no completion message is announced after the asynchronous save.",
+      "fix": "Update a persistent polite status region when saving starts and announce the result when the request completes.",
+      "evidence": "{processing ? 'Saving…' : 'Save changes'}"
+    }
+  ],
+  "notes": []
+}

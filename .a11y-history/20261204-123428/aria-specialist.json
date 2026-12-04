@@ -1,0 +1,48 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "resources/js/pages/conformance-reports/index.tsx",
+    "resources/js/pages/conformance-reports/show.tsx",
+    "resources/views/conformance-reports/pdf.blade.php",
+    "resources/js/components/app-sidebar.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "ARIA-DUPLICATE-LANDMARK-NAME",
+      "wcag": "2.4.6 AA",
+      "severity": "moderate",
+      "location": "resources/js/pages/conformance-reports/index.tsx:380",
+      "summary": "The focusable table scroll region and its enclosing section share the name Saved reports, making their distinct destinations harder to distinguish in landmark navigation.",
+      "fix": "Keep the focusable scroll region, but give it a distinct name such as Saved reports table; for example, label it from an ID added to the table caption.",
+      "evidence": "Enclosing section and role=region both use aria-labelledby=reports-heading."
+    },
+    {
+      "rule": "ARIA-DUPLICATE-LANDMARK-NAME",
+      "wcag": "2.4.6 AA",
+      "severity": "moderate",
+      "location": "resources/js/pages/conformance-reports/show.tsx:476",
+      "summary": "The focusable criteria-table region and its enclosing section share the name WCAG 2.2 conformance criteria, obscuring their different purposes in landmark navigation.",
+      "fix": "Keep the focusable scroll region, but give it a distinct name such as WCAG criteria table; for example, label it from an ID added to the table caption.",
+      "evidence": "Enclosing section and role=region both use aria-labelledby=criteria-heading."
+    },
+    {
+      "rule": "ARIA-DUPLICATE-LANDMARK-NAME",
+      "wcag": "2.4.6 AA",
+      "severity": "moderate",
+      "location": "resources/js/pages/conformance-reports/index.tsx:131",
+      "summary": "The named form and its enclosing section both appear as Create a report landmarks, so users navigating by landmarks encounter duplicate names for different destinations.",
+      "fix": "Give the form a distinct accessible name, such as New conformance report, or remove its aria-labelledby if it should not be a separate named form landmark.",
+      "evidence": "The form and enclosing section both use aria-labelledby=create-report-heading."
+    },
+    {
+      "rule": "ARIA-REPEATED-CONTROL-NAME",
+      "wcag": "2.4.6 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/pages/conformance-reports/show.tsx:204",
+      "summary": "Every criterion-edit textarea is named only Remarks, leaving users navigating among form controls without a distinct criterion-specific name.",
+      "fix": "Include the criterion number or title in each visible label, such as Remarks for WCAG {criterion.criterion} - {criterion.title}.",
+      "evidence": "The repeated Remarks label is rendered for every criterion row."
+    }
+  ]
+}

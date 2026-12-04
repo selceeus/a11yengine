@@ -1,0 +1,22 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "resources/js/pages/conformance-reports/index.tsx",
+    "resources/js/pages/conformance-reports/show.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "FOCUS-ROUTE-001",
+      "wcag": "2.4.3 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/js/pages/conformance-reports/index.tsx:103; resources/js/pages/conformance-reports/show.tsx:300,315,455",
+      "summary": "After Inertia navigation or publishing replaces page content, focus is not moved to a surviving target, so keyboard users can lose their place.",
+      "fix": "Manage focus after Inertia page updates by focusing the new page h1 with a ref and tabIndex={-1}; after publishing, focus a surviving heading or status target when the publish button is removed.",
+      "evidence": "Report links and the publish form navigate without focus handling; the show-page h1 has no focus ref or tabIndex, and the publish button is conditional on canPublish."
+    }
+  ],
+  "notes": [
+    "Static source review only; browser keyboard interaction was not tested."
+  ]
+}

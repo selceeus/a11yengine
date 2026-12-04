@@ -1,0 +1,29 @@
+{
+  "skill": "tables-data-specialist",
+  "scope": [
+    "resources/js/pages/conformance-reports/index.tsx",
+    "resources/js/pages/conformance-reports/show.tsx",
+    "resources/views/conformance-reports/pdf.blade.php"
+  ],
+  "findings": [
+    {
+      "rule": "TABLE-RESPONSIVE-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "high",
+      "location": "resources/js/pages/conformance-reports/index.tsx:378-385; resources/js/pages/conformance-reports/show.tsx:476-482",
+      "summary": "The horizontally scrollable report tables have no authored visual cue that additional columns extend beyond the viewport.",
+      "fix": "Add a visible, persistent hint such as Scroll horizontally to view all columns near each table, or another clear visual overflow indicator.",
+      "evidence": "Both wrappers use overflow-x-auto and focusable regions around tables with min-width classes, but provide no visible scroll hint."
+    }
+  ],
+  "passed": [
+    "Listing and WCAG matrix tables have captions, column headers with scope=col, and data row headers with scope=row.",
+    "The listing table's empty state spans all five columns.",
+    "The WCAG matrix provides keyboard-focusable horizontal scrolling; its conformance and remarks controls have labels, and validation errors are linked to their controls.",
+    "The PDF table has a caption, column and row headers with explicit scope, and full-width table styling."
+  ],
+  "notes": [
+    "Responsive browser behavior does not apply to the PDF output."
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "skill": "forms-specialist",
+  "scope": [
+    "resources/js/pages/conformance-reports/index.tsx",
+    "resources/js/pages/conformance-reports/show.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "FORMS-REQ-01",
+      "wcag": "3.3.2 A",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "resources/js/pages/conformance-reports/index.tsx:146-147",
+      "summary": "Required fields in the create form have no visible indication, so sighted users may not know which inputs must be completed.",
+      "fix": "Add visible Required text to the labels for Property, Product or service name, Evaluation date, and Evaluation methods; retain each control's native required attribute.",
+      "evidence": "The four required controls have labels, but none identifies the field as required."
+    },
+    {
+      "rule": "FORMS-REQ-01",
+      "wcag": "3.3.2 A",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "resources/js/pages/conformance-reports/show.tsx:156-159",
+      "summary": "The required conformance select has no visible indication, so sighted users may not know a response is required.",
+      "fix": "Add a visible required indicator to the conformance field or its column instruction, while retaining the select's native required attribute.",
+      "evidence": "The conformance label is screen-reader-only and does not indicate required status."
+    }
+  ],
+  "passed": [
+    "Create-form controls have programmatically associated labels.",
+    "Criterion-edit controls have programmatically associated labels.",
+    "Validation messages are linked to invalid controls, which receive aria-invalid.",
+    "Both forms move focus to the first invalid control after a server validation error.",
+    "Evaluation-method helper text is programmatically associated with its textarea."
+  ],
+  "notes": [
+    "Static source review only; keyboard and screen-reader behavior was not runtime-tested."
+  ]
+}

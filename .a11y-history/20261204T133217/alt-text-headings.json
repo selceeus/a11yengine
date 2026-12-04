@@ -1,0 +1,12 @@
+{
+  "skill": "alt-text-headings",
+  "scope": [
+    "resources/js/pages/shared/show.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Governance and conformance document titles include report-specific context.",
+    "The page-level footer is outside main.",
+    "Audit, governance, conformance, password-required, and unavailable states each have one H1; report headings follow a sequential hierarchy."
+  ]
+}

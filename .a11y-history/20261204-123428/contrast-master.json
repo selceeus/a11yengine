@@ -1,0 +1,30 @@
+{
+  "skill": "contrast-master",
+  "scope": [
+    "resources/js/pages/conformance-reports/index.tsx",
+    "resources/js/pages/conformance-reports/show.tsx",
+    "resources/views/conformance-reports/pdf.blade.php"
+  ],
+  "findings": [
+    {
+      "rule": "CONTRAST-001",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/js/pages/conformance-reports/index.tsx:138",
+      "summary": "Validation error text fails normal-text contrast on the light page background.",
+      "fix": "Darken the light-theme destructive color to at least 4.5:1 against #F3F3F3 (for example, #d0000a); keep the dark-theme value independently verified.",
+      "evidence": "text-destructive resolves to #e7000b against #F3F3F3: 4.30:1, below 4.5:1; the same style appears on validation messages in both pages.",
+      "component": "Conformance report validation messages"
+    }
+  ],
+  "passed": [
+    "Muted foreground text on the light page background: 4.53:1.",
+    "Dark-theme muted and destructive text colors meet 4.5:1 on the dark page background.",
+    "Configured light and dark focus-ring colors contrast against their page backgrounds.",
+    "PDF body, subtitle, and table text colors meet 4.5:1 on white."
+  ],
+  "notes": [
+    "Status and conformance states use visible text labels; no color-only status cue was found.",
+    "The export template uses a light print style and defines no dark-mode variant."
+  ]
+}

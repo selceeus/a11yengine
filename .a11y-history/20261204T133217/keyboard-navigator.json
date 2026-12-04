@@ -1,0 +1,18 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "resources/js/components/share-link-manager.tsx",
+    "resources/js/pages/shared/show.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Share URL creation announces availability and moves focus to the URL field.",
+    "Dismissal returns focus to the create button.",
+    "Revocation status takes precedence in the live region and focus returns to the Existing links heading.",
+    "Validation focus follows DOM order.",
+    "Password success announces “Report unlocked” and focuses the report h1, which is programmatically focusable and has a visible focus style."
+  ],
+  "notes": [
+    "Static review only; runtime keyboard behavior was not verified."
+  ]
+}
