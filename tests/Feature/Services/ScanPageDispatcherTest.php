@@ -8,15 +8,19 @@ use App\Jobs\RunInteractiveAuditJob;
 use App\Jobs\RunKeyboardAuditJob;
 use App\Jobs\RunLighthouseScanJob;
 use App\Models\Agency;
+use App\Models\Finding;
+use App\Models\Issue;
 use App\Models\Organization;
 use App\Models\Property;
 use App\Models\Scan;
+use App\Models\ScanJourney;
 use App\Models\ScanPage;
 use App\Models\User;
 use App\Services\ScanPageDispatcher;
 use Illuminate\Bus\PendingBatch;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 // ─── Setup ───────────────────────────────────────────────────────────────────
 
@@ -264,6 +268,156 @@ it('sets pages_discovered on the scan to the total number of pages including err
     ]);
 
     expect($this->scan->fresh()->pages_discovered)->toBe(3);
+});
+
+it('preserves separate findings and audit results for journey states at the same URL', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    config([
+        'lighthouse.enabled' => true,
+        'screen_reader.enabled' => true,
+        'content.enabled' => true,
+        'keyboard.enabled' => true,
+        'interactive.enabled' => true,
+    ]);
+
+    $keys = [(string) Str::uuid(), (string) Str::uuid()];
+    $violation = fn (string $id): array => [
+        'id' => $id,
+        'impact' => 'serious',
+        'nodes' => [['target' => ['#form'], 'failureSummary' => 'Fix the form.']],
+    ];
+    $result = fn (int $index): array => [
+        'url' => 'https://example.com/form',
+        'journeyStep' => ['key' => $keys[$index], 'position' => $index, 'label' => $index === 0 ? 'Before submission' : 'Validation errors'],
+        'violations' => [$violation('label')],
+        'screenReaderViolations' => [$violation('sr-form')],
+        'contentViolations' => [$violation('content-form')],
+        'keyboardViolations' => [$violation('keyboard-form')],
+        'interactiveViolations' => [$violation('int-form')],
+        'visibleText' => "State {$index}",
+    ];
+
+    $this->dispatcher->dispatch($this->scan, [$result(0), $result(1)]);
+
+    $pages = ScanPage::query()->where('scan_id', $this->scan->id)->orderBy('journey_step_position')->get();
+    $findings = Finding::query()->where('scan_id', $this->scan->id)->get();
+
+    expect($pages)->toHaveCount(2)
+        ->and($pages->pluck('journey_step_label')->all())->toBe(['Before submission', 'Validation errors'])
+        ->and($pages->pluck('visible_text')->all())->toBe(['State 0', 'State 1'])
+        ->and($pages->every(fn (ScanPage $page) => $page->status === ScanPageStatus::Scanned
+            && $page->violations_count === 1
+            && $page->screen_reader_completed
+            && $page->content_completed
+            && $page->keyboard_completed
+            && $page->interactive_completed
+            && $page->lighthouse_completed === null))->toBeTrue()
+        ->and($findings)->toHaveCount(10)
+        ->and($findings->groupBy('scan_page_id')->map->count()->sortKeys()->all())->toBe([$pages[0]->id => 5, $pages[1]->id => 5])
+        ->and($findings->where('rule_key', 'label')->pluck('fingerprint')->unique())->toHaveCount(2)
+        ->and($findings->every(fn (Finding $finding) => $finding->computeFingerprint() === $finding->fingerprint))->toBeTrue()
+        ->and(Issue::query()->where('rule_key', 'label')->sole()->occurrence_count)->toBe(1)
+        ->and($this->scan->fresh()->pages_scanned)->toBe(2)
+        ->and($this->scan->fresh()->total_violations)->toBe(2);
+
+    $secondScan = Scan::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->create(['scan_journey_id' => $journey->id]);
+    $reordered = [$result(1), $result(0)];
+    $reordered[0]['journeyStep']['position'] = 0;
+    $reordered[1]['journeyStep']['position'] = 1;
+    $reordered[1]['journeyStep']['label'] = 'Renamed step';
+
+    $this->dispatcher->dispatch($secondScan, $reordered);
+
+    $fingerprintsByStep = fn (Scan $scan) => Finding::query()
+        ->where('scan_id', $scan->id)
+        ->where('rule_key', 'label')
+        ->with('scanPage')
+        ->get()
+        ->mapWithKeys(fn (Finding $finding) => [$finding->scanPage->journey_step_key => $finding->fingerprint])
+        ->sortKeys()
+        ->all();
+
+    expect($fingerprintsByStep($secondScan))->toBe($fingerprintsByStep($this->scan))
+        ->and(Issue::query()->where('rule_key', 'label')->sole()->occurrence_count)->toBe(2);
+});
+
+it('keeps failed and successful journey states separate at the same URL', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    config(['lighthouse.enabled' => false]);
+
+    $this->dispatcher->dispatch($this->scan, [
+        [
+            'url' => 'https://example.com/form',
+            'violations' => [],
+            'error' => true,
+            'journeyStep' => ['key' => (string) Str::uuid(), 'position' => 0, 'label' => 'Failed state'],
+        ],
+        [
+            'url' => 'https://example.com/form',
+            'violations' => [],
+            'journeyStep' => ['key' => (string) Str::uuid(), 'position' => 1, 'label' => 'Successful state'],
+        ],
+    ]);
+
+    $pages = ScanPage::query()->where('scan_id', $this->scan->id)->orderBy('journey_step_position')->get();
+    expect($pages)->toHaveCount(2)
+        ->and($pages[0]->status)->toBe(ScanPageStatus::Failed)
+        ->and($pages[1]->status)->toBe(ScanPageStatus::Scanned)
+        ->and($this->scan->fresh()->pages_scanned)->toBe(1);
+});
+
+it('does not dispatch URL-only Lighthouse audits for captured journey states', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    config(['lighthouse.enabled' => true]);
+    Bus::fake();
+
+    $this->dispatcher->dispatch($this->scan, [[
+        'url' => 'https://example.com/form',
+        'violations' => [],
+        'journeyStep' => ['key' => (string) Str::uuid(), 'position' => 0, 'label' => 'Form'],
+    ]]);
+
+    Bus::assertBatched(fn (PendingBatch $batch) => $batch->jobs->doesntContain(fn ($job) => $job instanceof RunLighthouseScanJob));
+    expect(ScanPage::query()->where('scan_id', $this->scan->id)->sole()->lighthouse_completed)->toBeNull();
+});
+
+it('rejects duplicate or incomplete journey state metadata before creating pages', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    $state = [
+        'url' => 'https://example.com/form',
+        'violations' => [],
+        'journeyStep' => ['key' => (string) Str::uuid(), 'position' => 0, 'label' => 'Form'],
+    ];
+
+    expect(fn () => $this->dispatcher->dispatch($this->scan, [$state, $state]))
+        ->toThrow(UnexpectedValueException::class, 'same journey state');
+    expect(fn () => $this->dispatcher->dispatch($this->scan, [$state, ['url' => $state['url'], 'violations' => []]]))
+        ->toThrow(UnexpectedValueException::class, 'without its step metadata');
+    expect(ScanPage::query()->where('scan_id', $this->scan->id)->count())->toBe(0);
 });
 
 // ─── Idempotency guard ───────────────────────────────────────────────────────

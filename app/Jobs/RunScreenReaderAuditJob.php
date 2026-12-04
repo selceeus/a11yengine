@@ -33,6 +33,8 @@ class RunScreenReaderAuditJob implements ShouldQueue
      */
     public array $backoff = [15];
 
+    public ?int $scanPageId = null;
+
     /**
      * @param  array<int, array{id: string, impact: string|null, description?: string, helpUrl?: string, tags?: list<string>, nodes: list<array{target: list<string>, html?: string, failureSummary?: string}>}>  $violations
      */
@@ -40,7 +42,10 @@ class RunScreenReaderAuditJob implements ShouldQueue
         public Scan $scan,
         public string $pageUrl,
         public array $violations,
-    ) {}
+        ?int $scanPageId = null,
+    ) {
+        $this->scanPageId = $scanPageId;
+    }
 
     /**
      * Execute the job.
@@ -54,8 +59,10 @@ class RunScreenReaderAuditJob implements ShouldQueue
      */
     public function handle(ProcessHtmlScan $processor): void
     {
+        $scanPage = ScanPage::findForScanResult($this->scan, $this->pageUrl, $this->scanPageId);
+
         try {
-            $processor->handle($this->scan, ['url' => $this->pageUrl, 'violations' => $this->violations], updateScanPage: false);
+            $processor->handle($this->scan, ['url' => $this->pageUrl, 'violations' => $this->violations], updateScanPage: false, scanPage: $scanPage);
         } catch (Throwable $e) {
             Log::warning('Screen reader audit failed', [
                 'url' => $this->pageUrl,
@@ -64,11 +71,7 @@ class RunScreenReaderAuditJob implements ShouldQueue
             ]);
         }
 
-        ScanPage::withoutGlobalScopes()
-            ->where('scan_id', $this->scan->id)
-            ->where('url', $this->pageUrl)
-            ->first()
-            ?->update(['screen_reader_completed' => true]);
+        $scanPage?->update(['screen_reader_completed' => true]);
     }
 
     /**
@@ -83,8 +86,7 @@ class RunScreenReaderAuditJob implements ShouldQueue
         ]);
 
         ScanPage::withoutGlobalScopes()
-            ->where('scan_id', $this->scan->id)
-            ->where('url', $this->pageUrl)
+            ->forScanResult($this->scan, $this->pageUrl, $this->scanPageId)
             ->first()
             ?->update(['screen_reader_completed' => true]);
     }

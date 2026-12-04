@@ -34,6 +34,8 @@ class RunAxeScanPageJob implements ShouldQueue
      */
     public array $backoff = [10, 30];
 
+    public ?int $scanPageId = null;
+
     /**
      * @param  array<int, mixed>  $violations
      */
@@ -41,7 +43,10 @@ class RunAxeScanPageJob implements ShouldQueue
         public Scan $scan,
         public string $url,
         public array $violations,
-    ) {}
+        ?int $scanPageId = null,
+    ) {
+        $this->scanPageId = $scanPageId;
+    }
 
     /**
      * Execute the job.
@@ -52,10 +57,11 @@ class RunAxeScanPageJob implements ShouldQueue
      */
     public function handle(ProcessHtmlScan $processHtmlScan): void
     {
-        $processHtmlScan->handle($this->scan, [
-            'url' => $this->url,
-            'violations' => $this->violations,
-        ]);
+        $processHtmlScan->handle(
+            $this->scan,
+            ['url' => $this->url, 'violations' => $this->violations],
+            scanPage: ScanPage::findForScanResult($this->scan, $this->url, $this->scanPageId),
+        );
 
         $scannedCount = ScanPage::withoutGlobalScopes()
             ->where('scan_id', $this->scan->id)
@@ -90,8 +96,7 @@ class RunAxeScanPageJob implements ShouldQueue
     public function failed(Throwable $e): void
     {
         ScanPage::withoutGlobalScopes()
-            ->where('scan_id', $this->scan->id)
-            ->where('url', $this->url)
+            ->forScanResult($this->scan, $this->url, $this->scanPageId)
             ->where('status', ScanPageStatus::Pending)
             ->update(['status' => ScanPageStatus::Failed, 'axe_completed' => true]);
     }

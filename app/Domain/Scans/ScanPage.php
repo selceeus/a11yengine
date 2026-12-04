@@ -13,7 +13,7 @@ class ScanPage
         $scan = $this->resolveScan($scan);
 
         return ScanPageModel::withoutGlobalScopes()->updateOrCreate(
-            ['agency_id' => $scan->agency_id, 'scan_id' => $scan->id, 'url' => $url],
+            ['agency_id' => $scan->agency_id, 'scan_id' => $scan->id, 'url' => $url, 'journey_step_key' => null],
             ['violations_count' => $violationsCount, 'status' => ScanPageStatus::Scanned, 'axe_completed' => true],
         );
     }
@@ -23,7 +23,7 @@ class ScanPage
         $scan = $this->resolveScan($scan);
 
         return ScanPageModel::withoutGlobalScopes()->updateOrCreate(
-            ['agency_id' => $scan->agency_id, 'scan_id' => $scan->id, 'url' => $url],
+            ['agency_id' => $scan->agency_id, 'scan_id' => $scan->id, 'url' => $url, 'journey_step_key' => null],
             ['violations_count' => 0, 'status' => ScanPageStatus::Failed, 'axe_completed' => true],
         );
     }

@@ -17,6 +17,7 @@ use App\Models\Scan as ScanModel;
 use App\Models\ScanPage as ScanPageModel;
 use Illuminate\Bus\Batch;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Str;
 
 class ScanPageDispatcher
 {
@@ -32,6 +33,7 @@ class ScanPageDispatcher
      */
     public function dispatch(ScanModel $scan, array $pageResults): void
     {
+        $journeySteps = $this->journeySteps($scan, $pageResults);
         $lighthouseEnabled = config('lighthouse.enabled', true);
         $screenReaderEnabled = config('screen_reader.enabled', true);
         $contentEnabled = config('content.enabled', true);
@@ -40,15 +42,33 @@ class ScanPageDispatcher
         $jobs = [];
         $scan->update(['pages_discovered' => count($pageResults)]);
 
-        foreach ($pageResults as $pageResult) {
+        foreach ($pageResults as $index => $pageResult) {
+            $journeyStep = $journeySteps[$index] ?? null;
+            $identity = [
+                'agency_id' => $scan->agency_id,
+                'scan_id' => $scan->id,
+                'journey_step_key' => $journeyStep['key'] ?? null,
+            ];
+            if ($journeyStep === null) {
+                $identity['url'] = $pageResult['url'];
+            }
+
+            $pageAttributes = [
+                'url' => $pageResult['url'],
+                'journey_step_position' => $journeyStep['position'] ?? null,
+                'journey_step_label' => $journeyStep['label'] ?? null,
+            ];
+            // Lighthouse opens a fresh browser and cannot reproduce an audited journey state.
+            $runLighthouse = $lighthouseEnabled && $journeyStep === null;
+
             if ($pageResult['error'] ?? false) {
                 ScanPageModel::withoutGlobalScopes()->updateOrCreate(
-                    ['agency_id' => $scan->agency_id, 'scan_id' => $scan->id, 'url' => $pageResult['url']],
-                    [
+                    $identity,
+                    $pageAttributes + [
                         'violations_count' => 0,
                         'status' => ScanPageStatus::Failed,
                         'axe_completed' => true,
-                        'lighthouse_completed' => $lighthouseEnabled ? true : null,
+                        'lighthouse_completed' => $runLighthouse ? true : null,
                         'screen_reader_completed' => $screenReaderEnabled ? true : null,
                         'content_completed' => $contentEnabled ? true : null,
                         'keyboard_completed' => $keyboardEnabled ? true : null,
@@ -59,13 +79,13 @@ class ScanPageDispatcher
                 continue;
             }
 
-            ScanPageModel::withoutGlobalScopes()->updateOrCreate(
-                ['agency_id' => $scan->agency_id, 'scan_id' => $scan->id, 'url' => $pageResult['url']],
-                [
+            $scanPage = ScanPageModel::withoutGlobalScopes()->updateOrCreate(
+                $identity,
+                $pageAttributes + [
                     'violations_count' => 0,
                     'status' => ScanPageStatus::Pending,
                     'axe_completed' => false,
-                    'lighthouse_completed' => $lighthouseEnabled ? false : null,
+                    'lighthouse_completed' => $runLighthouse ? false : null,
                     'screen_reader_completed' => $screenReaderEnabled ? false : null,
                     'content_completed' => $contentEnabled ? false : null,
                     'keyboard_completed' => $keyboardEnabled ? false : null,
@@ -73,27 +93,27 @@ class ScanPageDispatcher
                 ],
             );
 
-            $jobs[] = new RunAxeScanPageJob($scan, $pageResult['url'], $pageResult['violations']);
+            $jobs[] = new RunAxeScanPageJob($scan, $pageResult['url'], $pageResult['violations'], $scanPage->id);
 
-            if ($lighthouseEnabled) {
+            if ($runLighthouse) {
                 $jobs[] = new RunLighthouseScanJob($scan, $pageResult['url'], 'mobile');
                 $jobs[] = new RunLighthouseScanJob($scan, $pageResult['url'], 'desktop');
             }
 
             if ($screenReaderEnabled) {
-                $jobs[] = new RunScreenReaderAuditJob($scan, $pageResult['url'], $pageResult['screenReaderViolations'] ?? []);
+                $jobs[] = new RunScreenReaderAuditJob($scan, $pageResult['url'], $pageResult['screenReaderViolations'] ?? [], $scanPage->id);
             }
 
             if ($contentEnabled) {
-                $jobs[] = new RunContentAuditJob($scan, $pageResult['url'], $pageResult['contentViolations'] ?? [], $pageResult['visibleText'] ?? '');
+                $jobs[] = new RunContentAuditJob($scan, $pageResult['url'], $pageResult['contentViolations'] ?? [], $pageResult['visibleText'] ?? '', $scanPage->id);
             }
 
             if ($keyboardEnabled) {
-                $jobs[] = new RunKeyboardAuditJob($scan, $pageResult['url'], $pageResult['keyboardViolations'] ?? []);
+                $jobs[] = new RunKeyboardAuditJob($scan, $pageResult['url'], $pageResult['keyboardViolations'] ?? [], $scanPage->id);
             }
 
             if ($interactiveEnabled) {
-                $jobs[] = new RunInteractiveAuditJob($scan, $pageResult['url'], $pageResult['interactiveViolations'] ?? []);
+                $jobs[] = new RunInteractiveAuditJob($scan, $pageResult['url'], $pageResult['interactiveViolations'] ?? [], $scanPage->id);
             }
         }
 
@@ -129,5 +149,55 @@ class ScanPageDispatcher
                 event(new \App\Events\ScanCompleted($scan->fresh() ?? $scan));
             })
             ->dispatch();
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $pageResults
+     * @return array<int, array{key: string, position: int, label: string}>
+     */
+    private function journeySteps(ScanModel $scan, array $pageResults): array
+    {
+        $steps = [];
+        $keys = [];
+
+        foreach ($pageResults as $index => $pageResult) {
+            if (! array_key_exists('journeyStep', $pageResult)) {
+                continue;
+            }
+
+            $step = $pageResult['journeyStep'];
+            if (
+                $scan->scan_journey_id === null
+                || ! is_array($step)
+                || ! is_string($step['key'] ?? null)
+                || ! Str::isUuid($step['key'])
+                || ! is_int($step['position'] ?? null)
+                || $step['position'] < 0
+                || $step['position'] > 65535
+                || ! is_string($step['label'] ?? null)
+                || trim($step['label']) === ''
+                || mb_strlen($step['label']) > 255
+            ) {
+                throw new \UnexpectedValueException('The crawler returned invalid journey state metadata.');
+            }
+
+            $step['key'] = strtolower($step['key']);
+            if (isset($keys[$step['key']])) {
+                throw new \UnexpectedValueException('The crawler returned the same journey state more than once.');
+            }
+
+            $keys[$step['key']] = true;
+            $steps[$index] = [
+                'key' => $step['key'],
+                'position' => $step['position'],
+                'label' => $step['label'],
+            ];
+        }
+
+        if ($steps !== [] && count($steps) !== count($pageResults)) {
+            throw new \UnexpectedValueException('The crawler returned a journey state without its step metadata.');
+        }
+
+        return $steps;
     }
 }

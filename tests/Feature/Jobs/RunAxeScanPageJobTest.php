@@ -10,6 +10,7 @@ use App\Models\Scan;
 use App\Models\ScanPage;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 // ─── Setup ───────────────────────────────────────────────────────────────────
 
@@ -108,4 +109,33 @@ it('does not overwrite a Scanned page when failed() is called', function (): voi
 
     expect($this->stub->fresh()->status)->toBe(ScanPageStatus::Scanned)
         ->and($this->stub->fresh()->violations_count)->toBe(5);
+});
+
+it('marks only the targeted state failed when two pages have the same URL', function (): void {
+    $other = ScanPage::withoutGlobalScopes()->create([
+        'agency_id' => $this->agency->id,
+        'scan_id' => $this->scan->id,
+        'url' => $this->pageUrl,
+        'journey_step_key' => (string) Str::uuid(),
+        'journey_step_position' => 1,
+        'journey_step_label' => 'Validation errors',
+        'status' => ScanPageStatus::Pending,
+    ]);
+
+    (new RunAxeScanPageJob($this->scan, $this->pageUrl, [], $other->id))
+        ->failed(new RuntimeException('Axe processing error'));
+
+    expect($other->fresh()->status)->toBe(ScanPageStatus::Failed)
+        ->and($this->stub->fresh()->status)->toBe(ScanPageStatus::Pending);
+});
+
+it('can restore queued jobs created before page IDs were added', function (): void {
+    $job = new RunAxeScanPageJob($this->scan, $this->pageUrl, []);
+    unset($job->scanPageId);
+
+    $restored = unserialize(serialize($job));
+    $restored->handle(app(ProcessHtmlScan::class));
+
+    expect($restored->scanPageId)->toBeNull()
+        ->and($this->stub->fresh()->status)->toBe(ScanPageStatus::Scanned);
 });

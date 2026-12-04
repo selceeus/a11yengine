@@ -16,6 +16,7 @@ class Finding extends Model
         'agency_id',
         'issue_id',
         'scan_id',
+        'scan_page_id',
         'property_id',
         'rule_key',
         'fingerprint',
@@ -43,9 +44,44 @@ class Finding extends Model
 
     public function computeFingerprint(): string
     {
-        return sha1(
-            $this->rule_key.'|'.($this->element_identifier ?? '').'|'.$this->page_url
+        $page = $this->scan_page_id === null
+            ? null
+            : ScanPage::withoutGlobalScopes()
+                ->where('scan_id', $this->scan_id)
+                ->where('url', $this->page_url)
+                ->findOrFail($this->scan_page_id);
+
+        $journeyId = $page?->journey_step_key === null
+            ? null
+            : Scan::withoutGlobalScopes()->findOrFail($this->scan_id)->scan_journey_id;
+
+        return self::fingerprintFor(
+            $this->rule_key,
+            $this->element_identifier,
+            $this->page_url,
+            $journeyId,
+            $page?->journey_step_key,
         );
+    }
+
+    public static function fingerprintFor(
+        string $ruleKey,
+        ?string $elementIdentifier,
+        string $pageUrl,
+        ?int $journeyId = null,
+        ?string $journeyStepKey = null,
+    ): string {
+        $source = $ruleKey.'|'.($elementIdentifier ?? '').'|'.$pageUrl;
+
+        if ($journeyStepKey !== null) {
+            if ($journeyId === null) {
+                throw new \LogicException('A journey state must belong to a journey scan.');
+            }
+
+            $source .= '|journey:'.$journeyId.'|step:'.$journeyStepKey;
+        }
+
+        return sha1($source);
     }
 
     protected function casts(): array
@@ -65,6 +101,11 @@ class Finding extends Model
     public function scan(): BelongsTo
     {
         return $this->belongsTo(Scan::class);
+    }
+
+    public function scanPage(): BelongsTo
+    {
+        return $this->belongsTo(ScanPage::class);
     }
 
     public function property(): BelongsTo
