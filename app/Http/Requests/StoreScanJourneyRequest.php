@@ -2,26 +2,18 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Models\Property;
 use Illuminate\Validation\Validator;
 
-class StoreScanJourneyRequest extends FormRequest
+class StoreScanJourneyRequest extends ScanJourneyRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     public function rules(): array
     {
-        return [
+        return array_merge([
             'name' => ['required', 'string', 'max:255'],
             'property_id' => ['required', 'integer', 'exists:properties,id'],
             'description' => ['sometimes', 'nullable', 'string'],
-            'steps' => ['required', 'array', 'min:1'],
-            'steps.*.label' => ['required', 'string', 'max:255'],
-            'steps.*.url' => ['required', 'url', 'max:2048'],
-        ];
+        ], $this->stepRules('required'));
     }
 
     public function after(): array
@@ -34,6 +26,11 @@ class StoreScanJourneyRequest extends FormRequest
                         $validator->errors()->add('property_id', 'You do not have permission to create journeys for this property.');
                     }
                 }
+
+                $property = $validator->errors()->has('property_id')
+                    ? null
+                    : Property::query()->find($this->input('property_id'));
+                $this->validateActionSteps($validator, $property);
             },
         ];
     }

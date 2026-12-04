@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityLogEvent;
+use App\Enums\ScanJourneyAction;
 use App\Http\Requests\StoreScanJourneyRequest;
 use App\Http\Requests\UpdateScanJourneyRequest;
 use App\Models\Agency;
 use App\Models\ScanJourney;
+use App\Models\ScanJourneyStep;
 use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -54,21 +56,23 @@ class ScanJourneyController extends Controller
     {
         $validated = $request->validated();
 
-        $journey = DB::transaction(function () use ($validated): ScanJourney {
+        $journey = DB::transaction(function () use ($request, $validated): ScanJourney {
+            $hasActions = $this->hasActions($validated['steps']);
+            if ($hasActions) {
+                abort_unless($request->user()->canManageProperty((int) $validated['property_id']), 403);
+            }
+
             $journey = ScanJourney::create([
                 'agency_id' => $this->agency->id,
                 'organization_id' => $this->agency->properties()->findOrFail($validated['property_id'])->organization_id,
                 'property_id' => $validated['property_id'],
                 'name' => $validated['name'],
                 'description' => $validated['description'] ?? null,
+                'actions_acknowledged_at' => $hasActions ? now() : null,
             ]);
 
             foreach ($validated['steps'] as $index => $step) {
-                $journey->steps()->create([
-                    'position' => $index,
-                    'label' => $step['label'],
-                    'url' => $step['url'],
-                ]);
+                $journey->steps()->create($this->stepAttributes($step, $index));
             }
 
             return $journey;
@@ -100,24 +104,32 @@ class ScanJourneyController extends Controller
 
         $validated = $request->validated();
 
-        $scanJourney = DB::transaction(function () use ($validated, $scanJourney): ScanJourney {
+        $scanJourney = DB::transaction(function () use ($request, $validated, $scanJourney): ScanJourney {
             $scanJourney = ScanJourney::query()->lockForUpdate()->findOrFail($scanJourney->id);
-            $scanJourney->update([
+            $attributes = [
                 'name' => $validated['name'] ?? $scanJourney->name,
                 'description' => array_key_exists('description', $validated) ? $validated['description'] : $scanJourney->description,
-            ]);
+            ];
 
             if (isset($validated['steps'])) {
                 $existingSteps = $scanJourney->steps()->lockForUpdate()->get()->keyBy('id');
+                $hadActions = $existingSteps->contains(fn (ScanJourneyStep $step): bool => $step->action !== ScanJourneyAction::Visit);
+                $hasActions = $this->hasActions($validated['steps']);
+                if ($hadActions || $hasActions) {
+                    abort_unless($request->user()->canManageProperty($scanJourney->property_id), 403);
+                }
+
+                if ($hadActions && collect($validated['steps'])->contains(fn (array $step): bool => ! array_key_exists('action', $step))) {
+                    throw ValidationException::withMessages([
+                        'steps' => 'Reload this journey in the current editor before changing its actions.',
+                    ]);
+                }
+
+                $attributes['actions_acknowledged_at'] = $hasActions ? now() : null;
                 $retainedIds = [];
+                $hasAuditedStep = false;
 
                 foreach ($validated['steps'] as $index => $step) {
-                    $attributes = [
-                        'position' => $index,
-                        'label' => $step['label'],
-                        'url' => $step['url'],
-                    ];
-
                     if (isset($step['id'])) {
                         $journeyStep = $existingSteps->get($step['id']);
                         if ($journeyStep === null) {
@@ -126,16 +138,27 @@ class ScanJourneyController extends Controller
                             ]);
                         }
 
-                        $journeyStep->update($attributes);
+                        $stepAttributes = $this->stepAttributes($step, $index, $journeyStep);
+                        $journeyStep->update($stepAttributes);
                     } else {
-                        $journeyStep = $scanJourney->steps()->create($attributes);
+                        $stepAttributes = $this->stepAttributes($step, $index);
+                        $journeyStep = $scanJourney->steps()->create($stepAttributes);
                     }
 
+                    $hasAuditedStep = $hasAuditedStep || (bool) $stepAttributes['audit_after'];
                     $retainedIds[] = $journeyStep->id;
+                }
+
+                if ($hasActions && ! $hasAuditedStep) {
+                    throw ValidationException::withMessages([
+                        'steps' => 'At least one journey step must be audited.',
+                    ]);
                 }
 
                 $scanJourney->steps()->whereNotIn('id', $retainedIds)->delete();
             }
+
+            $scanJourney->update($attributes);
 
             return $scanJourney;
         });
@@ -143,6 +166,58 @@ class ScanJourneyController extends Controller
         ActivityLogger::log(ActivityLogEvent::JourneyUpdated, $scanJourney, $scanJourney->name);
 
         return redirect()->route('journeys.index');
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $steps
+     */
+    private function hasActions(array $steps): bool
+    {
+        return collect($steps)->contains(
+            fn (array $step): bool => ($step['action'] ?? ScanJourneyAction::Visit->value) !== ScanJourneyAction::Visit->value,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $step
+     * @return array<string, mixed>
+     */
+    private function stepAttributes(array $step, int $index, ?ScanJourneyStep $existing = null): array
+    {
+        $action = ScanJourneyAction::from($step['action'] ?? ScanJourneyAction::Visit->value);
+        $sameAction = $existing?->action === $action;
+        $needsValue = in_array($action, [
+            ScanJourneyAction::Fill,
+            ScanJourneyAction::Select,
+            ScanJourneyAction::Check,
+            ScanJourneyAction::Press,
+        ], true);
+        $value = $step['value'] ?? null;
+
+        if ($needsValue && $value === null && $sameAction && ! ($step['clear_value'] ?? false)) {
+            $value = $existing->value;
+        }
+        if ($action === ScanJourneyAction::Fill && (($step['clear_value'] ?? false) || $value === null)) {
+            $value = '';
+        }
+        if ($action === ScanJourneyAction::Check && $value === null) {
+            $value = 'true';
+        }
+        if (in_array($action, [ScanJourneyAction::Select, ScanJourneyAction::Press], true) && blank($value)) {
+            throw ValidationException::withMessages(["steps.{$index}.value" => 'This action requires a value.']);
+        }
+
+        return [
+            'position' => $index,
+            'label' => $step['label'],
+            'action' => $action,
+            'url' => $action === ScanJourneyAction::Visit ? $step['url'] : null,
+            'selector' => $action === ScanJourneyAction::Visit ? null : $step['selector'],
+            'value' => $needsValue ? $value : null,
+            'is_sensitive' => $needsValue ? ($step['is_sensitive'] ?? ($sameAction ? $existing->is_sensitive : false)) : false,
+            'audit_after' => $step['audit_after'] ?? ($sameAction ? $existing->audit_after : true),
+            'timeout_ms' => $step['timeout_ms'] ?? ($sameAction ? $existing->timeout_ms : 10000),
+        ];
     }
 
     public function destroy(ScanJourney $scanJourney): RedirectResponse

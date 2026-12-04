@@ -178,7 +178,7 @@ class CrawlerRunner
         return str_replace($secrets, '[REDACTED]', $output);
     }
 
-    private function sameOrigin(string $url, string $propertyUrl): bool
+    public function sameOrigin(string $url, string $propertyUrl): bool
     {
         $urlParts = parse_url($url);
         $propertyParts = parse_url($propertyUrl);

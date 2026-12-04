@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\ScanJourneyController;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Telescope\IncomingEntry;
@@ -22,6 +23,15 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         $isLocal = $this->app->environment('local');
 
         Telescope::filter(function (IncomingEntry $entry) use ($isLocal) {
+            if ($entry->isRequest() && in_array($entry->content['controller_action'] ?? null, [
+                ScanJourneyController::class.'@store',
+                ScanJourneyController::class.'@update',
+            ], true)) {
+                $entry->content['payload'] = '[REDACTED]';
+                $entry->content['session'] = '[REDACTED]';
+                $entry->content['uri'] = explode('?', $entry->content['uri'], 2)[0];
+            }
+
             return $isLocal ||
                    $entry->isReportableException() ||
                    $entry->isFailedRequest() ||

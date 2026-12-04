@@ -46,5 +46,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'headers_json',
             'cookies_json',
             'storage_state_json',
+            'steps',
         ]);
     })->create();

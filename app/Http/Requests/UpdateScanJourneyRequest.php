@@ -2,26 +2,17 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Models\ScanJourney;
 use Illuminate\Validation\Validator;
 
-class UpdateScanJourneyRequest extends FormRequest
+class UpdateScanJourneyRequest extends ScanJourneyRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     public function rules(): array
     {
-        return [
+        return array_merge([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string'],
-            'steps' => ['sometimes', 'required', 'array', 'min:1'],
-            'steps.*.id' => ['sometimes', 'integer', 'distinct'],
-            'steps.*.label' => ['required_with:steps', 'string', 'max:255'],
-            'steps.*.url' => ['required_with:steps', 'url', 'max:2048'],
-        ];
+        ], $this->stepRules('sometimes'));
     }
 
     public function after(): array
@@ -31,6 +22,9 @@ class UpdateScanJourneyRequest extends FormRequest
                 if ($validator->errors()->has('steps.*.id')) {
                     $validator->errors()->add('steps', 'Some journey steps are invalid. Reload this page and try again.');
                 }
+
+                $journey = $this->route('scanJourney');
+                $this->validateActionSteps($validator, $journey instanceof ScanJourney ? $journey->property : null);
             },
         ];
     }

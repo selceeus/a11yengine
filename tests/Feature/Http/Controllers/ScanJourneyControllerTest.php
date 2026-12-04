@@ -10,11 +10,17 @@ use App\Models\Property;
 use App\Models\ScanJourney;
 use App\Models\ScanJourneyStep;
 use App\Models\User;
+use App\Providers\TelescopeServiceProvider;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Laravel\Telescope\Telescope;
+use Laravel\Telescope\Watchers\RequestWatcher;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
@@ -121,6 +127,137 @@ it('returns validation errors when a step url is invalid', function (): void {
         'property_id' => $this->property->id,
         'steps' => [['label' => 'Home', 'url' => 'not-a-url']],
     ])->assertSessionHasErrors('steps.0.url');
+});
+
+it('stores interactive journeys encrypted without exposing action values', function (): void {
+    $this->property->update(['base_url' => 'https://example.com']);
+    $secret = 'private-action-value';
+
+    $this->post(route('journeys.store'), [
+        'name' => 'Checkout',
+        'property_id' => $this->property->id,
+        'actions_acknowledged' => true,
+        'steps' => [
+            ['action' => 'visit', 'label' => 'Start', 'url' => 'https://EXAMPLE.com:443/checkout', 'audit_after' => false],
+            ['action' => 'fill', 'label' => 'Enter value', 'selector' => '#customer', 'value' => $secret, 'is_sensitive' => true],
+        ],
+    ])->assertRedirect(route('journeys.index'));
+
+    $journey = ScanJourney::query()->firstOrFail();
+    $step = $journey->steps()->where('action', 'fill')->firstOrFail();
+    expect($journey->actions_acknowledged_at)->not->toBeNull()
+        ->and($step->value)->toBe($secret)
+        ->and(DB::table('scan_journey_steps')->where('id', $step->id)->value('value'))->not->toContain($secret)
+        ->and($step->is_sensitive)->toBeTrue();
+
+    $response = $this->get(route('journeys.edit', $journey))->assertOk();
+    expect($response->getContent())->not->toContain($secret)
+        ->and(ActivityLog::query()->where('event', ActivityLogEvent::JourneyCreated->value)->firstOrFail()->toJson())->not->toContain($secret);
+});
+
+it('requires acknowledgement and same-origin visits for interactive journeys without flashing steps', function (): void {
+    $this->property->update(['base_url' => 'https://example.com']);
+
+    $this->post(route('journeys.store'), [
+        'name' => 'Unsafe',
+        'property_id' => $this->property->id,
+        'steps' => [
+            ['action' => 'visit', 'label' => 'Start', 'url' => 'https://other.example/checkout'],
+            ['action' => 'fill', 'label' => 'Enter value', 'selector' => '#customer', 'value' => 'private-validation-value'],
+        ],
+    ])->assertSessionHasErrors(['actions_acknowledged', 'steps.0.url']);
+
+    expect(session()->get('_old_input', []))->not->toHaveKey('steps')
+        ->and(ScanJourney::query()->count())->toBe(0);
+});
+
+it('requires interactive journeys to start with a visit and include an audited step', function (): void {
+    $this->property->update(['base_url' => 'https://example.com']);
+
+    $this->post(route('journeys.store'), [
+        'name' => 'Invalid actions',
+        'property_id' => $this->property->id,
+        'actions_acknowledged' => true,
+        'steps' => [
+            ['action' => 'click', 'label' => 'Click', 'selector' => '#button', 'audit_after' => false],
+        ],
+    ])->assertSessionHasErrors('steps');
+
+    expect(ScanJourney::query()->count())->toBe(0);
+});
+
+it('restricts action configuration to property administrators without changing URL-only permissions', function (): void {
+    $this->property->update(['base_url' => 'https://example.com']);
+    $editor = User::factory()
+        ->withRole(UserRoleEnum::Editor, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+    $this->actingAs($editor);
+
+    $this->post(route('journeys.store'), [
+        'name' => 'Interactive',
+        'property_id' => $this->property->id,
+        'actions_acknowledged' => true,
+        'steps' => [
+            ['action' => 'visit', 'label' => 'Start', 'url' => 'https://example.com'],
+            ['action' => 'click', 'label' => 'Continue', 'selector' => '#next'],
+        ],
+    ])->assertForbidden();
+
+    $this->post(route('journeys.store'), [
+        'name' => 'URL only',
+        'property_id' => $this->property->id,
+        'steps' => [['label' => 'Start', 'url' => 'https://example.com']],
+    ])->assertRedirect(route('journeys.index'));
+
+    expect(ScanJourney::query()->count())->toBe(1);
+});
+
+it('redacts journey request payloads and sessions in Telescope including local and plain-text requests', function (): void {
+    $originalFilters = Telescope::$filterUsing;
+    $originalEnvironment = app()->environment();
+    $wasRecording = Telescope::isRecording();
+    $secret = 'private-telescope-value';
+
+    try {
+        Telescope::$filterUsing = [];
+        app()['env'] = 'local';
+        (new TelescopeServiceProvider(app()))->register();
+        Telescope::flushEntries();
+        Telescope::startRecording(false);
+
+        foreach ([
+            ['method' => 'POST', 'path' => 'journeys', 'route' => 'journeys.store', 'type' => 'application/json'],
+            ['method' => 'PATCH', 'path' => 'journeys/1', 'route' => 'journeys.update', 'type' => 'text/plain'],
+        ] as $case) {
+            $request = Request::create(
+                'http://localhost/'.$case['path'].'?token='.$secret,
+                $case['method'],
+                [],
+                [],
+                [],
+                ['CONTENT_TYPE' => $case['type']],
+                json_encode(['steps' => [['value' => $secret]]]),
+            );
+            $request->setRouteResolver(fn () => app('router')->getRoutes()->getByName($case['route']));
+
+            (new RequestWatcher)->recordRequest(new RequestHandled($request, new Response('', 200)));
+        }
+
+        expect(Telescope::$entriesQueue)->toHaveCount(2);
+        foreach (Telescope::$entriesQueue as $entry) {
+            expect($entry->content['payload'])->toBe('[REDACTED]')
+                ->and($entry->content['session'])->toBe('[REDACTED]')
+                ->and(json_encode($entry->content))->not->toContain($secret);
+        }
+    } finally {
+        Telescope::stopRecording();
+        Telescope::flushEntries();
+        Telescope::$filterUsing = $originalFilters;
+        app()['env'] = $originalEnvironment;
+        if ($wasRecording) {
+            Telescope::startRecording(false);
+        }
+    }
 });
 
 // ─── edit ─────────────────────────────────────────────────────────────────────
@@ -236,6 +373,112 @@ it('rejects duplicate step identities', function (): void {
 
     expect($journey->steps()->count())->toBe(1)
         ->and($step->fresh()->label)->toBe($step->label);
+});
+
+it('preserves or explicitly clears stored action values when editing', function (): void {
+    $this->property->update(['base_url' => 'https://example.com']);
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    $visit = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 0,
+        'url' => 'https://example.com',
+    ]);
+    $fill = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 1,
+        'action' => ScanJourneyAction::Fill,
+        'url' => null,
+        'selector' => '#customer',
+        'value' => 'retained-value',
+        'is_sensitive' => true,
+    ]);
+    $steps = [
+        ['id' => $visit->id, 'action' => 'visit', 'label' => 'Start', 'url' => 'https://example.com'],
+        ['id' => $fill->id, 'action' => 'fill', 'label' => 'Updated', 'selector' => '#customer', 'value' => ''],
+    ];
+
+    $this->patch(route('journeys.update', $journey), [
+        'actions_acknowledged' => true,
+        'steps' => $steps,
+    ])->assertRedirect(route('journeys.index'));
+
+    expect($fill->fresh()->value)->toBe('retained-value')
+        ->and($fill->fresh()->is_sensitive)->toBeTrue();
+
+    $steps[1]['clear_value'] = true;
+    $this->patch(route('journeys.update', $journey), [
+        'actions_acknowledged' => true,
+        'steps' => $steps,
+    ])->assertRedirect(route('journeys.index'));
+
+    expect($fill->fresh()->value)->toBe('');
+});
+
+it('does not reuse a stored value when changing the action type', function (): void {
+    $this->property->update(['base_url' => 'https://example.com']);
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    $visit = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 0,
+        'url' => 'https://example.com',
+    ]);
+    $fill = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 1,
+        'action' => ScanJourneyAction::Fill,
+        'url' => null,
+        'selector' => '#customer',
+        'value' => 'retained-value',
+    ]);
+
+    $this->patch(route('journeys.update', $journey), [
+        'actions_acknowledged' => true,
+        'steps' => [
+            ['id' => $visit->id, 'action' => 'visit', 'label' => 'Start', 'url' => 'https://example.com'],
+            ['id' => $fill->id, 'action' => 'select', 'label' => 'Select', 'selector' => '#customer'],
+        ],
+    ])->assertSessionHasErrors('steps.1.value');
+
+    expect($fill->fresh()->action)->toBe(ScanJourneyAction::Fill)
+        ->and($fill->fresh()->value)->toBe('retained-value');
+});
+
+it('prevents editors and stale clients from removing protected action steps', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    $step = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Click,
+        'url' => null,
+        'selector' => '#next',
+    ]);
+    $editor = User::factory()
+        ->withRole(UserRoleEnum::Editor, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($editor)->patch(route('journeys.update', $journey), [
+        'steps' => [['action' => 'visit', 'label' => 'Replacement', 'url' => 'https://example.com']],
+    ])->assertForbidden();
+
+    $this->actingAs($this->user)->patch(route('journeys.update', $journey), [
+        'steps' => [['label' => 'Legacy replacement', 'url' => 'https://example.com']],
+    ])->assertSessionHasErrors('steps');
+
+    expect($step->fresh()->action)->toBe(ScanJourneyAction::Click);
 });
 
 it('backfills unique step identities for existing journeys', function (): void {
