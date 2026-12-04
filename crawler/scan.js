@@ -5,6 +5,7 @@ const config = require('./config');
 const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, fetchRobotsTxt, isAllowedByRobots } = require('./crawlUtils');
 const { auditPage } = require('./pageAuditor');
 const { configureAuth, contextOptionsForAuth, originsMatch, redactSecrets } = require('./authenticator');
+const { executeJourneyAction } = require('./journeyActions');
 
 let activeAuth = null;
 
@@ -159,10 +160,11 @@ async function scanUrlList({ urlList, excludePatterns, axeConfig, page, authOrig
         }
 
         try {
-            const response = await page.goto(normalisedUrl, {
-                waitUntil: 'domcontentloaded',
-                timeout: config.navigationTimeoutMs,
-            });
+            const response = await executeJourneyAction(
+                page,
+                { action: 'visit', url: normalisedUrl },
+                config.navigationTimeoutMs,
+            );
 
             if (!response || response.status() >= 400) {
                 log('warn', `Recording ${normalisedUrl} as failed — HTTP ${response?.status() ?? 'no response'}`);

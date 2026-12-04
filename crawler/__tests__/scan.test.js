@@ -193,6 +193,16 @@ describe('scan — single page', () => {
         });
     });
 
+    test('continues visiting legacy journey URLs in order on the same page', async () => {
+        const page = buildPageMock();
+        const urls = ['https://example.com/start', 'https://example.com/next'];
+
+        const result = await scanUrlList({ urlList: urls, excludePatterns: [], axeConfig: {}, page });
+
+        expect(page.goto.mock.calls.map(([url]) => url)).toEqual(urls);
+        expect(result.pages).toHaveLength(2);
+    });
+
     test('calls runAxe on the page with the axe config', async () => {
         const config = require('../config');
 
