@@ -25,6 +25,8 @@ class UpdatePropertyRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'base_url' => ['required', 'url', 'max:255'],
             'industry' => ['nullable', Rule::enum(PropertyIndustry::class)],
+            'scan_config' => ['sometimes', 'array'],
+            'scan_config.wcag_version' => ['sometimes', 'string', 'in:wcag21,wcag22'],
         ];
     }
 }

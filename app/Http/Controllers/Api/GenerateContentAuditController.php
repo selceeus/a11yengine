@@ -23,6 +23,7 @@ class GenerateContentAuditController extends Controller
             'agency_id' => $property->agency_id,
             'organization_id' => $property->organization_id,
             'property_id' => $property->id,
+            'wcag_version' => $property->defaultScanConfig()->toArray()['wcag_version'],
             'status' => ContentAuditStatus::Pending,
         ]);
 

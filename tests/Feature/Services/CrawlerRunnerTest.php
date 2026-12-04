@@ -105,9 +105,9 @@ it('builds the full command array with the default config flags', function (): v
             'node',
             config('crawler.script_path'),
             $url,
+            '--wcag-version', 'wcag22',
             '--max-pages', '50',
             '--max-depth', '5',
-            '--wcag-version', 'wcag21',
         ];
     });
 });

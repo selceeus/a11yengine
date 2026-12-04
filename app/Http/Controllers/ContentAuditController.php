@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Concerns\Exportable;
+use App\Domain\Scans\ScanConfig;
 use App\Models\ContentAudit;
 use App\Models\Property;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -60,6 +61,8 @@ class ContentAuditController extends Controller
             'audit' => [
                 'id' => $contentAudit->id,
                 'status' => $contentAudit->status->value,
+                'wcag_version' => $contentAudit->wcag_version,
+                'wcag_version_label' => $this->wcagStandardLabel($contentAudit->wcag_version),
                 'content_issues' => $contentAudit->content_issues ?? [],
                 'total_issues' => $contentAudit->total_issues,
                 'pages_analyzed' => $contentAudit->pages_analyzed,
@@ -93,6 +96,8 @@ class ContentAuditController extends Controller
             'json' => $this->exportJson([
                 'id' => $contentAudit->id,
                 'property' => $contentAudit->property?->name,
+                'wcag_version' => $contentAudit->wcag_version,
+                'wcag_version_label' => $this->wcagStandardLabel($contentAudit->wcag_version),
                 'total_issues' => $contentAudit->total_issues,
                 'pages_analyzed' => $contentAudit->pages_analyzed,
                 'avg_reading_level' => $contentAudit->avg_reading_level,
@@ -109,11 +114,22 @@ class ContentAuditController extends Controller
                     $issue['issue'] ?? '',
                     $issue['element_html'] ?? '',
                     $issue['suggestion'] ?? '',
+                    $this->wcagStandardLabel($contentAudit->wcag_version),
                 ])->all(),
-                ['Type', 'Severity', 'Page URL', 'Description', 'Element', 'Recommendation'],
+                ['Type', 'Severity', 'Page URL', 'Description', 'Element', 'Recommendation', 'WCAG Standard'],
                 $filename.'.csv'
             ),
-            default => $this->exportPdf('content-audit.pdf', ['audit' => $contentAudit], $filename.'.html'),
+            default => $this->exportPdf('content-audit.pdf', [
+                'audit' => $contentAudit,
+                'wcagStandardLabel' => $this->wcagStandardLabel($contentAudit->wcag_version),
+            ], $filename.'.html'),
         };
+    }
+
+    private function wcagStandardLabel(?string $version): string
+    {
+        return $version
+            ? ScanConfig::fromArray(['wcag_version' => $version])->wcagVersionLabel()
+            : 'WCAG standard not captured';
     }
 }

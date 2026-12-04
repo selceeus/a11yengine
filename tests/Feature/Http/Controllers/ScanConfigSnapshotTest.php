@@ -36,8 +36,15 @@ it('snapshots the default scan config onto the scan when none is provided', func
         'max_depth' => 5,
         'include_patterns' => [],
         'exclude_patterns' => [],
-        'wcag_version' => 'wcag21',
+        'wcag_version' => 'wcag22',
+        'ordered_urls' => [],
     ]);
+});
+
+it('uses WCAG 2.2 when no property or request standard is configured', function (): void {
+    $scan = $this->post(route('scans.store'), ['property_id' => $this->property->id]);
+
+    expect(Scan::query()->first()->scan_config['wcag_version'])->toBe('wcag22');
 });
 
 // ─── request override ────────────────────────────────────────────────────────
@@ -94,6 +101,25 @@ it('merges request override on top of property defaults', function (): void {
     expect($scan->scan_config['max_pages'])->toBe(10)
         // Property default retained for include_patterns (not overridden)
         ->and($scan->scan_config['include_patterns'])->toBe(['/docs']);
+});
+
+it('allows an explicit WCAG 2.2 request override over a WCAG 2.1 property default', function (): void {
+    $this->property->update(['scan_config' => ['wcag_version' => 'wcag21']]);
+
+    $this->post(route('scans.store'), [
+        'property_id' => $this->property->id,
+        'scan_config' => ['wcag_version' => 'wcag22'],
+    ]);
+
+    expect(Scan::query()->first()->scan_config['wcag_version'])->toBe('wcag22');
+});
+
+it('preserves a WCAG 2.1 property default when the request does not override it', function (): void {
+    $this->property->update(['scan_config' => ['wcag_version' => 'wcag21']]);
+
+    $this->post(route('scans.store'), ['property_id' => $this->property->id]);
+
+    expect(Scan::query()->first()->scan_config['wcag_version'])->toBe('wcag21');
 });
 
 // ─── validation ───────────────────────────────────────────────────────────────

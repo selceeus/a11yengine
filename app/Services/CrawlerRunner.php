@@ -37,7 +37,7 @@ class CrawlerRunner
             'node',
             config('crawler.script_path'),
             $url,
-            '--wcag-version', $config->wcagVersion,
+            '--wcag-version', $config->wcagVersion ?? 'wcag22',
         ];
 
         if ($config->orderedUrls !== []) {
@@ -47,9 +47,9 @@ class CrawlerRunner
             }
         } else {
             $cmd[] = '--max-pages';
-            $cmd[] = (string) $config->maxPages;
+            $cmd[] = (string) ($config->maxPages ?? 50);
             $cmd[] = '--max-depth';
-            $cmd[] = (string) $config->maxDepth;
+            $cmd[] = (string) ($config->maxDepth ?? 5);
 
             foreach ($config->includePatterns as $pattern) {
                 $cmd[] = '--include';

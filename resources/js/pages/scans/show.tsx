@@ -37,6 +37,7 @@ type ScanJourneyStep = {
 type Scan = {
     id: number;
     status: ScanStatus;
+    scan_config: { wcag_version?: 'wcag21' | 'wcag22' } | null;
     pages_scanned: number | null;
     pages_discovered: number | null;
     total_violations: number | null;
@@ -197,6 +198,7 @@ export default function Show({
                         .reduce((sum, d) => sum + d.violation_count, 0);
                     const srViolations = screenReaderResults.reduce((sum, r) => sum + r.count, 0);
                     const items: { label: string; value: string | number }[] = [
+                        { label: 'WCAG standard', value: scan.scan_config?.wcag_version === 'wcag21' ? 'WCAG 2.1 AA' : 'WCAG 2.2 AA' },
                         { label: 'Pages scanned', value: scan.pages_scanned ?? '—' },
                         { label: 'Violations', value: scan.total_violations ?? '—' },
                         { label: 'Started', value: scan.started_at ? new Date(scan.started_at).toLocaleTimeString() : '—' },

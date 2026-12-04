@@ -19,6 +19,7 @@ class ContentAudit extends Model
         'organization_id',
         'property_id',
         'status',
+        'wcag_version',
         'content_issues',
         'total_issues',
         'pages_analyzed',

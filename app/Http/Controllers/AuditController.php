@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Audits\CompareAuditTrends;
+use App\Domain\Scans\ScanConfig;
 use App\Enums\AuditStatus;
 use App\Http\Requests\StoreAuditRequest;
 use App\Jobs\GenerateAiAuditJob;
 use App\Models\Audit;
 use App\Models\Property;
+use App\Models\Scan;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -140,7 +142,10 @@ class AuditController extends Controller
     {
         $filename = 'audit-'.$audit->id.'-'.now()->format('Y-m-d').'.json';
 
-        return response()->json($this->formatAudit($audit))
+        return response()->json([
+            ...$this->formatAudit($audit),
+            'wcag_standards' => $this->wcagStandards($audit),
+        ])
             ->withHeaders(['Content-Disposition' => "attachment; filename=\"{$filename}\""]);
     }
 
@@ -151,18 +156,19 @@ class AuditController extends Controller
         return response()->streamDownload(function () use ($audit): void {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, ['Type', 'Priority/Severity', 'Title', 'Description', 'Details']);
+            fputcsv($handle, ['Type', 'Priority/Severity', 'Title', 'Description', 'Details', 'WCAG Standard']);
+            $wcagStandards = implode(', ', $this->wcagStandards($audit)) ?: 'Not captured';
 
             foreach ($audit->top_risks ?? [] as $risk) {
-                fputcsv($handle, ['Top Risk', $risk['severity'] ?? '', $risk['title'] ?? '', $risk['impact'] ?? '', 'Occurrences: '.($risk['occurrences'] ?? '')]);
+                fputcsv($handle, ['Top Risk', $risk['severity'] ?? '', $risk['title'] ?? '', $risk['impact'] ?? '', 'Occurrences: '.($risk['occurrences'] ?? ''), $wcagStandards]);
             }
 
             foreach ($audit->issue_details ?? [] as $issue) {
-                fputcsv($handle, ['Issue', $issue['severity'] ?? '', $issue['title'] ?? '', $issue['description'] ?? '', $issue['remediation_hint'] ?? '']);
+                fputcsv($handle, ['Issue', $issue['severity'] ?? '', $issue['title'] ?? '', $issue['description'] ?? '', $issue['remediation_hint'] ?? '', $wcagStandards]);
             }
 
             foreach ($audit->remediations ?? [] as $rem) {
-                fputcsv($handle, ['Remediation', $rem['priority'] ?? '', $rem['title'] ?? '', $rem['description'] ?? '', implode(' | ', $rem['steps'] ?? [])]);
+                fputcsv($handle, ['Remediation', $rem['priority'] ?? '', $rem['title'] ?? '', $rem['description'] ?? '', implode(' | ', $rem['steps'] ?? []), $wcagStandards]);
             }
 
             fclose($handle);
@@ -171,7 +177,10 @@ class AuditController extends Controller
 
     private function exportPdf(Audit $audit): Response
     {
-        $html = view('audits.pdf', ['audit' => $audit])->render();
+        $html = view('audits.pdf', [
+            'audit' => $audit,
+            'wcagStandards' => $this->wcagStandards($audit),
+        ])->render();
 
         $filename = 'audit-'.$audit->id.'-'.now()->format('Y-m-d').'.html';
 
@@ -208,5 +217,20 @@ class AuditController extends Controller
                 'base_url' => $audit->property->base_url ?? null,
             ] : null,
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function wcagStandards(Audit $audit): array
+    {
+        return Scan::withoutGlobalScopes()
+            ->where('agency_id', $audit->agency_id)
+            ->whereIn('id', $audit->source_scan_ids ?? [])
+            ->get(['scan_config'])
+            ->map(fn (Scan $scan): string => ScanConfig::fromArray($scan->scan_config ?? [])->wcagVersionLabel())
+            ->unique()
+            ->values()
+            ->all();
     }
 }

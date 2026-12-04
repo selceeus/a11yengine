@@ -42,7 +42,7 @@ function parseArgs() {
     const url = args[0];
     let maxPages = config.maxPages;
     let maxDepth = config.maxDepth;
-    let wcagVersion = 'wcag21';
+    let wcagVersion = 'wcag22';
     const includePatterns = [];
     const excludePatterns = [];
     const urlList = [];
@@ -246,12 +246,11 @@ async function scan() {
     // unref so the timer never prevents Node from exiting on its own.
     selfExitTimer.unref();
 
-    // Build axe config, extending the base tag list for WCAG 2.2 if requested.
+    // Keep WCAG 2.2 opt-out when an older standard is explicitly requested.
     const axeConfig = { ...config.axe };
-    const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
-    if (wcagVersion === 'wcag22') {
-        tags.push('wcag22a', 'wcag22aa');
-    }
+    const tags = config.axe.runOnly.values.filter(
+        (tag) => wcagVersion === 'wcag22' || !tag.startsWith('wcag22'),
+    );
     axeConfig.runOnly = { type: 'tag', values: tags };
 
     const browser = await chromium.launch(config.playwright);

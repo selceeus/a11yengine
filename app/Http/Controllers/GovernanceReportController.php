@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Actions\Governance\CreateGovernanceReport;
 use App\Concerns\Exportable;
+use App\Domain\Scans\ScanConfig;
 use App\Http\Requests\StoreGovernanceReportRequest;
 use App\Models\GovernanceReport;
 use App\Models\Property;
+use App\Models\Scan;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -138,6 +140,8 @@ class GovernanceReportController extends Controller
         $this->authorize('view', $report);
 
         $report->load(['property:id,name,base_url', 'agency:id,name']);
+        $wcagStandards = $this->wcagStandards($report);
+        $wcagStandardLabel = implode(', ', $wcagStandards) ?: 'Not captured';
 
         $filename = 'governance-report-'.$report->id.'-'.now()->format('Y-m-d');
 
@@ -147,6 +151,7 @@ class GovernanceReportController extends Controller
                 'report_scope' => $report->report_scope,
                 'period_from' => $report->period_from->toDateString(),
                 'period_to' => $report->period_to->toDateString(),
+                'wcag_standards' => $wcagStandards,
                 'executive_narrative' => $report->executive_narrative,
                 'risk_trend' => $report->risk_trend,
                 'severity_breakdown' => $report->severity_breakdown,
@@ -166,11 +171,35 @@ class GovernanceReportController extends Controller
                     $rec['rationale'] ?? '',
                     $rec['action'] ?? '',
                     $rec['due_by_quarter'] ?? '',
+                    $wcagStandardLabel,
                 ])->all(),
-                ['Priority', 'Title', 'Category', 'Rationale', 'Action', 'Due By Quarter'],
+                ['Priority', 'Title', 'Category', 'Rationale', 'Action', 'Due By Quarter', 'WCAG Standard'],
                 $filename.'.csv'
             ),
-            default => $this->exportPdf('governance-reports.pdf', ['report' => $report], $filename.'.html'),
+            default => $this->exportPdf('governance-reports.pdf', [
+                'report' => $report,
+                'wcagStandardLabel' => $wcagStandardLabel,
+            ], $filename.'.html'),
         };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function wcagStandards(GovernanceReport $report): array
+    {
+        $scans = Scan::withoutGlobalScopes()
+            ->where('agency_id', $report->agency_id)
+            ->whereDate('completed_at', '>=', $report->period_from)
+            ->whereDate('completed_at', '<=', $report->period_to)
+            ->when($report->property_id !== null, fn ($query) => $query->where('property_id', $report->property_id))
+            ->when($report->organization_id !== null, fn ($query) => $query->where('organization_id', $report->organization_id))
+            ->get(['scan_config']);
+
+        return $scans
+            ->map(fn (Scan $scan): string => ScanConfig::fromArray($scan->scan_config ?? [])->wcagVersionLabel())
+            ->unique()
+            ->values()
+            ->all();
     }
 }

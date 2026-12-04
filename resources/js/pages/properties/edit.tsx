@@ -26,6 +26,7 @@ type Property = {
     industry: string | null;
     status: string;
     organization: Organization | null;
+    scan_config: { wcag_version?: 'wcag21' | 'wcag22' } | null;
 };
 
 export default function Edit({
@@ -98,6 +99,27 @@ export default function Edit({
                                         Used to assess legal risk based on ADA lawsuit data for your sector.
                                     </p>
                                     <InputError message={errors.industry} />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor="scan_config.wcag_version">WCAG standard</Label>
+                                    <Select
+                                        name="scan_config[wcag_version]"
+                                        defaultValue={property.scan_config?.wcag_version ?? 'wcag22'}
+                                    >
+                                        <SelectTrigger
+                                            id="scan_config.wcag_version"
+                                            aria-describedby={errors['scan_config.wcag_version'] ? 'wcag-version-error' : undefined}
+                                            aria-invalid={Boolean(errors['scan_config.wcag_version'])}
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="wcag22">WCAG 2.2 AA</SelectItem>
+                                            <SelectItem value="wcag21">WCAG 2.1 AA</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError id="wcag-version-error" message={errors['scan_config.wcag_version']} />
                                 </div>
 
                                 <div className="flex items-center gap-3">

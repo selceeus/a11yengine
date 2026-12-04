@@ -56,6 +56,8 @@
         @endif
         Period: {{ $report->period_from->format('M j, Y') }} — {{ $report->period_to->format('M j, Y') }}
         &nbsp;|&nbsp;
+        WCAG standard: {{ $wcagStandardLabel }}
+        &nbsp;|&nbsp;
         Generated: {{ $report->generated_at?->format('F j, Y H:i') ?? now()->format('F j, Y H:i') }}
     </p>
 </header>

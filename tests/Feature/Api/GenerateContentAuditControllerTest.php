@@ -53,6 +53,21 @@ it('creates a pending ContentAudit record', function (): void {
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
         'status' => 'pending',
+        'wcag_version' => 'wcag22',
+    ]);
+});
+
+it('snapshots the property WCAG standard when generating a content audit', function (): void {
+    Queue::fake();
+    $this->property->update(['scan_config' => ['wcag_version' => 'wcag21']]);
+
+    $this->actingAs($this->actor)
+        ->postJson(route('api.properties.content-audit.generate', $this->property))
+        ->assertStatus(202);
+
+    $this->assertDatabaseHas('content_audits', [
+        'property_id' => $this->property->id,
+        'wcag_version' => 'wcag21',
     ]);
 });
 

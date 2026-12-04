@@ -5,13 +5,13 @@ namespace App\Domain\Scans;
 class ScanConfig
 {
     public function __construct(
-        public readonly int $maxPages = 50,
-        public readonly int $maxDepth = 5,
+        public readonly ?int $maxPages = null,
+        public readonly ?int $maxDepth = null,
         /** @var string[] */
         public readonly array $includePatterns = [],
         /** @var string[] */
         public readonly array $excludePatterns = [],
-        public readonly string $wcagVersion = 'wcag21',
+        public readonly ?string $wcagVersion = null,
         /** @var string[] */
         public readonly array $orderedUrls = [],
     ) {}
@@ -22,17 +22,17 @@ class ScanConfig
     public static function fromArray(array $data): self
     {
         return new self(
-            maxPages: isset($data['max_pages']) ? (int) $data['max_pages'] : 50,
-            maxDepth: isset($data['max_depth']) ? (int) $data['max_depth'] : 5,
+            maxPages: isset($data['max_pages']) ? (int) $data['max_pages'] : null,
+            maxDepth: isset($data['max_depth']) ? (int) $data['max_depth'] : null,
             includePatterns: isset($data['include_patterns']) && is_array($data['include_patterns'])
                 ? array_values(array_filter($data['include_patterns'], 'is_string'))
                 : [],
             excludePatterns: isset($data['exclude_patterns']) && is_array($data['exclude_patterns'])
                 ? array_values(array_filter($data['exclude_patterns'], 'is_string'))
                 : [],
-            wcagVersion: in_array($data['wcag_version'] ?? 'wcag21', ['wcag21', 'wcag22'], true)
-                ? ($data['wcag_version'] ?? 'wcag21')
-                : 'wcag21',
+            wcagVersion: in_array($data['wcag_version'] ?? null, ['wcag21', 'wcag22'], true)
+                ? $data['wcag_version']
+                : null,
             orderedUrls: isset($data['ordered_urls']) && is_array($data['ordered_urls'])
                 ? array_values(array_filter($data['ordered_urls'], 'is_string'))
                 : [],
@@ -45,11 +45,11 @@ class ScanConfig
     public function toArray(): array
     {
         return [
-            'max_pages' => $this->maxPages,
-            'max_depth' => $this->maxDepth,
+            'max_pages' => $this->maxPages ?? 50,
+            'max_depth' => $this->maxDepth ?? 5,
             'include_patterns' => $this->includePatterns,
             'exclude_patterns' => $this->excludePatterns,
-            'wcag_version' => $this->wcagVersion,
+            'wcag_version' => $this->wcagVersion ?? 'wcag22',
             'ordered_urls' => $this->orderedUrls,
         ];
     }
@@ -57,13 +57,20 @@ class ScanConfig
     public function merge(self $override): self
     {
         return new self(
-            maxPages: $override->maxPages !== 50 ? $override->maxPages : $this->maxPages,
-            maxDepth: $override->maxDepth !== 5 ? $override->maxDepth : $this->maxDepth,
+            maxPages: $override->maxPages ?? $this->maxPages,
+            maxDepth: $override->maxDepth ?? $this->maxDepth,
             includePatterns: $override->includePatterns !== [] ? $override->includePatterns : $this->includePatterns,
             excludePatterns: $override->excludePatterns !== [] ? $override->excludePatterns : $this->excludePatterns,
-            wcagVersion: $override->wcagVersion !== 'wcag21' ? $override->wcagVersion : $this->wcagVersion,
+            wcagVersion: $override->wcagVersion ?? $this->wcagVersion,
             orderedUrls: $override->orderedUrls !== [] ? $override->orderedUrls : $this->orderedUrls,
         );
+    }
+
+    public function wcagVersionLabel(): string
+    {
+        return ($this->wcagVersion ?? 'wcag22') === 'wcag21'
+            ? 'WCAG 2.1 AA'
+            : 'WCAG 2.2 AA';
     }
 
     /**
@@ -75,7 +82,7 @@ class ScanConfig
     {
         $base = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
 
-        if ($this->wcagVersion === 'wcag22') {
+        if (($this->wcagVersion ?? 'wcag22') === 'wcag22') {
             $base[] = 'wcag22a';
             $base[] = 'wcag22aa';
         }

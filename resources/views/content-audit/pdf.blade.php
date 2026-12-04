@@ -47,6 +47,8 @@
             {{ $audit->property->base_url ? '(' . $audit->property->base_url . ')' : '' }}
             &nbsp;|&nbsp;
         @endif
+        WCAG standard: {{ $wcagStandardLabel }}
+        &nbsp;|&nbsp;
         Generated: {{ $audit->generated_at?->format('F j, Y H:i') ?? now()->format('F j, Y H:i') }}
     </p>
 </header>

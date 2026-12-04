@@ -260,6 +260,7 @@ class ScanController extends Controller
             ->get();
 
         if ($format === 'csv') {
+            $wcagStandard = ScanConfig::fromArray($scan->scan_config ?? [])->wcagVersionLabel();
             $rows = $findings->map(fn (Finding $f) => [
                 $f->rule_key,
                 $f->severity->value,
@@ -268,11 +269,12 @@ class ScanController extends Controller
                 $f->message,
                 $f->wcag_criteria,
                 $f->detected_at?->toIso8601String(),
+                $wcagStandard,
             ])->all();
 
             return $this->exportCsv(
                 $rows,
-                ['Rule Key', 'Severity', 'Page URL', 'Element', 'Message', 'WCAG Criteria', 'Detected At'],
+                ['Rule Key', 'Severity', 'Page URL', 'Element', 'Message', 'WCAG Criteria', 'Detected At', 'WCAG Standard'],
                 $filename.'.csv'
             );
         }
@@ -281,6 +283,8 @@ class ScanController extends Controller
             'scan_id' => $scan->id,
             'property' => $scan->property?->name,
             'status' => $scan->status->value,
+            'wcag_version' => $scan->scan_config['wcag_version'] ?? 'wcag22',
+            'wcag_version_label' => ScanConfig::fromArray($scan->scan_config ?? [])->wcagVersionLabel(),
             'findings' => $findings->map(fn (Finding $f) => [
                 'rule_key' => $f->rule_key,
                 'severity' => $f->severity->value,

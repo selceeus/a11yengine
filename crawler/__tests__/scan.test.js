@@ -71,6 +71,14 @@ afterEach(() => {
 // ─── parseArgs ────────────────────────────────────────────────────────────────
 
 describe('parseArgs', () => {
+    it('defaults the WCAG version to 2.2', () => {
+        process.argv = ['node', 'scan.js', 'https://example.com'];
+
+        const { wcagVersion } = parseArgs();
+
+        expect(wcagVersion).toBe('wcag22');
+    });
+
     test('returns the baseUrl from argv[2]', () => {
         process.argv = ['node', 'scan.js', 'https://example.com/'];
 
