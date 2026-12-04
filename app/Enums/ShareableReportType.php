@@ -2,6 +2,7 @@
 
 namespace App\Enums;
 
+use App\Models\AccessibilityStatement;
 use App\Models\Audit;
 use App\Models\ConformanceReport;
 use App\Models\GovernanceReport;
@@ -13,6 +14,7 @@ enum ShareableReportType: string
     case Audit = 'audit';
     case Governance = 'governance';
     case Conformance = 'conformance';
+    case Statement = 'statement';
 
     public static function fromValue(string $value): ?self
     {
@@ -36,6 +38,7 @@ enum ShareableReportType: string
             self::Audit => Audit::class,
             self::Governance => GovernanceReport::class,
             self::Conformance => ConformanceReport::class,
+            self::Statement => AccessibilityStatement::class,
         };
     }
 
@@ -45,7 +48,13 @@ enum ShareableReportType: string
             self::Audit => 'audits.show',
             self::Governance => 'governance.show',
             self::Conformance => 'conformance-reports.show',
+            self::Statement => 'accessibility-statements.show',
         };
+    }
+
+    public function showRouteParameters(Model $report): Model|array
+    {
+        return $this === self::Statement ? ['property' => $report->property_id] : $report;
     }
 
     public function label(): string
@@ -54,6 +63,7 @@ enum ShareableReportType: string
             self::Audit => 'Audit report',
             self::Governance => 'Governance report',
             self::Conformance => 'Accessibility Conformance Report',
+            self::Statement => 'Accessibility statement',
         };
     }
 
@@ -72,6 +82,7 @@ enum ShareableReportType: string
             self::Audit => $report instanceof Audit && $report->status === AuditStatus::Completed,
             self::Governance => $report instanceof GovernanceReport && $report->status === GovernanceReportStatus::Completed,
             self::Conformance => $report instanceof ConformanceReport && $report->status === ConformanceReportStatus::Published,
+            self::Statement => $report instanceof AccessibilityStatement,
         };
     }
 }

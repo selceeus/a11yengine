@@ -197,6 +197,7 @@ class PropertyController extends Controller
             'topRules' => $topRules,
             'latestExperienceScore' => $latestExperienceScore,
             'experienceScoreDelta' => $experienceScoreDelta,
+            'canManageAccessibilityStatement' => request()->user()->can('update', $property),
             'scheduledScan' => $property->scheduledScan ? [
                 'id' => $property->scheduledScan->id,
                 'type' => $property->scheduledScan->type,

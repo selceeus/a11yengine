@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcceptInvitationController;
+use App\Http\Controllers\AccessibilityStatementController;
 use App\Http\Controllers\Api\ActivityFeedController;
 use App\Http\Controllers\Api\AgencyGovernanceReportController;
 use App\Http\Controllers\Api\AgencyIssueSummaryController;
@@ -74,6 +75,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('properties/{property}/edit', [PropertyController::class, 'edit'])->name('properties.edit');
     Route::patch('properties/{property}', [PropertyController::class, 'update'])->name('properties.update');
     Route::delete('properties/{property}', [PropertyController::class, 'destroy'])->name('properties.destroy');
+    Route::get('properties/{property}/accessibility-statement', [AccessibilityStatementController::class, 'show'])
+        ->name('accessibility-statements.show');
+    Route::put('properties/{property}/accessibility-statement', [AccessibilityStatementController::class, 'update'])
+        ->name('accessibility-statements.update');
     Route::post('properties/{property}/auth-profiles', [PropertyAuthProfileController::class, 'store'])
         ->name('properties.auth-profiles.store');
     Route::patch('properties/{property}/auth-profiles/{profile_id}', [PropertyAuthProfileController::class, 'update'])

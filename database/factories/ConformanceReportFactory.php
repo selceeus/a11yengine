@@ -34,9 +34,8 @@ class ConformanceReportFactory extends Factory
             'agency_id' => $agency,
             'organization_id' => $organization,
             'property_id' => $property,
-            'created_by' => User::factory()->state(fn (array $attributes) => [
-                'agency_id' => $attributes['agency_id'],
-            ]),
+            'created_by' => fn (array $attributes) => User::factory()
+                ->create(['agency_id' => $attributes['agency_id']])->getKey(),
             'edition' => 'wcag22',
             'product_name' => fake()->company(),
             'product_version' => '1.0',

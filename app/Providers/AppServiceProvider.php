@@ -12,6 +12,7 @@ use App\Listeners\LogSuccessfulLogin;
 use App\Listeners\LogSuccessfulLogout;
 use App\Listeners\NotifyScanCompleted;
 use App\Listeners\NotifyScanFailed;
+use App\Models\AccessibilityStatement;
 use App\Models\Agency;
 use App\Models\Audit;
 use App\Models\ConformanceReport;
@@ -55,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
             'audit' => Audit::class,
             'governance' => GovernanceReport::class,
             'conformance' => ConformanceReport::class,
+            'statement' => AccessibilityStatement::class,
         ]);
 
         Issue::observe(IssueObserver::class);

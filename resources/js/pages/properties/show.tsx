@@ -1,5 +1,6 @@
 import { Head, Link, useForm, usePoll } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
+import AccessibilityStatementController from '@/actions/App/Http/Controllers/AccessibilityStatementController';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import ScanController from '@/actions/App/Http/Controllers/ScanController';
 import { PropertyRiskTrendsChart } from '@/components/charts/PropertyRiskTrendsChart';
@@ -98,6 +99,7 @@ export default function Show({
     scheduledScan: initialScheduledScan,
     latestExperienceScore,
     experienceScoreDelta,
+    canManageAccessibilityStatement,
 }: {
     property: Property;
     recentScans: Scan[];
@@ -107,6 +109,7 @@ export default function Show({
     scheduledScan: ScheduledScan | null;
     latestExperienceScore: number | null;
     experienceScoreDelta: number | null;
+    canManageAccessibilityStatement: boolean;
 }) {
     const { rememberOpener, restoreFocus } = useDialogFocusReturn();
     const { delete: destroy, processing } = useForm();
@@ -291,7 +294,7 @@ export default function Show({
 
             <div className="flex flex-col gap-4 p-6">
                 {/* Header */}
-                <div className="flex items-start justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1">
                         <h1 className="mb-4 text-2xl font-bold">{property.name}</h1>
                         <a
@@ -304,7 +307,14 @@ export default function Show({
                         </a>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {canManageAccessibilityStatement && (
+                            <Button variant="outline" asChild>
+                                <Link href={AccessibilityStatementController.show.url({ property: property.id })}>
+                                    Accessibility statement
+                                </Link>
+                            </Button>
+                        )}
                         <Button variant="outline" asChild>
                             <Link className="cursor-pointer" href={PropertyController.edit(property.id).url}>Edit</Link>
                         </Button>

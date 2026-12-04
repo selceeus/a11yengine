@@ -37,6 +37,8 @@ enum ActivityLogEvent: string
     case ReportExported = 'report.exported';
     case ReportShared = 'report.shared';
     case ReportShareRevoked = 'report.share_revoked';
+    case AccessibilityStatementCreated = 'accessibility_statement.created';
+    case AccessibilityStatementUpdated = 'accessibility_statement.updated';
 
     // ── Properties / Organisations ──────────────────────────────────────────
     case PropertyCreated = 'property.created';
@@ -110,6 +112,8 @@ enum ActivityLogEvent: string
             self::ReportExported => 'Report exported',
             self::ReportShared => 'Report shared',
             self::ReportShareRevoked => 'Report share link revoked',
+            self::AccessibilityStatementCreated => 'Accessibility statement created',
+            self::AccessibilityStatementUpdated => 'Accessibility statement updated',
             self::PropertyCreated => 'Property created',
             self::PropertyUpdated => 'Property updated',
             self::PropertyDeleted => 'Property deleted',
@@ -174,7 +178,9 @@ enum ActivityLogEvent: string
             self::AuditGenerated => 'audit',
             self::ReportExported,
             self::ReportShared,
-            self::ReportShareRevoked => 'report',
+            self::ReportShareRevoked,
+            self::AccessibilityStatementCreated,
+            self::AccessibilityStatementUpdated => 'report',
 
             self::PropertyCreated,
             self::PropertyUpdated,

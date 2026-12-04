@@ -63,7 +63,7 @@ class ShareLinkController extends Controller
         );
 
         return redirect()
-            ->route($type->showRouteName(), $report)
+            ->route($type->showRouteName(), $type->showRouteParameters($report))
             ->with('shared_link_url', route('share.show', ['token' => $token]));
     }
 

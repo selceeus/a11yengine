@@ -1,8 +1,8 @@
 import { Head, useForm } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from 'react';
+import PublicShareController from '@/actions/App/Http/Controllers/PublicShareController';
 import { AccessiblePasswordField } from '@/components/share-link-manager';
 import { Button } from '@/components/ui/button';
-import PublicShareController from '@/actions/App/Http/Controllers/PublicShareController';
 
 type Property = { name: string; base_url: string };
 type Risk = {
@@ -90,7 +90,21 @@ type ConformanceReport = {
         remarks: string | null;
     }[];
 };
-type PublicReport = AuditReport | GovernanceReport | ConformanceReport;
+type AccessibilityStatement = {
+    type: 'statement';
+    property: Property;
+    commitment: string;
+    standard: string;
+    conformance_description: string;
+    acr_evaluation_date: string | null;
+    known_limitations: string | null;
+    feedback_email: string | null;
+    feedback_url: string | null;
+    assessment_approach: string;
+    assessment_date: string;
+    updated_at: string;
+};
+type PublicReport = AuditReport | GovernanceReport | ConformanceReport | AccessibilityStatement;
 
 function dateLabel(value: string | null): string {
     return value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)) : 'Not recorded';
@@ -414,6 +428,50 @@ function ConformanceContent({ report, headingRef }: { report: ConformanceReport;
     );
 }
 
+function StatementContent({ report, headingRef }: { report: AccessibilityStatement; headingRef: Ref<HTMLHeadingElement> }) {
+    const limitations = (report.known_limitations ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
+    return (
+        <>
+            <header className="break-words">
+                <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+                    Accessibility statement for {report.property.name}
+                </h1>
+                <ReportProperty property={report.property} />
+                <p className="mt-4 whitespace-pre-wrap">{report.commitment}</p>
+            </header>
+            <section className="mt-8">
+                <h2 className="text-xl font-semibold">Conformance status</h2>
+                <p className="mt-2">Our target is {report.standard}.</p>
+                <p className="mt-2">{report.conformance_description}</p>
+                {report.acr_evaluation_date && (
+                    <p className="mt-2">Latest ACR evaluation date: <time dateTime={report.acr_evaluation_date}>{report.acr_evaluation_date}</time></p>
+                )}
+            </section>
+            <section className="mt-8 break-words">
+                <h2 className="text-xl font-semibold">Known limitations</h2>
+                {limitations.length ? (
+                    <ul className="mt-2 list-inside list-disc space-y-1">
+                        {limitations.map((limitation, index) => <li key={`${index}-${limitation}`}>{limitation}</li>)}
+                    </ul>
+                ) : <p className="mt-2">No limitations have been recorded in this statement.</p>}
+            </section>
+            <section className="mt-8 break-words">
+                <h2 className="text-xl font-semibold">Feedback</h2>
+                <p className="mt-2">Please contact us if you experience an accessibility barrier.</p>
+                {report.feedback_email && <p className="mt-2"><a className="underline" href={`mailto:${report.feedback_email}`}>{report.feedback_email}</a></p>}
+                {report.feedback_url && <p className="mt-2"><a className="underline" href={report.feedback_url}>Accessibility feedback form</a></p>}
+            </section>
+            <section className="mt-8 break-words">
+                <h2 className="text-xl font-semibold">Assessment</h2>
+                <p className="mt-2 whitespace-pre-wrap">{report.assessment_approach}</p>
+                <p className="mt-2">Assessment date: <time dateTime={report.assessment_date}>{report.assessment_date}</time></p>
+                <p className="mt-2">Statement last updated: <time dateTime={report.updated_at}>{report.updated_at}</time></p>
+            </section>
+        </>
+    );
+}
+
 export default function Show({
     report,
     requiresPassword,
@@ -458,7 +516,9 @@ export default function Show({
           ? `${report.property?.name ?? report.agency_name ?? 'Agency-wide'} governance report (${report.period_from} to ${report.period_to})`
           : report?.type === 'conformance'
             ? `${report.product_name}${report.product_version ? `, version ${report.product_version}` : ''} accessibility conformance report`
-            : 'Shared accessibility report';
+            : report?.type === 'statement'
+              ? `${report.property.name} accessibility statement`
+              : 'Shared accessibility report';
 
     return (
         <>
@@ -473,7 +533,9 @@ export default function Show({
             </a>
             <main id="main-content" className="mx-auto min-h-screen w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
                 <div className="rounded-lg border bg-card p-5 sm:p-8">
-                    <p className="mb-6 text-sm text-muted-foreground">Shared read-only accessibility report</p>
+                    <p className="mb-6 text-sm text-muted-foreground">
+                        Shared read-only accessibility {report?.type === 'statement' ? 'statement' : 'report'}
+                    </p>
                     <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
                         {passwordForm.processing ? 'Checking password…' : status}
                     </p>
@@ -503,7 +565,8 @@ export default function Show({
                     ) : report ? (
                         report.type === 'audit' ? <AuditContent report={report} headingRef={reportHeadingRef} />
                             : report.type === 'governance' ? <GovernanceContent report={report} headingRef={reportHeadingRef} />
-                                : <ConformanceContent report={report} headingRef={reportHeadingRef} />
+                                : report.type === 'conformance' ? <ConformanceContent report={report} headingRef={reportHeadingRef} />
+                                    : <StatementContent report={report} headingRef={reportHeadingRef} />
                     ) : (
                         <h1 className="text-2xl font-bold">This shared report is unavailable.</h1>
                     )}

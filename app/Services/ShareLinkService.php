@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ShareableReportType;
+use App\Models\AccessibilityStatement;
 use App\Models\Agency;
 use App\Models\Audit;
 use App\Models\ConformanceReport;
@@ -16,6 +17,8 @@ use Illuminate\Support\Arr;
 
 class ShareLinkService
 {
+    public function __construct(private readonly AccessibilityStatementService $statements) {}
+
     public function findForManagement(User $user, ShareableReportType $type, int $reportId): Model
     {
         $model = $type->modelClass();
@@ -33,7 +36,7 @@ class ShareLinkService
     }
 
     /**
-     * @return list<array{id: int, created_at: string, expires_at: ?string, revoked_at: ?string, has_password: bool, view_count: int, max_views: ?int}>
+     * @return list<array{id: int, created_at: string, expires_at: ?string, revoked_at: ?string, is_active: bool, has_password: bool, view_count: int, max_views: ?int}>
      */
     public function managerLinks(ShareableReportType $type, Model $report): array
     {
@@ -88,7 +91,18 @@ class ShareLinkService
             ShareableReportType::Audit => $this->audit($report, $propertyData),
             ShareableReportType::Governance => $this->governance($report, $propertyData),
             ShareableReportType::Conformance => $this->conformance($report, $propertyData),
+            ShareableReportType::Statement => $this->statement($report, $property),
         };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function statement(Model $report, ?Property $property): array
+    {
+        abort_unless($report instanceof AccessibilityStatement && $property !== null, 404);
+
+        return $this->statements->present($report, $property, $this->statements->latestAssessment($property));
     }
 
     /**

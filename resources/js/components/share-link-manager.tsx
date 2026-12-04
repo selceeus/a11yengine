@@ -1,10 +1,10 @@
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type Ref } from 'react';
+import ShareLinkController from '@/actions/App/Http/Controllers/ShareLinkController';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useClipboard } from '@/hooks/use-clipboard';
-import ShareLinkController from '@/actions/App/Http/Controllers/ShareLinkController';
 
 export type ShareLinkSummary = {
     id: number;
@@ -17,7 +17,7 @@ export type ShareLinkSummary = {
     max_views: number | null;
 };
 
-type ReportType = 'audit' | 'governance' | 'conformance';
+type ReportType = 'audit' | 'governance' | 'conformance' | 'statement';
 
 type PasswordFieldProps = {
     id: string;
@@ -164,10 +164,10 @@ export function ShareLinkManager({
     return (
         <section aria-labelledby={`${id}-heading`} className="rounded-lg border bg-card p-5">
             <h2 id={`${id}-heading`} className="text-lg font-semibold">
-                Share this report
+                Share this {reportType === 'statement' ? 'statement' : 'report'}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-                Anyone with the URL can view this read-only report. Revoke a link at any time.
+                Anyone with the URL can view this read-only {reportType === 'statement' ? 'statement' : 'report'}. Revoke a link at any time.
             </p>
 
             {visibleShareUrl && (
