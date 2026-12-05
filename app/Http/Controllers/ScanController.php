@@ -80,6 +80,8 @@ class ScanController extends Controller
             targetUrl: $request->validated('target_url'),
             journeyId: $request->validated('scan_journey_id'),
             options: $request->validated('scan_config') ?? [],
+            actionsAcknowledged: $request->boolean('actions_acknowledged'),
+            expectedJourneyFingerprint: $request->validated('journey_fingerprint'),
         );
 
         return redirect()->route('scans.show', $scan);

@@ -42,6 +42,8 @@ class ScanController extends Controller
             journeyId: $request->validated('journey_id'),
             options: $request->safe()->only(['wcag_version', 'max_pages']),
             apiKey: app(ApiKey::class),
+            actionsAcknowledged: $request->boolean('actions_acknowledged'),
+            expectedJourneyFingerprint: $request->validated('journey_fingerprint'),
         );
 
         return response()->json([

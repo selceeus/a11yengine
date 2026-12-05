@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ScanJourneyAction;
 use App\Enums\ScanStatus;
 use App\Enums\UserRole as UserRoleEnum;
 use App\Jobs\RunScanJob;
@@ -8,6 +9,7 @@ use App\Models\Organization;
 use App\Models\Property;
 use App\Models\Scan;
 use App\Models\ScanJourney;
+use App\Models\ScanJourneyStep;
 use App\Models\ScanPage;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
@@ -157,6 +159,65 @@ it('stores scan_journey_id when a journey scan is requested', function (): void 
     ])->assertRedirect();
 
     expect(Scan::query()->first()->scan_journey_id)->toBe($journey->id);
+});
+
+it('requires acknowledgement for every interactive journey scan and records the reviewed configuration', function (): void {
+    Queue::fake();
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    $step = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Fill,
+        'url' => null,
+        'selector' => '#name',
+        'value' => 'private-action-value',
+        'is_sensitive' => true,
+    ]);
+
+    $data = ['property_id' => $this->property->id, 'scan_journey_id' => $journey->id];
+    $this->post(route('scans.store'), $data)->assertSessionHasErrors('actions_acknowledged');
+    Queue::assertNothingPushed();
+
+    $this->post(route('scans.store'), $data + ['actions_acknowledged' => true])->assertRedirect();
+    $scan = Scan::query()->sole();
+    expect($scan->scan_config['journey_has_actions'])->toBeTrue()
+        ->and($scan->scan_config['journey_fingerprint'])->toHaveLength(64)
+        ->and(json_encode($scan->scan_config))->not->toContain('private-action-value');
+
+    $fingerprint = $scan->scan_config['journey_fingerprint'];
+    $step->update(['selector' => '#changed']);
+    $this->post(route('scans.store'), $data + [
+        'actions_acknowledged' => true,
+        'journey_fingerprint' => $fingerprint,
+    ])->assertSessionHasErrors('scan_journey_id');
+    Queue::assertPushed(RunScanJob::class, 1);
+});
+
+it('refuses to queue an interactive journey that an administrator has not acknowledged', function (): void {
+    Queue::fake();
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => null,
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Click,
+        'url' => null,
+        'selector' => '#continue',
+    ]);
+
+    $this->post(route('scans.store'), [
+        'property_id' => $this->property->id,
+        'scan_journey_id' => $journey->id,
+        'actions_acknowledged' => true,
+    ])->assertSessionHasErrors('scan_journey_id');
+    Queue::assertNothingPushed();
 });
 
 it('rejects an invalid target_url', function (): void {

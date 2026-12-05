@@ -17,6 +17,8 @@ class StoreScanRequest extends FormRequest
             'property_id' => ['required', 'integer', 'exists:properties,id'],
             'target_url' => ['sometimes', 'nullable', 'url', 'max:2048'],
             'scan_journey_id' => ['sometimes', 'nullable', 'integer', 'exists:scan_journeys,id'],
+            'actions_acknowledged' => ['sometimes', 'boolean'],
+            'journey_fingerprint' => ['sometimes', 'nullable', 'string', 'size:64'],
             'scan_config' => ['sometimes', 'nullable', 'array'],
             'scan_config.max_pages' => ['sometimes', 'integer', 'min:1', 'max:500'],
             'scan_config.include_patterns' => ['sometimes', 'array'],

@@ -3,6 +3,7 @@
 use App\Enums\ApiKeyScope;
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
+use App\Enums\ScanJourneyAction;
 use App\Enums\ScanStatus;
 use App\Jobs\RunScanJob;
 use App\Models\Agency;
@@ -12,6 +13,8 @@ use App\Models\Issue;
 use App\Models\Organization;
 use App\Models\Property;
 use App\Models\Scan;
+use App\Models\ScanJourney;
+use App\Models\ScanJourneyStep;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -146,6 +149,38 @@ it('returns conflict when a scan is already pending for the property', function 
     ])->assertConflict();
 
     Queue::assertNothingPushed();
+});
+
+it('requires API callers to acknowledge interactive journey actions', function (): void {
+    Queue::fake();
+    $agency = Agency::factory()->create();
+    $token = createV1ApiKey($agency, [ApiKeyScope::ScansTrigger->value]);
+    $organization = Organization::factory()->create(['agency_id' => $agency->id]);
+    $property = Property::factory()->for($agency)->for($organization)->create();
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $organization->id,
+        'property_id' => $property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Click,
+        'url' => null,
+        'selector' => '#continue',
+    ]);
+    $headers = ['Authorization' => 'Bearer '.$token['plaintext']];
+
+    $this->postJson("/api/v1/properties/{$property->slug}/scans", ['journey_id' => $journey->id], $headers)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('actions_acknowledged');
+    Queue::assertNothingPushed();
+
+    $this->postJson("/api/v1/properties/{$property->slug}/scans", [
+        'journey_id' => $journey->id,
+        'actions_acknowledged' => true,
+    ], $headers)->assertCreated();
+    Queue::assertPushed(RunScanJob::class, 1);
 });
 
 it('returns an audit report only to a key with report access', function (): void {
