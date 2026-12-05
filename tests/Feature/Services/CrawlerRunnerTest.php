@@ -140,6 +140,33 @@ it('passes authentication data through stdin without placing secrets in the comm
     });
 });
 
+it('passes action steps and authentication together through stdin', function (): void {
+    $profile = ScanAuthProfile::factory()->create([
+        'type' => ScanAuthType::Basic,
+        'config' => ['username' => 'scanner', 'password' => 'private-password'],
+    ]);
+    $steps = [[
+        'action' => 'fill',
+        'value' => 'private-action-value',
+        'isSensitive' => true,
+    ]];
+    crawlerOutput([]);
+
+    $this->runner->run($profile->property->base_url, 60, authProfile: $profile, journeySteps: $steps);
+
+    Process::assertRan(function ($process) use ($steps): bool {
+        $command = implode(' ', (array) $process->command);
+        $input = json_decode($process->input, true);
+
+        return in_array('--journey-stdin', $process->command, true)
+            && ! in_array('--auth-stdin', $process->command, true)
+            && ! str_contains($command, 'private-password')
+            && ! str_contains($command, 'private-action-value')
+            && $input['auth']['config']['password'] === 'private-password'
+            && $input['steps'] === $steps;
+    });
+});
+
 it('rejects authentication profiles when the scan URL is outside the property origin', function (): void {
     $profile = ScanAuthProfile::factory()->create();
 
@@ -165,6 +192,54 @@ it('redacts authentication secrets from crawler output', function (): void {
     $result = $this->runner->run($profile->property->base_url, 60, authProfile: $profile);
 
     expect($result['pages'][0]['visibleText'])->toBe('[REDACTED]');
+});
+
+it('redacts encoded action values after parsing crawler output without changing step identities', function (): void {
+    $secret = 'A "private&value"';
+    $stepKey = '12345678-1234-4234-8234-123456789012';
+    $steps = [['action' => 'fill', 'value' => $secret, 'isSensitive' => true]];
+    $escapedJson = substr(json_encode($secret, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1);
+    Process::fake([
+        '*' => Process::result(json_encode([
+            'pages' => [[
+                'url' => 'https://example.com/',
+                'journeyStep' => ['key' => $stepKey, 'position' => 1, 'label' => 'Form'],
+                'visibleText' => implode(' | ', [
+                    $secret,
+                    rawurlencode($secret),
+                    urlencode($secret),
+                    htmlspecialchars($secret, ENT_QUOTES, 'UTF-8'),
+                    $escapedJson,
+                ]),
+            ]],
+            'pdfs' => [],
+        ])),
+    ]);
+
+    $result = $this->runner->run('https://example.com/', 60, journeySteps: $steps);
+
+    expect($result['pages'][0]['visibleText'])->toBe(implode(' | ', array_fill(0, 5, '[REDACTED]')))
+        ->and($result['pages'][0]['journeyStep']['key'])->toBe($stepKey);
+});
+
+it('does not expose action secrets in crawler errors or invalid output', function (): void {
+    $secret = 'private-action-value';
+    $steps = [['action' => 'fill', 'value' => $secret, 'isSensitive' => true]];
+
+    foreach ([
+        Process::result(output: '', errorOutput: $secret, exitCode: 1),
+        Process::result(output: "invalid {$secret}"),
+    ] as $result) {
+        Process::fake(['*' => $result]);
+
+        try {
+            $this->runner->run('https://example.com/', 60, journeySteps: $steps);
+            test()->fail('The crawler failure must be reported.');
+        } catch (ScanProcessException $exception) {
+            expect($exception->getMessage())->not->toContain($secret)
+                ->and($exception->getPrevious())->toBeNull();
+        }
+    }
 });
 
 // ─── Return value ─────────────────────────────────────────────────────────────
