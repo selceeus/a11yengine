@@ -1,0 +1,21 @@
+{
+  "skill": "forms-specialist",
+  "scope": [
+    "resources\\js\\components\\agency-insights-chat.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Design specifies a named POST form and native labeled property/history selects.",
+    "Design specifies a labeled required question textarea with maxLength 2000 and visible privacy/evidence help.",
+    "Explicit Send preserves Enter for newlines.",
+    "Validation errors have field associations, validation-only invalid states, and first-invalid-field focus.",
+    "Network failure focuses a summary and retains the draft.",
+    "Busy state prevents duplicate sends while Close remains usable."
+  ],
+  "notes": [
+    "Pre-edit design review only: no confirmed blocking form design defects; implementation and runtime behavior are not verified.",
+    "Implement labels with htmlFor/id, native required, visible required/2000-character instructions, and aria-describedby associations for relevant help as well as errors; preserve help associations when errors appear.",
+    "Use an explicitly named form, named controls, a submit Send button, and type=button for Close; guard the submit handler against duplicates without disabling Close.",
+    "Use descriptive default select options, actionable visible validation messages, a programmatically focusable network-error summary, and announced submission feedback. These are implementation acceptance checks, not observed defects."
+  ]
+}

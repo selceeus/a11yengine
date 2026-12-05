@@ -635,7 +635,7 @@ Violations are stored as `PdfViolation` records linked to the `PdfDocument`. Res
 
 ## AI Agents
 
-All agents use Laravel AI with structured JSON output and a 300-second timeout.
+All agents use Laravel AI with structured JSON output. Audit and report agents use a 300-second timeout; the insights chat uses a 120-second provider timeout.
 
 | Agent               | Input                                                                     | Output                                                                                                                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -645,6 +645,7 @@ All agents use Laravel AI with structured JSON output and a 300-second timeout.
 | `RiskAdvisoryAgent` | Open issues, property/org/agency scope, RAG                               | Prioritised list with `severity`, `risk_reduction_score`, `ease_of_remediation`, `quick_win`                                                                                                                                      |
 | `IssueClusterAgent` | Open issue set                                                            | `clusters` with `cluster_name`, `common_component`, `recommended_fix`, `severity` (critical/high/medium/low), `priority` (high/medium/low), `issue_ids`, `wcag_categories`, `affected_pages`, `ai_notes`                          |
 | `GovernanceAgent`   | Audit + scan + content audit data, RAG                                    | `executive_narrative`, `summary_cards`, `recommendations`, `source_refs`                                                                                                                                                          |
+| `InsightAgent` | Private conversation + agency-scoped property evidence + WCAG/remediation retrieval | Plain-text `answer` and validated `source_ids` |
 
 ### RAG Knowledge Base
 
@@ -659,6 +660,16 @@ Three embedding stores (pgvector, HNSW index, 1536 dimensions):
 `RagRetrievalService` exposes `findWcagChunks()`, `findLawsuits()`, and `findSimilarRemediations()` for cosine-similarity lookup at inference time.
 
 If the WCAG knowledge base has not been indexed (`WcagEmbedding` table is empty), the dashboard displays a prominent dismissable warning prompting an admin to run `php artisan rag:index-wcag`.
+
+### Agency Insights Chat
+
+Agency administrators can open **Agency insights** using the lower-right chat icon on authenticated application pages. Select all agency properties or a single property, ask a question, and follow the cited sources. Conversations are private to the administrator and agency; start a new conversation to change property scope.
+
+The chat combines exact current issue totals with bounded property evidence: up to 20 properties, latest completed scans and AI audits, first/latest risk snapshots within 90 days, up to 15 relevant issues, and three recent governance reports. Indexed WCAG guidance and agency-scoped remediation patterns supplement these records. The assistant is instructed to disclose evidence limits and distinguish previous AI opinions from verified data. It does not certify compliance or change records.
+
+Run database migrations before enabling the feature. Configure the existing AI provider and use a non-sync queue connection with a running worker for the `default` queue. The answer job has a 180-second timeout; set the queue's retry interval above that timeout (for example, `DB_QUEUE_RETRY_AFTER=240` for database queues). Index the existing RAG stores to enable semantic knowledge retrieval. Empty indexes do not prevent database-backed answers; retrieval/provider failures are shown explicitly.
+
+Questions and relevant agency evidence are sent to the configured AI provider. Do not include secrets or personal information in questions. Saved conversations contain questions, answers, and citation links, not full retrieval contexts. Review the provider's data-processing terms before using agency data.
 
 ---
 

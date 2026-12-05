@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\GenerateContentAuditController;
 use App\Http\Controllers\Api\GenerateGovernanceReportController;
 use App\Http\Controllers\Api\GenerateIssueClustersController;
 use App\Http\Controllers\Api\GenerateRiskAdvisoryController;
+use App\Http\Controllers\Api\InsightChatController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrgIssueSummaryController;
 use App\Http\Controllers\Api\OrgRiskTrendsController;
@@ -60,6 +61,13 @@ Route::get('/', function () {
 Route::get('dashboard', DashboardController::class)->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
+    Route::get('api/insights/conversations', [InsightChatController::class, 'index'])
+        ->name('insights.index');
+    Route::get('api/insights/conversations/{conversation}', [InsightChatController::class, 'show'])
+        ->whereNumber('conversation')->name('insights.show');
+    Route::post('api/insights/messages', [InsightChatController::class, 'store'])
+        ->middleware('throttle:10,1')->name('insights.store');
+
     Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
     Route::get('organizations/create', [OrganizationController::class, 'create'])->name('organizations.create');
     Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');

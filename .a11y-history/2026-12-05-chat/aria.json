@@ -1,0 +1,19 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "resources\\js\\components\\agency-insights-chat.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "The proposed native dialog opened with showModal() provides modal semantics without a custom dialog role.",
+    "The proposed named native launcher and labeled native selects and textarea provide appropriate control semantics.",
+    "The proposed chronological ol transcript with explicit speaker text preserves message order and speaker identity without requiring role=\"log\".",
+    "The proposed persistent polite status region inside the dialog announces each completed answer once without making the entire transcript live.",
+    "Plain-text answers and native source links avoid unnecessary custom semantics."
+  ],
+  "notes": [
+    "Pre-edit design review only: no confirmed blocking ARIA design problems in the supplied plan; no implementation or runtime behavior was verified.",
+    "Implementation must associate the dialog with its h2 title using aria-labelledby and its concise description using aria-describedby, with valid unique IDs.",
+    "Verify initial focus, keyboard dismissal and focus restoration to the launcher; keep the status region mounted before updating it and avoid duplicate announcements from transcript content."
+  ]
+}

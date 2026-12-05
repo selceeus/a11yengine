@@ -84,7 +84,7 @@ class RagRetrievalService
      *
      * @return list<array{rule_key: string, wcag_criteria: string|null, description: string, resolution: string, outcome: string|null, resolved_count: int, score: float}>
      */
-    public function findSimilarRemediations(string $query, int $limit = 5): array
+    public function findSimilarRemediations(string $query, int $limit = 5, ?int $agencyId = null, ?int $propertyId = null): array
     {
         $queryEmbedding = $this->embeddings->embed($query);
 
@@ -93,7 +93,10 @@ class RagRetrievalService
         }
 
         $builder = RemediationEmbedding::query()
-            ->select(['rule_key', 'wcag_criteria', 'description', 'resolution', 'outcome']);
+            ->select(['rule_key', 'wcag_criteria', 'description', 'resolution', 'outcome'])
+            ->when($agencyId !== null, fn (Builder $query) => $query->whereHas('issue',
+                fn (Builder $issues) => $issues->where('agency_id', $agencyId)
+                    ->when($propertyId !== null, fn (Builder $query) => $query->where('property_id', $propertyId))));
 
         $ranked = $this->nearestNeighbors($builder, $queryEmbedding, $limit)
             ->map(fn ($row) => [
@@ -111,6 +114,9 @@ class RagRetrievalService
         }
 
         $counts = RemediationEmbedding::query()
+            ->when($agencyId !== null, fn (Builder $query) => $query->whereHas('issue',
+                fn (Builder $issues) => $issues->where('agency_id', $agencyId)
+                    ->when($propertyId !== null, fn (Builder $query) => $query->where('property_id', $propertyId))))
             ->whereIn('rule_key', array_column($ranked, 'rule_key'))
             ->selectRaw('rule_key, COUNT(*) as total')
             ->groupBy('rule_key')

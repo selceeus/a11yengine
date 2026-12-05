@@ -173,3 +173,27 @@ it('limits results to the requested count', function (): void {
 
     expect($results)->toHaveCount(3);
 });
+
+it('scopes semantic remediation retrieval and counts to the agency and property', function (): void {
+    $property = \App\Models\Property::factory()->create();
+    $otherProperty = \App\Models\Property::factory()->create(['agency_id' => $property->agency_id]);
+    foreach ([$property, $otherProperty, \App\Models\Property::factory()->create()] as $index => $site) {
+        $issue = \App\Models\Issue::factory()->create([
+            'agency_id' => $site->agency_id, 'organization_id' => $site->organization_id,
+            'property_id' => $site->id,
+        ]);
+        RemediationEmbedding::create([
+            'issue_id' => $issue->id, 'rule_key' => 'image-alt',
+            'description' => 'Pattern '.$index, 'resolution' => 'Fix '.$index,
+            'embedding' => testVector([1.0, 0.0]),
+        ]);
+    }
+    $this->mockEmbedding->allows('embed')->andReturn(testVector([1.0, 0.0]));
+    $agencyResults = $this->service->findSimilarRemediations('alt', 5, $property->agency_id);
+    expect($agencyResults)->toHaveCount(2)
+        ->and($agencyResults[0]['resolved_count'])->toBe(2);
+    $propertyResults = $this->service->findSimilarRemediations('alt', 5, $property->agency_id, $property->id);
+    expect($propertyResults)->toHaveCount(1)
+        ->and($propertyResults[0]['description'])->toBe('Pattern 0')
+        ->and($propertyResults[0]['resolved_count'])->toBe(1);
+});

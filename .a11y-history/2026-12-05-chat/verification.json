@@ -1,0 +1,17 @@
+{
+  "skill": "chat-runtime-verification",
+  "scope": ["resources\\js\\components\\agency-insights-chat.tsx"],
+  "findings": [],
+  "passed": [
+    "Browser test verified Enter inserts a newline, Escape and Close return focus to the launcher, and background controls stay inert while the native dialog is open.",
+    "Browser test verified a pending-answer announcement after two seconds and a completed-answer announcement when reopening the dialog.",
+    "Browser test verified 320 CSS pixel reflow with long answer text and citation labels.",
+    "axe-core reported no violations in the chat dialog in either light or dark theme.",
+    "Browser test verified validation focus, associated errors, draft preservation, and draft recovery after a failed queued answer."
+  ],
+  "notes": [
+    "The pre-edit LIVE-PENDING-STATUS recommendation is implemented and covered by the browser test.",
+    "Automated browser tests do not establish full WCAG conformance. Real screen-reader and virtual-keyboard testing remain recommended.",
+    "Command passed: node --test tests\\ui-insights-chat.test.cjs."
+  ]
+}

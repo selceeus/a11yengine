@@ -1,0 +1,17 @@
+{
+  "skill": "modal-specialist",
+  "scope": [
+    "resources\\js\\components\\agency-insights-chat.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Design: native dialog.showModal() supplies modal semantics and outside inertness without a manual focus trap.",
+    "Design: h2 naming, concise purpose description and question initial focus suit a simple chat.",
+    "Design: Escape and always-enabled visible Close dismiss and restore launcher focus.",
+    "Design: viewport-constrained width and height, whole-panel scrolling and no sticky controls avoid planned focus obstruction."
+  ],
+  "notes": [
+    "Pre-edit design gate only; no blocking design problems identified. Implementation and runtime behavior have not been verified.",
+    "Use a native launcher button, preserve native dialog semantics, and verify focus restoration on both Escape and Close. Test narrow viewports and keyboard reachability after long conversations."
+  ]
+}

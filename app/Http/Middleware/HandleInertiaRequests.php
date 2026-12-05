@@ -52,6 +52,8 @@ class HandleInertiaRequests extends Middleware
                     'two_factor_enabled' => ! empty($user->two_factor_secret),
                 ] : null,
                 'agencyId' => $user?->agency_id,
+                'canUseInsights' => $user?->agency_id !== null
+                    && $user->canManageAgency($user->agency_id),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [

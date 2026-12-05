@@ -1,0 +1,25 @@
+{
+  "skill": "live-region-controller",
+  "scope": ["resources\\js\\components\\agency-insights-chat.tsx"],
+  "findings": [
+    {
+      "rule": "LIVE-PENDING-STATUS",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources\\js\\components\\agency-insights-chat.tsx",
+      "summary": "The plan specifies busy state but no pending announcement, potentially leaving screen-reader users unaware that a slow answer request is processing.",
+      "fix": "For requests exceeding two seconds, update the existing status with 'Preparing answer'; cancel that update on completion or closing. Keep this status outside the busy transcript and announce completed answer availability once.",
+      "evidence": "Transcript aria-busy during pending request; status announces completed answer availability."
+    }
+  ],
+  "passed": [
+    "Planned persistent polite atomic status, separate from chronological non-live transcript.",
+    "Planned focused text error summary without duplicate alert; no success focus steal.",
+    "Planned pending state and transcript retention on close."
+  ],
+  "notes": [
+    "Design review only; implementation and screen-reader behavior remain unverified.",
+    "On reopen, expose retained results; defer any unannounced completion until the dialog is accessible. Deduplicate by request and clear stale status before subsequent requests. Never focus a closed dialog's error summary."
+  ]
+}

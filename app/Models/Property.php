@@ -74,6 +74,11 @@ class Property extends Model
         return $this->hasMany(Scan::class);
     }
 
+    public function audits(): HasMany
+    {
+        return $this->hasMany(Audit::class);
+    }
+
     public function authProfiles(): HasMany
     {
         return $this->hasMany(ScanAuthProfile::class);

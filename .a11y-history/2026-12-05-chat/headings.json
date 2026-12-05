@@ -1,0 +1,16 @@
+{
+  "skill": "alt-text-headings",
+  "scope": [
+    "resources\\js\\components\\agency-insights-chat.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Planned h2 Agency insights and optional subordinate h3 Conversation preserve the existing page h1 without skipped heading levels.",
+    "Planned MessageCircle icon is decorative and aria-hidden; its launcher has the functional accessible name Open agency insights.",
+    "Planned plain-text responses and descriptive citation labels introduce no image alternative requirements.",
+    "The design retains existing page title and landmarks."
+  ],
+  "notes": [
+    "Pre-edit design gate only: no blocking problems identified within text alternatives and heading structure scope; implementation and runtime behavior were not audited."
+  ]
+}

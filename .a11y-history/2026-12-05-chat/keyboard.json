@@ -1,0 +1,16 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": ["resources\\js\\components\\agency-insights-chat.tsx"],
+  "findings": [],
+  "passed": [
+    "Design review: native showModal dialog, native Escape/close, launcher focus restoration and initial question focus.",
+    "Design review: Enter inserts a newline; explicit Send and native selects preserve standard keyboard interaction.",
+    "Design review: scrollable 320px dialog, outline focus indicators, 48px launcher and 44px controls.",
+    "Design review: answers do not automatically move focus or scroll."
+  ],
+  "notes": [
+    "No blocking keyboard design problems identified; this is a pre-edit review, not runtime verification.",
+    "Implementation must preserve logical Tab order, keyboard scrolling of overflow content and unobscured focused controls; make a separate non-focusable scroll region keyboard focusable if introduced.",
+    "Runtime verification of Tab/Shift+Tab containment, Escape, close-button focus restoration, select navigation, focus visibility and 320px scrolling remains required."
+  ]
+}

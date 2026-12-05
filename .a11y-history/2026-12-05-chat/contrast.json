@@ -1,0 +1,18 @@
+{
+  "skill": "contrast-master",
+  "scope": ["resources\\js\\components\\agency-insights-chat.tsx"],
+  "findings": [],
+  "passed": [
+    "Light text #0f172a on #ffffff: 17.85:1; passes WCAG 1.4.3 AA.",
+    "Dark text #f8fafc on #0f172a: 17.06:1; passes WCAG 1.4.3 AA.",
+    "Light input border #64748b on #ffffff: 4.76:1; passes WCAG 1.4.11 AA.",
+    "Dark input border #94a3b8 on #0f172a: 6.96:1; passes WCAG 1.4.11 AA.",
+    "Focus currentColor against the proposed backgrounds: 17.85:1 light and 17.06:1 dark; passes non-text contrast with the proposed 2px offset.",
+    "Underlined source links and non-color error and selected-state indicators avoid color-only meaning by design.",
+    "No proposed animations or flashing content."
+  ],
+  "notes": [
+    "Pre-edit design gate only: no blocking problems in the proposed pairs; no implementation or runtime conformance verified.",
+    "Focus visibility assumes currentColor inherits the proposed text color, a visible outline style and width, and no clipping or obscuring overlays."
+  ]
+}
