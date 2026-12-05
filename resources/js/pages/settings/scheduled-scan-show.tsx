@@ -1,30 +1,22 @@
-import { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Globe } from 'lucide-react';
+import { useState } from 'react';
+import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
+import ScheduledScanForm, { type ScheduledScanDetails } from '@/components/scheduled-scan-form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
+import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
-import type { BreadcrumbItem } from '@/types';
 import { index as scheduledScansIndex } from '@/routes/scheduled-scans';
-import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
+import type { BreadcrumbItem } from '@/types';
 
 type Organization = { id: number; name: string };
 type Property = { id: number; name: string; base_url: string };
 
-type ScheduledScan = {
-    id: number;
-    type: 'once' | 'recurring';
-    frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly' | null;
-    scheduled_at: string | null;
-    run_time: string | null;
-    timezone: string | null;
-    run_day_of_week: number | null;
-    run_day_of_month: number | null;
-    next_run_at: string | null;
-    last_run_at: string | null;
-    is_active: boolean;
+type ScheduledScan = ScheduledScanDetails & {
     property: Property | null;
     organization: Organization | null;
 };
@@ -93,7 +85,10 @@ export default function ScheduledScanShow({
     scheduledScan: ScheduledScan;
     recentScans: RecentScan[];
 }) {
+    const { rememberOpener, restoreFocus } = useDialogFocusReturn();
     const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [editOpen, setEditOpen] = useState(false);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Scheduled Scans', href: scheduledScansIndex().url },
@@ -105,26 +100,31 @@ export default function ScheduledScanShow({
             return;
         }
 
+        if (!scheduledScan.property) {
+            setDeleteError('This schedule has no property and cannot be deleted here.');
+            return;
+        }
         setDeleting(true);
+        setDeleteError(null);
 
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
-        const res = await fetch(
-            `/api/properties/${scheduledScan.property?.id}/scheduled-scan/${scheduledScan.id}`,
-            {
+        try {
+            const res = await fetch(`/api/properties/${scheduledScan.property.id}/scheduled-scan/${scheduledScan.id}`, {
                 method: 'DELETE',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-            },
-        );
-
-        setDeleting(false);
-
-        if (!res.ok) return;
-
-        router.visit(scheduledScansIndex().url);
+            });
+            if (!res.ok) {
+                throw new Error(`Could not delete schedule (HTTP ${res.status}).`);
+            }
+            router.visit(scheduledScansIndex().url);
+        } catch (failure) {
+            setDeleteError(failure instanceof Error ? failure.message : 'Could not delete schedule.');
+            setDeleting(false);
+        }
     }
 
     return (
@@ -133,7 +133,7 @@ export default function ScheduledScanShow({
 
             <div className="flex flex-col gap-6 p-6">
                 {/* Header */}
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex items-start gap-4">
                         <Button variant="ghost" size="sm" asChild className="mt-0.5">
                             <Link href={scheduledScansIndex().url}>
@@ -159,16 +159,20 @@ export default function ScheduledScanShow({
                         </div>
                     </div>
 
-                    <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={deleting}
-                        onClick={deleteScheduledScan}
-                    >
-                        {deleting ? 'Deleting…' : 'Delete'}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        {scheduledScan.property && (
+                            <Button size="sm" variant="outline" onClick={(event) => { rememberOpener(event.currentTarget); setEditOpen(true); }}>
+                                {!scheduledScan.is_active && (scheduledScan.pause_reason || scheduledScan.journey_missing) ? 'Review and resume' : 'Edit schedule'}
+                            </Button>
+                        )}
+                        <Button size="sm" variant="destructive" disabled={deleting} onClick={deleteScheduledScan}>
+                            {deleting ? 'Deleting…' : 'Delete'}
+                        </Button>
+                    </div>
                 </div>
 
+                <p role="alert" className="text-sm text-destructive-foreground">{deleteError}</p>
+                {scheduledScan.pause_reason && <p className="text-sm">{scheduledScan.pause_reason}</p>}
                 <Separator />
 
                 <div className="grid gap-6 lg:grid-cols-3">
@@ -179,6 +183,12 @@ export default function ScheduledScanShow({
                         </CardHeader>
                         <CardContent>
                             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                                <div>
+                                    <dt className="text-muted-foreground">Scan target</dt>
+                                    <dd className="mt-0.5 font-medium">
+                                        {scheduledScan.journey ? `Journey: ${scheduledScan.journey.name}` : scheduledScan.journey_missing ? 'Journey unavailable' : 'Full site'}
+                                    </dd>
+                                </div>
                                 <div>
                                     <dt className="text-muted-foreground">Type</dt>
                                     <dd className="mt-0.5 font-medium capitalize">{frequencyLabel(scheduledScan)}</dd>
@@ -306,6 +316,24 @@ export default function ScheduledScanShow({
                     )}
                 </div>
             </div>
+            <Dialog open={editOpen} onOpenChange={setEditOpen}>
+                <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto" onCloseAutoFocus={restoreFocus}>
+                    <DialogHeader>
+                        <DialogTitle>Review scheduled scan</DialogTitle>
+                    </DialogHeader>
+                    {scheduledScan.property && (
+                        <ScheduledScanForm
+                            propertyId={scheduledScan.property.id}
+                            schedule={scheduledScan}
+                            onSaved={() => {
+                                setEditOpen(false);
+                                router.reload({ only: ['scheduledScan'] });
+                            }}
+                            onCancel={() => setEditOpen(false)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }

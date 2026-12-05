@@ -1,4 +1,4 @@
-import { Head, Link, useForm, usePoll } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import AccessibilityStatementController from '@/actions/App/Http/Controllers/AccessibilityStatementController';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
@@ -9,12 +9,11 @@ import { ContentAuditPanel } from '@/components/ContentAuditPanel';
 import { IssueClusterPanel } from '@/components/IssueClusterPanel';
 import { RiskPriorityPanel } from '@/components/RiskPriorityPanel';
 import { ScanStatusBadge } from '@/components/ScanStatusBadge';
+import ScheduledScanForm, { type ScheduledScanDetails } from '@/components/scheduled-scan-form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
@@ -55,19 +54,6 @@ type LighthouseAverages = {
     seo_score: number;
 } | null;
 
-type ScheduledScan = {
-    id: number;
-    type: 'once' | 'recurring';
-    frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly' | null;
-    scheduled_at: string | null;
-    next_run_at: string;
-    run_time: string | null;
-    run_day_of_week: number | null;
-    run_day_of_month: number | null;
-    is_active: boolean;
-    last_run_at: string | null;
-};
-
 type ScheduleDialogState =
     | { open: false }
     | { open: true; mode: 'create' | 'edit' };
@@ -84,19 +70,13 @@ type OverviewState =
     | { open: true; scanId: number; loading: true }
     | { open: true; scanId: number; loading: false; severityBreakdown: SeverityRow[]; lighthouseAverages: LighthouseOverviewAverages | null };
 
-function toLocalInputValue(utcIso: string): string {
-    const d = new Date(utcIso);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 export default function Show({
     property,
     recentScans,
     lighthouseAverages,
     severityBreakdown,
     topRules,
-    scheduledScan: initialScheduledScan,
+    scheduledScan,
     latestExperienceScore,
     experienceScoreDelta,
     canManageAccessibilityStatement,
@@ -106,7 +86,7 @@ export default function Show({
     lighthouseAverages: LighthouseAverages;
     severityBreakdown: SeverityRow[];
     topRules: Record<string, number>;
-    scheduledScan: ScheduledScan | null;
+    scheduledScan: ScheduledScanDetails | null;
     latestExperienceScore: number | null;
     experienceScoreDelta: number | null;
     canManageAccessibilityStatement: boolean;
@@ -122,91 +102,16 @@ export default function Show({
             return () => stop();
         }
     }, [hasActiveScans, start, stop]);
-    const [scheduledScan, setScheduledScan] = useState<ScheduledScan | null>(initialScheduledScan);
     const [scheduleDialog, setScheduleDialog] = useState<ScheduleDialogState>({ open: false });
-    const [scheduleType, setScheduleType] = useState<'once' | 'recurring'>('recurring');
-    const [scheduleFrequency, setScheduleFrequency] = useState<string>('weekly');
-    const [scheduleAt, setScheduleAt] = useState<string>('');
-    const [scheduleTime, setScheduleTime] = useState<string>('09:00');
-    const [scheduleDayOfWeek, setScheduleDayOfWeek] = useState<string>('1');
-    const [scheduleDayOfMonth, setScheduleDayOfMonth] = useState<string>('1');
     const [scheduleRemoveConfirm, setScheduleRemoveConfirm] = useState(false);
     const [scheduleRemoving, setScheduleRemoving] = useState(false);
-    const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
     const [scheduleError, setScheduleError] = useState<string | null>(null);
     const [scheduleToggling, setScheduleToggling] = useState(false);
 
     function openScheduleDialog(mode: 'create' | 'edit') {
-        if (mode === 'edit' && scheduledScan) {
-            setScheduleType(scheduledScan.type);
-            setScheduleFrequency(scheduledScan.frequency ?? 'weekly');
-            setScheduleAt(scheduledScan.scheduled_at ? toLocalInputValue(scheduledScan.scheduled_at) : '');
-            setScheduleTime(scheduledScan.run_time ?? '09:00');
-            setScheduleDayOfWeek(scheduledScan.run_day_of_week?.toString() ?? '1');
-            setScheduleDayOfMonth(scheduledScan.run_day_of_month?.toString() ?? '1');
-        } else {
-            setScheduleType('recurring');
-            setScheduleFrequency('weekly');
-            setScheduleAt('');
-            setScheduleTime('09:00');
-            setScheduleDayOfWeek('1');
-            setScheduleDayOfMonth('1');
-        }
         setScheduleError(null);
         setScheduleRemoveConfirm(false);
         setScheduleDialog({ open: true, mode });
-    }
-
-    async function submitSchedule(e: React.FormEvent) {
-        e.preventDefault();
-        setScheduleSubmitting(true);
-        setScheduleError(null);
-
-        const isEdit = scheduleDialog.open && scheduleDialog.mode === 'edit' && scheduledScan;
-        const url = isEdit
-            ? `/api/properties/${property.id}/scheduled-scan/${scheduledScan!.id}`
-            : `/api/properties/${property.id}/scheduled-scan`;
-
-        const body: Record<string, string | number> = {
-            type: scheduleType,
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        };
-        if (scheduleType === 'once') {
-            body.scheduled_at = new Date(scheduleAt).toISOString();
-        } else {
-            body.frequency = scheduleFrequency;
-            body.run_time = scheduleTime;
-            if (scheduleFrequency === 'weekly') {
-                body.run_day_of_week = Number(scheduleDayOfWeek);
-            }
-            if (scheduleFrequency === 'monthly' || scheduleFrequency === 'quarterly') {
-                body.run_day_of_month = Number(scheduleDayOfMonth);
-            }
-        }
-
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
-
-        const res = await fetch(url, {
-            method: isEdit ? 'PUT' : 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-            body: JSON.stringify(body),
-        });
-
-        setScheduleSubmitting(false);
-
-        if (!res.ok) {
-            const json = await res.json().catch(() => ({}));
-            setScheduleError(json.message ?? 'Failed to save schedule.');
-            return;
-        }
-
-        const json = await res.json();
-        setScheduledScan(json.scheduledScan);
-        setScheduleDialog({ open: false });
     }
 
     async function removeSchedule() {
@@ -216,49 +121,49 @@ export default function Show({
 
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
-        const res = await fetch(`/api/properties/${property.id}/scheduled-scan/${scheduledScan.id}`, {
-            method: 'DELETE',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-        });
-
-        setScheduleRemoving(false);
-
-        if (!res.ok) {
-            const json = await res.json().catch(() => ({}));
-            setScheduleError(json.message ?? 'Failed to remove schedule.');
-            return;
+        try {
+            const res = await fetch(`/api/properties/${property.id}/scheduled-scan/${scheduledScan.id}`, {
+                method: 'DELETE',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+            });
+            if (!res.ok) {
+                throw new Error(`Could not remove schedule (HTTP ${res.status}).`);
+            }
+            setScheduleDialog({ open: false });
+            router.reload({ only: ['scheduledScan'], onFinish: () => setScheduleRemoving(false) });
+        } catch (failure) {
+            setScheduleError(failure instanceof Error ? failure.message : 'Could not remove schedule.');
+            setScheduleRemoving(false);
         }
-
-        setScheduledScan(null);
-        setScheduleDialog({ open: false });
     }
 
     async function toggleSchedule() {
         if (!scheduledScan) return;
         setScheduleToggling(true);
+        setScheduleError(null);
 
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
-        const res = await fetch(
-            `/api/properties/${property.id}/scheduled-scan/${scheduledScan.id}/toggle`,
-            {
+        try {
+            const res = await fetch(`/api/properties/${property.id}/scheduled-scan/${scheduledScan.id}/toggle`, {
                 method: 'PATCH',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-            },
-        );
-
-        setScheduleToggling(false);
-
-        if (!res.ok) return;
-
-        const json = await res.json();
-        setScheduledScan((prev) => (prev ? { ...prev, is_active: json.scheduledScan.is_active } : prev));
+            });
+            if (!res.ok) {
+                const json: { message?: string } | null = await res.json().catch(() => null);
+                throw new Error(json?.message ?? `Could not change schedule (HTTP ${res.status}).`);
+            }
+            router.reload({ only: ['scheduledScan'], onFinish: () => setScheduleToggling(false) });
+        } catch (failure) {
+            setScheduleError(failure instanceof Error ? failure.message : 'Could not change schedule.');
+            setScheduleToggling(false);
+        }
     }
 
     async function openOverview(scan: Scan) {
@@ -531,18 +436,21 @@ export default function Show({
 
                 {/* Recent scans */}
                 <div className="border">
-                    <div className="flex items-center justify-between border-b px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
                         <h2 className="mb-4 text-sm">Recent scans</h2>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             {scheduledScan ? (
-                            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                                 <Badge variant={scheduledScan.is_active ? 'default' : 'secondary'} className="text-xs">
                                     {scheduledScan.is_active ? 'Active' : 'Paused'}
                                 </Badge>
                                 <span>
+                                    {scheduledScan.journey ? `Journey: ${scheduledScan.journey.name}` : scheduledScan.journey_missing ? 'Journey unavailable' : 'Full site'}
+                                </span>
+                                <span>
                                     Next:{' '}
                                     <span className="font-medium text-foreground">
-                                        {new Date(scheduledScan.next_run_at).toLocaleString()}
+                                        {scheduledScan.next_run_at ? new Date(scheduledScan.next_run_at).toLocaleString() : '—'}
                                     </span>
                                     {scheduledScan.frequency && (
                                         <span className="ml-1 capitalize">· {scheduledScan.frequency}</span>
@@ -556,18 +464,18 @@ export default function Show({
                                         </span>
                                     </span>
                                 )}
-                                <button
+                                {(!scheduledScan.pause_reason && !scheduledScan.journey_missing || scheduledScan.is_active) && <button
                                     onClick={toggleSchedule}
                                     disabled={scheduleToggling}
                                     className="text-primary hover:underline disabled:opacity-50"
                                 >
                                     {scheduleToggling ? '…' : scheduledScan.is_active ? 'Pause' : 'Resume'}
-                                </button>
+                                </button>}
                                 <button
                                     onClick={(event) => { rememberOpener(event.currentTarget); openScheduleDialog('edit'); }}
                                     className="text-primary hover:underline"
                                 >
-                                    Edit
+                                    {!scheduledScan.is_active && (scheduledScan.pause_reason || scheduledScan.journey_missing) ? 'Review and resume' : 'Edit'}
                                 </button>
                             </div>
                         ) : (
@@ -580,6 +488,8 @@ export default function Show({
                             </Button>
                         </div>
                     </div>
+                    {scheduledScan?.pause_reason && <p className="px-4 pt-3 text-sm">{scheduledScan.pause_reason}</p>}
+                    {!scheduleDialog.open && <p role="alert" className="px-4 text-sm text-destructive-foreground">{scheduleError}</p>}
                     <table className="w-full text-sm data-table">
                         <thead className="border-b bg-muted/50">
                             <tr className="text-xs text-muted-foreground">
@@ -741,173 +651,42 @@ export default function Show({
 
             {/* Schedule Scan Dialog */}
             <Dialog open={scheduleDialog.open} onOpenChange={(open) => { if (!open) setScheduleDialog({ open: false }); }}>
-                <DialogContent className="max-w-md sm:max-w-md" onCloseAutoFocus={restoreFocus}>
+                <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto" onCloseAutoFocus={restoreFocus}>
                     <DialogHeader>
                         <DialogTitle>
                             {scheduleDialog.open && scheduleDialog.mode === 'edit' ? 'Update scheduled scan' : 'Schedule a scan'}
                         </DialogTitle>
                     </DialogHeader>
 
-                    <form onSubmit={submitSchedule} className="flex flex-col gap-5 pt-1">
-                        {/* Type toggle */}
-                        <div className="flex flex-col gap-1.5">
-                            <Label>Scan type</Label>
-                            <div className="flex gap-4">
-                                {(['recurring', 'once'] as const).map((t) => (
-                                    <label key={t} className="flex cursor-pointer items-center gap-2 text-sm">
-                                        <input
-                                            type="radio"
-                                            name="type"
-                                            value={t}
-                                            checked={scheduleType === t}
-                                            onChange={() => setScheduleType(t)}
-                                            className="accent-primary"
-                                        />
-                                        <span className="capitalize">{t === 'once' ? 'One-time' : 'Recurring'}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Recurring: frequency + day + time */}
-                        {scheduleType === 'recurring' && (
-                            <div className="flex flex-col gap-4">
-                                <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="frequency">Frequency</Label>
-                                    <Select value={scheduleFrequency} onValueChange={setScheduleFrequency}>
-                                        <SelectTrigger id="frequency">
-                                            <SelectValue placeholder="Select frequency…" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="daily">Daily</SelectItem>
-                                            <SelectItem value="weekly">Weekly</SelectItem>
-                                            <SelectItem value="monthly">Monthly</SelectItem>
-                                            <SelectItem value="quarterly">Quarterly</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                {scheduleFrequency === 'weekly' && (
-                                    <div className="flex flex-col gap-1.5">
-                                        <Label htmlFor="run_day_of_week">Day of week</Label>
-                                        <Select value={scheduleDayOfWeek} onValueChange={setScheduleDayOfWeek}>
-                                            <SelectTrigger id="run_day_of_week">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="0">Sunday</SelectItem>
-                                                <SelectItem value="1">Monday</SelectItem>
-                                                <SelectItem value="2">Tuesday</SelectItem>
-                                                <SelectItem value="3">Wednesday</SelectItem>
-                                                <SelectItem value="4">Thursday</SelectItem>
-                                                <SelectItem value="5">Friday</SelectItem>
-                                                <SelectItem value="6">Saturday</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
-
-                                {(scheduleFrequency === 'monthly' || scheduleFrequency === 'quarterly') && (
-                                    <div className="flex flex-col gap-1.5">
-                                        <Label htmlFor="run_day_of_month">
-                                            {scheduleFrequency === 'quarterly' ? 'Day of month (per quarter)' : 'Day of month'}
-                                        </Label>
-                                        <Select value={scheduleDayOfMonth} onValueChange={setScheduleDayOfMonth}>
-                                            <SelectTrigger id="run_day_of_month">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {Array.from({ length: 28 }, (_, i) => (
-                                                    <SelectItem key={i + 1} value={String(i + 1)}>
-                                                        {i + 1}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
-
-                                <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="run_time">Time</Label>
-                                    <input
-                                        id="run_time"
-                                        type="time"
-                                        value={scheduleTime}
-                                        onChange={(e) => setScheduleTime(e.target.value)}
-                                        required
-                                        className="flex h-9 w-full border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                    />
-                                </div>
-                            </div>
-                        )}
-
-                        {/* One-time: datetime */}
-                        {scheduleType === 'once' && (
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="scheduled_at">Date &amp; time</Label>
-                                <input
-                                    id="scheduled_at"
-                                    type="datetime-local"
-                                    value={scheduleAt}
-                                    onChange={(e) => setScheduleAt(e.target.value)}
-                                    required
-                                    className="flex h-9 w-full border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                />
-                            </div>
-                        )}
-
-                        {scheduleError && (
-                            <p className="text-xs text-destructive">{scheduleError}</p>
-                        )}
-
-                        <div className="flex items-center gap-2">
-                            {/* Remove button (edit mode only) */}
-                            {scheduleDialog.open && scheduleDialog.mode === 'edit' && (
-                                <div className="flex items-center gap-2">
-                                    {!scheduleRemoveConfirm ? (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                            onClick={() => setScheduleRemoveConfirm(true)}
-                                        >
-                                            Remove
-                                        </Button>
-                                    ) : (
-                                        <>
-                                            <Button
-                                                type="button"
-                                                variant="destructive"
-                                                size="sm"
-                                                disabled={scheduleRemoving}
-                                                onClick={removeSchedule}
-                                            >
-                                                {scheduleRemoving ? 'Removing…' : 'Confirm removal'}
-                                            </Button>
-                                            <button
-                                                type="button"
-                                                className="text-xs text-muted-foreground hover:text-foreground"
-                                                onClick={() => setScheduleRemoveConfirm(false)}
-                                            >
-                                                cancel
-                                            </button>
-                                        </>
-                                    )}
-                                </div>
+                    <ScheduledScanForm
+                        propertyId={property.id}
+                        schedule={scheduleDialog.open && scheduleDialog.mode === 'edit' ? scheduledScan ?? undefined : undefined}
+                        onSaved={() => {
+                            setScheduleDialog({ open: false });
+                            router.reload({ only: ['scheduledScan'] });
+                        }}
+                        onCancel={() => setScheduleDialog({ open: false })}
+                    />
+                    {scheduleDialog.open && scheduleDialog.mode === 'edit' && (
+                        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+                            {!scheduleRemoveConfirm ? (
+                                <Button type="button" variant="outline" size="sm" onClick={() => setScheduleRemoveConfirm(true)}>
+                                    Remove schedule
+                                </Button>
+                            ) : (
+                                <>
+                                    <span className="text-sm">Remove this schedule?</span>
+                                    <Button type="button" variant="destructive" size="sm" disabled={scheduleRemoving} onClick={removeSchedule}>
+                                        {scheduleRemoving ? 'Removing…' : 'Confirm removal'}
+                                    </Button>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setScheduleRemoveConfirm(false)}>
+                                        Cancel removal
+                                    </Button>
+                                </>
                             )}
-
-                            {/* Cancel + Save */}
-                            <div className="ml-auto flex gap-2">
-                                <Button type="button" variant="outline" onClick={() => setScheduleDialog({ open: false })}>
-                                    Cancel
-                                </Button>
-                                <Button type="submit" disabled={scheduleSubmitting}>
-                                    {scheduleSubmitting ? 'Saving…' : 'Save schedule'}
-                                </Button>
-                            </div>
                         </div>
-                    </form>
+                    )}
+                    <p role="alert" className="text-sm text-destructive-foreground">{scheduleError}</p>
                 </DialogContent>
             </Dialog>
         </AppLayout>

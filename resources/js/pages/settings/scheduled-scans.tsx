@@ -1,15 +1,14 @@
-import { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
+import ScheduledScansController from '@/actions/App/Http/Controllers/Settings/ScheduledScansController';
+import ScheduledScanForm from '@/components/scheduled-scan-form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
-import type { BreadcrumbItem } from '@/types';
 import { index as scheduledScansIndex } from '@/routes/scheduled-scans';
-import ScheduledScansController from '@/actions/App/Http/Controllers/Settings/ScheduledScansController';
+import type { BreadcrumbItem } from '@/types';
 
 type SimpleProperty = { id: number; name: string };
 type Organization = { id: number; name: string };
@@ -23,6 +22,10 @@ type ScheduledScan = {
     next_run_at: string | null;
     last_run_at: string | null;
     run_time: string | null;
+    scan_journey_id: number | null;
+    journey_missing: boolean;
+    pause_reason: string | null;
+    journey: { id: number; name: string } | null;
     property: Property | null;
     organization: Organization | null;
 };
@@ -37,110 +40,48 @@ function frequencyLabel(scan: ScheduledScan): string {
 }
 
 export default function ScheduledScansIndex({
-    scheduledScans: initialScans,
+    scheduledScans: scans,
     properties,
 }: {
     scheduledScans: ScheduledScan[];
     properties: SimpleProperty[];
 }) {
     const { rememberOpener, restoreFocus } = useDialogFocusReturn();
-    const [scans, setScans] = useState(initialScans);
     const [toggling, setToggling] = useState<number | null>(null);
     const [deleting, setDeleting] = useState<number | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null);
 
-    // Schedule scan dialog state
     const [scheduleOpen, setScheduleOpen] = useState(false);
-    const [schedulePropertyId, setSchedulePropertyId] = useState('');
-    const [scheduleType, setScheduleType] = useState<'once' | 'recurring'>('recurring');
-    const [scheduleFrequency, setScheduleFrequency] = useState('weekly');
-    const [scheduleTime, setScheduleTime] = useState('09:00');
-    const [scheduleDayOfWeek, setScheduleDayOfWeek] = useState('1');
-    const [scheduleDayOfMonth, setScheduleDayOfMonth] = useState('1');
-    const [scheduleAt, setScheduleAt] = useState('');
-    const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
-    const [scheduleError, setScheduleError] = useState<string | null>(null);
 
     function openScheduleDialog() {
-        setSchedulePropertyId('');
-        setScheduleType('recurring');
-        setScheduleFrequency('weekly');
-        setScheduleTime('09:00');
-        setScheduleDayOfWeek('1');
-        setScheduleDayOfMonth('1');
-        setScheduleAt('');
-        setScheduleError(null);
         setScheduleOpen(true);
     }
 
-    async function submitSchedule(e: React.FormEvent) {
-        e.preventDefault();
-        setScheduleSubmitting(true);
-        setScheduleError(null);
-
-        const body: Record<string, string | number> = {
-            type: scheduleType,
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        };
-        if (scheduleType === 'once') {
-            body.scheduled_at = new Date(scheduleAt).toISOString();
-        } else {
-            body.frequency = scheduleFrequency;
-            body.run_time = scheduleTime;
-            if (scheduleFrequency === 'weekly') {
-                body.run_day_of_week = Number(scheduleDayOfWeek);
-            }
-            if (scheduleFrequency === 'monthly' || scheduleFrequency === 'quarterly') {
-                body.run_day_of_month = Number(scheduleDayOfMonth);
-            }
-        }
-
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
-        const res = await fetch(`/api/properties/${schedulePropertyId}/scheduled-scan`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrf,
-            },
-            body: JSON.stringify(body),
-        });
-
-        setScheduleSubmitting(false);
-
-        if (!res.ok) {
-            const json = await res.json().catch(() => ({}));
-            setScheduleError(json.message ?? 'Failed to save schedule.');
+    async function toggleScan(scan: ScheduledScan) {
+        if (!scan.property) {
+            setActionError('This schedule has no property and cannot be changed.');
             return;
         }
-
-        setScheduleOpen(false);
-        router.reload();
-    }
-
-    async function toggleScan(scan: ScheduledScan) {
         setToggling(scan.id);
-
+        setActionError(null);
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
-
-        const res = await fetch(
-            `/api/properties/${scan.property?.id}/scheduled-scan/${scan.id}/toggle`,
-            {
+        try {
+            const res = await fetch(`/api/properties/${scan.property.id}/scheduled-scan/${scan.id}/toggle`, {
                 method: 'PATCH',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-            },
-        );
-
-        setToggling(null);
-
-        if (!res.ok) return;
-
-        const json = await res.json();
-        setScans((prev) =>
-            prev.map((s) => (s.id === scan.id ? { ...s, is_active: json.scheduledScan.is_active } : s)),
-        );
+            });
+            if (!res.ok) {
+                const json: { message?: string } | null = await res.json().catch(() => null);
+                throw new Error(json?.message ?? `Could not change schedule (HTTP ${res.status}).`);
+            }
+            router.reload({ only: ['scheduledScans'], onFinish: () => setToggling(null) });
+        } catch (failure) {
+            setActionError(failure instanceof Error ? failure.message : 'Could not change schedule.');
+            setToggling(null);
+        }
     }
 
     async function deleteScheduledScan(scan: ScheduledScan) {
@@ -148,26 +89,31 @@ export default function ScheduledScansIndex({
             return;
         }
 
+        if (!scan.property) {
+            setActionError('This schedule has no property and cannot be deleted here.');
+            return;
+        }
         setDeleting(scan.id);
+        setActionError(null);
 
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
-        const res = await fetch(
-            `/api/properties/${scan.property?.id}/scheduled-scan/${scan.id}`,
-            {
+        try {
+            const res = await fetch(`/api/properties/${scan.property.id}/scheduled-scan/${scan.id}`, {
                 method: 'DELETE',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-            },
-        );
-
-        setDeleting(null);
-
-        if (!res.ok) return;
-
-        setScans((prev) => prev.filter((s) => s.id !== scan.id));
+            });
+            if (!res.ok) {
+                throw new Error(`Could not delete schedule (HTTP ${res.status}).`);
+            }
+            router.reload({ only: ['scheduledScans'], onFinish: () => setDeleting(null) });
+        } catch (failure) {
+            setActionError(failure instanceof Error ? failure.message : 'Could not delete schedule.');
+            setDeleting(null);
+        }
     }
 
     return (
@@ -183,6 +129,7 @@ export default function ScheduledScansIndex({
                     <Button size="sm" onClick={(event) => { rememberOpener(event.currentTarget); openScheduleDialog(); }}>Schedule Scan</Button>
                 </div>
 
+                    <p role="alert" className="text-sm text-destructive-foreground">{actionError}</p>
                     {scans.length === 0 ? (
                         <div className="rounded border px-6 py-10 text-center text-sm text-muted-foreground">
                             No scheduled scans configured. Open any property to create one.
@@ -210,6 +157,9 @@ export default function ScheduledScansIndex({
                                                         <div className="font-medium">{scan.property.name}</div>
                                                         <div className="font-mono text-xs text-muted-foreground">
                                                             {scan.property.base_url}
+                                                        </div>
+                                                        <div className="text-xs">
+                                                            {scan.journey ? `Journey: ${scan.journey.name}` : scan.journey_missing ? 'Journey unavailable' : 'Full site'}
                                                         </div>
                                                     </div>
                                                 ) : (
@@ -241,6 +191,7 @@ export default function ScheduledScansIndex({
                                                 <Badge variant={scan.is_active ? 'default' : 'secondary'}>
                                                     {scan.is_active ? 'Active' : 'Paused'}
                                                 </Badge>
+                                                {scan.pause_reason && <p className="mt-1 text-xs">{scan.pause_reason}</p>}
                                             </td>
                                             <td className="px-4 py-3 text-right">
                                                 <div className="flex items-center justify-end gap-3">
@@ -250,7 +201,11 @@ export default function ScheduledScansIndex({
                                                     >
                                                         View
                                                     </Link>
-                                                    <Button
+                                                    {!scan.is_active && (scan.pause_reason || scan.journey_missing) ? (
+                                                        <Link href={ScheduledScansController.show(scan.id).url} className="text-sm text-primary hover:underline">
+                                                            Review and resume
+                                                        </Link>
+                                                    ) : <Button
                                                         size="sm"
                                                         variant="outline"
                                                         disabled={toggling === scan.id || deleting === scan.id}
@@ -261,7 +216,7 @@ export default function ScheduledScansIndex({
                                                             : scan.is_active
                                                               ? 'Pause'
                                                               : 'Resume'}
-                                                    </Button>
+                                                    </Button>}
                                                     <Button
                                                         size="sm"
                                                         variant="destructive"
@@ -280,105 +235,19 @@ export default function ScheduledScansIndex({
                     )}
             </div>
             <Dialog open={scheduleOpen} onOpenChange={(open) => { if (!open) setScheduleOpen(false); }}>
-                <DialogContent className="max-w-md" onCloseAutoFocus={restoreFocus}>
+                <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto" onCloseAutoFocus={restoreFocus}>
                     <DialogHeader>
                         <DialogTitle>Schedule a scan</DialogTitle>
                     </DialogHeader>
 
-                    <form onSubmit={submitSchedule} className="flex flex-col gap-5 pt-1">
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="schedule-property">Property</Label>
-                            <Select value={schedulePropertyId} onValueChange={setSchedulePropertyId} required>
-                                <SelectTrigger id="schedule-property">
-                                    <SelectValue placeholder="Select a property…" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {properties.map((p) => (
-                                        <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label>Scan type</Label>
-                            <div className="flex gap-4">
-                                {(['recurring', 'once'] as const).map((t) => (
-                                    <label key={t} className="flex cursor-pointer items-center gap-2 text-sm">
-                                        <input type="radio" name="s-type" value={t} checked={scheduleType === t} onChange={() => setScheduleType(t)} className="accent-primary" />
-                                        <span className="capitalize">{t === 'once' ? 'One-time' : 'Recurring'}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        </div>
-
-                        {scheduleType === 'recurring' && (
-                            <div className="flex flex-col gap-4">
-                                <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="s-frequency">Frequency</Label>
-                                    <Select value={scheduleFrequency} onValueChange={setScheduleFrequency}>
-                                        <SelectTrigger id="s-frequency"><SelectValue /></SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="daily">Daily</SelectItem>
-                                            <SelectItem value="weekly">Weekly</SelectItem>
-                                            <SelectItem value="monthly">Monthly</SelectItem>
-                                            <SelectItem value="quarterly">Quarterly</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                {scheduleFrequency === 'weekly' && (
-                                    <div className="flex flex-col gap-1.5">
-                                        <Label htmlFor="s-dow">Day of week</Label>
-                                        <Select value={scheduleDayOfWeek} onValueChange={setScheduleDayOfWeek}>
-                                            <SelectTrigger id="s-dow"><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="0">Sunday</SelectItem>
-                                                <SelectItem value="1">Monday</SelectItem>
-                                                <SelectItem value="2">Tuesday</SelectItem>
-                                                <SelectItem value="3">Wednesday</SelectItem>
-                                                <SelectItem value="4">Thursday</SelectItem>
-                                                <SelectItem value="5">Friday</SelectItem>
-                                                <SelectItem value="6">Saturday</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
-                                {(scheduleFrequency === 'monthly' || scheduleFrequency === 'quarterly') && (
-                                    <div className="flex flex-col gap-1.5">
-                                        <Label htmlFor="s-dom">{scheduleFrequency === 'quarterly' ? 'Day of month (per quarter)' : 'Day of month'}</Label>
-                                        <Select value={scheduleDayOfMonth} onValueChange={setScheduleDayOfMonth}>
-                                            <SelectTrigger id="s-dom"><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                {Array.from({ length: 28 }, (_, i) => (
-                                                    <SelectItem key={i + 1} value={String(i + 1)}>{i + 1}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
-                                <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="s-time">Time</Label>
-                                    <input id="s-time" type="time" value={scheduleTime} onChange={(e) => setScheduleTime(e.target.value)} required className="flex h-9 w-full rounded border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
-                                </div>
-                            </div>
-                        )}
-
-                        {scheduleType === 'once' && (
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="s-at">Date &amp; time</Label>
-                                <input id="s-at" type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} required className="flex h-9 w-full rounded border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
-                            </div>
-                        )}
-
-                        {scheduleError && <p className="text-xs text-destructive">{scheduleError}</p>}
-
-                        <div className="ml-auto flex gap-2">
-                            <Button type="button" variant="outline" onClick={() => setScheduleOpen(false)}>Cancel</Button>
-                            <Button type="submit" disabled={scheduleSubmitting || !schedulePropertyId}>
-                                {scheduleSubmitting ? 'Saving…' : 'Save schedule'}
-                            </Button>
-                        </div>
-                    </form>
+                    <ScheduledScanForm
+                        properties={properties}
+                        onSaved={() => {
+                            setScheduleOpen(false);
+                            router.reload({ only: ['scheduledScans'] });
+                        }}
+                        onCancel={() => setScheduleOpen(false)}
+                    />
                 </DialogContent>
             </Dialog>
         </AppLayout>
