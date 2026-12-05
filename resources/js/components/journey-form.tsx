@@ -13,6 +13,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { journeyActionLabels } from '@/types/journey';
 import type {
     JourneyAction,
     JourneyFormData,
@@ -26,17 +27,6 @@ type Props = {
     method: 'post' | 'patch';
     url: string;
     submitLabel: string;
-};
-
-const actionLabels: Record<JourneyAction, string> = {
-    visit: 'Visit a URL',
-    click: 'Click an element',
-    fill: 'Fill a field',
-    select: 'Select an option',
-    check: 'Check or uncheck',
-    press: 'Press a key',
-    submit: 'Submit a form',
-    wait_for: 'Wait for an element',
 };
 
 export function newJourneyStep(): JourneyStep {
@@ -316,7 +306,8 @@ export default function JourneyForm({
                     <ol className="mt-2 list-inside list-decimal text-sm">
                         {data.steps.map((step, index) => (
                             <li key={keys[index]}>
-                                {step.label} — {actionLabels[step.action]}
+                                {step.label} —{' '}
+                                {journeyActionLabels[step.action]}
                             </li>
                         ))}
                     </ol>
@@ -416,7 +407,7 @@ export default function JourneyForm({
                                             <SelectContent>
                                                 {(
                                                     Object.entries(
-                                                        actionLabels,
+                                                        journeyActionLabels,
                                                     ) as [
                                                         JourneyAction,
                                                         string,

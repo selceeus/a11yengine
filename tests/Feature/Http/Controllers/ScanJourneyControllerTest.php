@@ -188,7 +188,13 @@ it('stores interactive journeys encrypted without exposing action values', funct
     $response->assertInertia(fn ($page) => $page
         ->where('journey.steps.0.has_value', false)
         ->where('journey.steps.1.has_value', true)
-        ->missing('journey.steps.1.value'));
+        ->missing('journey.steps.1.value')
+        ->where('journeySummary.has_actions', true)
+        ->where('journeySummary.actions_approved', true)
+        ->where('journeySummary.steps.1.action', 'fill')
+        ->missing('journeySummary.steps.1.value')
+        ->missing('journeySummary.steps.1.selector')
+        ->has('journeySummary.fingerprint'));
 });
 
 it('requires acknowledgement and same-origin visits for interactive journeys without flashing steps', function (): void {

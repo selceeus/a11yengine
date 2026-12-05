@@ -301,17 +301,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             ->with('steps')
             ->orderBy('name')
             ->get(['id', 'name', 'description', 'actions_acknowledged_at'])
-            ->map(fn ($journey) => [
-                'id' => $journey->id,
-                'name' => $journey->name,
-                'steps_count' => $journey->steps->count(),
-                'has_actions' => $journeyExecution->hasActions($journey->steps),
-                'fingerprint' => $journeyExecution->fingerprint($journey, $journey->steps, $property->base_url),
-                'steps' => $journey->steps->map(fn ($step) => [
-                    'label' => $step->label,
-                    'action' => $step->action->value,
-                ]),
-            ]);
+            ->map(fn ($journey) => $journeyExecution->summary($journey, $property->base_url));
 
         return response()->json($journeys);
     })->name('api.properties.journeys.index');

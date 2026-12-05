@@ -14,6 +14,27 @@ export type JourneyAction =
     | 'submit'
     | 'wait_for';
 
+export const journeyActionLabels: Record<JourneyAction, string> = {
+    visit: 'Visit a URL',
+    click: 'Click an element',
+    fill: 'Fill a field',
+    select: 'Select an option',
+    check: 'Check or uncheck',
+    press: 'Press a key',
+    submit: 'Submit a form',
+    wait_for: 'Wait for an element',
+};
+
+export type JourneySummary = {
+    id: number;
+    name: string;
+    steps_count: number;
+    has_actions: boolean;
+    actions_approved: boolean;
+    fingerprint: string;
+    steps: { label: string; action: JourneyAction }[];
+};
+
 export type JourneyStep = {
     id?: number;
     label: string;

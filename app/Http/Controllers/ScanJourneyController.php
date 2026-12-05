@@ -13,6 +13,7 @@ use App\Models\ScanJourney;
 use App\Models\ScanJourneyStep;
 use App\Models\ScheduledScan;
 use App\Services\ActivityLogger;
+use App\Services\JourneyExecution;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
@@ -82,7 +83,7 @@ class ScanJourneyController extends Controller
         return redirect()->route('journeys.index');
     }
 
-    public function edit(ScanJourney $scanJourney): Response
+    public function edit(ScanJourney $scanJourney, JourneyExecution $journeyExecution): Response
     {
         $this->authorize('update', $scanJourney);
 
@@ -93,6 +94,7 @@ class ScanJourneyController extends Controller
 
         return Inertia::render('journeys/edit', [
             'journey' => $scanJourney,
+            'journeySummary' => $journeyExecution->summary($scanJourney, $scanJourney->property->base_url),
             'properties' => $this->propertiesForForm(),
         ]);
     }

@@ -1,33 +1,46 @@
 import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
 import { ExternalLink, Trash2 } from 'lucide-react';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import ScanController from '@/actions/App/Http/Controllers/ScanController';
+import InputError from '@/components/input-error';
+import JourneyReview from '@/components/journey-review';
 import { ScanStatusBadge } from '@/components/ScanStatusBadge';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import {
+    Accordion,
+    AccordionContent,
+    AccordionItem,
+    AccordionTrigger,
+} from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
 import { SEVERITY_COLOURS } from '@/lib/scan-presentation';
 import type { ScanStatus, SeverityRow } from '@/lib/scan-presentation';
 import type { BreadcrumbItem } from '@/types';
+import type { JourneySummary } from '@/types/journey';
 
 type Property = {
     id: number;
     name: string;
     base_url: string;
-};
-
-type ScanJourney = {
-    id: number;
-    name: string;
-    steps_count: number;
 };
 
 type Scan = {
@@ -55,7 +68,16 @@ type PdfStats = { total: number; violations: number };
 type OverviewState =
     | { open: false }
     | { open: true; scanId: number; scanName: string; loading: true }
-    | { open: true; scanId: number; scanName: string; loading: false; severityBreakdown: SeverityRow[]; lighthouseAverages: LighthouseAverages | null; pdfStats: PdfStats; screenReaderViolations: number };
+    | {
+          open: true;
+          scanId: number;
+          scanName: string;
+          loading: false;
+          severityBreakdown: SeverityRow[];
+          lighthouseAverages: LighthouseAverages | null;
+          pdfStats: PdfStats;
+          screenReaderViolations: number;
+      };
 
 type PropertyGroup = {
     propertyId: number | null;
@@ -68,12 +90,43 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Scans', href: ScanController.index().url },
 ];
 
-export default function Index({ scans, properties }: { scans: Scan[]; properties: Property[] }) {
+export default function Index({
+    scans,
+    properties,
+}: {
+    scans: Scan[];
+    properties: Property[];
+}) {
     const { rememberOpener, restoreFocus } = useDialogFocusReturn();
-    const { data, setData, transform, post, processing, errors } = useForm({ property_id: '', target_url: '', scan_journey_id: '' });
-    const [scanMode, setScanMode] = useState<'full' | 'single' | 'journey'>('full');
-    const [journeys, setJourneys] = useState<ScanJourney[]>([]);
+    const formRef = useRef<HTMLFormElement>(null);
+    const journeyRequest = useRef(0);
+    const [errorAttempt, setErrorAttempt] = useState(0);
+    const { data, setData, transform, post, processing, errors } = useForm({
+        property_id: '',
+        target_url: '',
+        scan_journey_id: '',
+        journey_fingerprint: '',
+        actions_acknowledged: false,
+    });
+    const [scanMode, setScanMode] = useState<'full' | 'single' | 'journey'>(
+        'full',
+    );
+    const [journeys, setJourneys] = useState<JourneySummary[]>([]);
+    const [journeyLoadState, setJourneyLoadState] = useState<
+        'idle' | 'loading' | 'error'
+    >('idle');
     const [overview, setOverview] = useState<OverviewState>({ open: false });
+    const selectedJourney = journeys.find(
+        (journey) => String(journey.id) === data.scan_journey_id,
+    );
+
+    useLayoutEffect(() => {
+        if (errorAttempt > 0) {
+            formRef.current
+                ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+                ?.focus();
+        }
+    }, [errorAttempt]);
 
     const propertyGroups = useMemo<PropertyGroup[]>(() => {
         const map = new Map<number | null, PropertyGroup>();
@@ -183,39 +236,93 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
         }
     }, [hasActiveScans, start, stop]);
 
-    async function onPropertyChange(propertyId: string) {
-        setData('property_id', propertyId);
-        setData('scan_journey_id', '');
-        if (propertyId && scanMode === 'journey') {
-            const res = await fetch(`/api/properties/${propertyId}/journeys`, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
-            const json = await res.json();
-            setJourneys(json);
+    async function loadJourneys(propertyId: string) {
+        const requestId = ++journeyRequest.current;
+        setJourneys([]);
+        setJourneyLoadState('loading');
+        try {
+            const response = await fetch(
+                `/api/properties/${propertyId}/journeys`,
+                {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                },
+            );
+            if (!response.ok) {
+                throw new Error('Could not load journeys.');
+            }
+            const result: JourneySummary[] = await response.json();
+            if (requestId === journeyRequest.current) {
+                setJourneys(result);
+                setJourneyLoadState('idle');
+            }
+        } catch {
+            if (requestId === journeyRequest.current) {
+                setJourneyLoadState('error');
+            }
         }
     }
 
-    async function onScanModeChange(mode: 'full' | 'single' | 'journey') {
-        setScanMode(mode);
-        setData('target_url', '');
-        setData('scan_journey_id', '');
-        if (mode === 'journey' && data.property_id) {
-            const res = await fetch(`/api/properties/${data.property_id}/journeys`, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            });
-            const json = await res.json();
-            setJourneys(json);
+    function onPropertyChange(propertyId: string) {
+        setData({
+            ...data,
+            property_id: propertyId,
+            scan_journey_id: '',
+            journey_fingerprint: '',
+            actions_acknowledged: false,
+        });
+        journeyRequest.current++;
+        setJourneys([]);
+        setJourneyLoadState('idle');
+        if (propertyId && scanMode === 'journey') {
+            void loadJourneys(propertyId);
         }
+    }
+
+    function onScanModeChange(mode: 'full' | 'single' | 'journey') {
+        setScanMode(mode);
+        setData({
+            ...data,
+            target_url: '',
+            scan_journey_id: '',
+            journey_fingerprint: '',
+            actions_acknowledged: false,
+        });
+        journeyRequest.current++;
+        setJourneys([]);
+        setJourneyLoadState('idle');
+        if (mode === 'journey' && data.property_id) {
+            void loadJourneys(data.property_id);
+        }
+    }
+
+    function onJourneyChange(id: string) {
+        const journey = journeys.find((item) => String(item.id) === id);
+        setData({
+            ...data,
+            scan_journey_id: id,
+            journey_fingerprint: journey?.fingerprint ?? '',
+            actions_acknowledged: false,
+        });
     }
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
         transform((values) => ({
             property_id: values.property_id,
-            ...(scanMode === 'single' && values.target_url ? { target_url: values.target_url } : {}),
-            ...(scanMode === 'journey' && values.scan_journey_id ? { scan_journey_id: values.scan_journey_id } : {}),
+            ...(scanMode === 'single' && values.target_url
+                ? { target_url: values.target_url }
+                : {}),
+            ...(scanMode === 'journey' && values.scan_journey_id
+                ? {
+                      scan_journey_id: values.scan_journey_id,
+                      journey_fingerprint: values.journey_fingerprint,
+                      actions_acknowledged: values.actions_acknowledged,
+                  }
+                : {}),
         }));
-        post(ScanController.store().url);
+        post(ScanController.store().url, {
+            onError: () => setErrorAttempt((attempt) => attempt + 1),
+        });
     }
 
     function deleteScan(scan: Scan) {
@@ -265,44 +372,79 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                 <div className="rounded border bg-card p-6">
                     <h2 className="mb-4 text-sm">Run a new scan</h2>
 
-                    <form onSubmit={submit} className="flex flex-wrap items-end gap-4">
+                    <form
+                        ref={formRef}
+                        onSubmit={submit}
+                        className="flex flex-wrap items-end gap-4"
+                    >
                         <div className="flex flex-col gap-1.5">
                             <Label htmlFor="property_id">Property</Label>
-                            <Select value={data.property_id} onValueChange={onPropertyChange}>
-                                <SelectTrigger id="property_id" className="w-64 cursor-pointer">
+                            <Select
+                                value={data.property_id}
+                                onValueChange={onPropertyChange}
+                                required
+                            >
+                                <SelectTrigger
+                                    id="property_id"
+                                    className="w-64 max-w-full cursor-pointer"
+                                    aria-invalid={!!errors.property_id}
+                                    aria-describedby={
+                                        errors.property_id
+                                            ? 'property-error'
+                                            : undefined
+                                    }
+                                >
                                     <SelectValue placeholder="Select a property…" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {properties.map((p) => (
-                                        <SelectItem key={p.id} value={String(p.id)} className='cursor-pointer'>
+                                        <SelectItem
+                                            key={p.id}
+                                            value={String(p.id)}
+                                            className="cursor-pointer"
+                                        >
                                             {p.name}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
-                            {errors.property_id && (
-                                <p className="text-xs text-destructive">{errors.property_id}</p>
-                            )}
+                            <InputError
+                                id="property-error"
+                                message={errors.property_id}
+                            />
                         </div>
 
-                        <div className=" gap-1.5">
-                            <Label>Scan mode</Label>
+                        <fieldset className="gap-1.5">
+                            <legend className="text-sm font-medium">
+                                Scan mode
+                            </legend>
                             <div className="flex items-center gap-4">
-                                {(['full', 'single', 'journey'] as const).map((mode) => (
-                                    <label key={mode} className="flex cursor-pointer items-center gap-1.5 text-sm">
-                                        <input
-                                            type="radio"
-                                            name="scan_mode"
-                                            value={mode}
-                                            checked={scanMode === mode}
-                                            onChange={() => onScanModeChange(mode)}
-                                            className="accent-primary cursor-pointer"
-                                        />
-                                        {mode === 'full' ? 'Full site' : mode === 'single' ? 'Single page' : 'User journey'}
-                                    </label>
-                                ))}
+                                {(['full', 'single', 'journey'] as const).map(
+                                    (mode) => (
+                                        <label
+                                            key={mode}
+                                            className="flex cursor-pointer items-center gap-1.5 text-sm"
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="scan_mode"
+                                                value={mode}
+                                                checked={scanMode === mode}
+                                                onChange={() =>
+                                                    onScanModeChange(mode)
+                                                }
+                                                className="cursor-pointer accent-primary"
+                                            />
+                                            {mode === 'full'
+                                                ? 'Full site'
+                                                : mode === 'single'
+                                                  ? 'Single page'
+                                                  : 'User journey'}
+                                        </label>
+                                    ),
+                                )}
                             </div>
-                        </div>
+                        </fieldset>
 
                         {scanMode === 'single' && (
                             <div className="flex flex-col gap-1.5">
@@ -312,37 +454,130 @@ export default function Index({ scans, properties }: { scans: Scan[]; properties
                                     type="url"
                                     placeholder="https://example.com/page"
                                     value={data.target_url}
-                                    onChange={(e) => setData('target_url', e.target.value)}
-                                    className="w-80"
+                                    onChange={(e) =>
+                                        setData('target_url', e.target.value)
+                                    }
+                                    className="w-80 max-w-full"
+                                    required
+                                    aria-invalid={!!errors.target_url}
+                                    aria-describedby={
+                                        errors.target_url
+                                            ? 'target-url-error'
+                                            : undefined
+                                    }
                                 />
-                                {errors.target_url && (
-                                    <p className="text-xs text-destructive">{errors.target_url}</p>
-                                )}
+                                <InputError
+                                    id="target-url-error"
+                                    message={errors.target_url}
+                                />
                             </div>
                         )}
 
                         {scanMode === 'journey' && (
                             <div className="flex flex-col gap-1.5">
                                 <Label htmlFor="scan_journey_id">Journey</Label>
-                                <Select value={data.scan_journey_id} onValueChange={(v) => setData('scan_journey_id', v)}>
-                                    <SelectTrigger id="scan_journey_id" className="w-64 cursor-pointer">
-                                        <SelectValue placeholder={journeys.length === 0 ? 'No journeys for this property' : 'Select a journey…'} />
+                                <Select
+                                    value={data.scan_journey_id}
+                                    onValueChange={onJourneyChange}
+                                    required
+                                    disabled={
+                                        journeyLoadState === 'loading' ||
+                                        !data.property_id
+                                    }
+                                >
+                                    <SelectTrigger
+                                        id="scan_journey_id"
+                                        className="w-64 max-w-full cursor-pointer"
+                                        aria-invalid={!!errors.scan_journey_id}
+                                        aria-describedby={
+                                            errors.scan_journey_id
+                                                ? 'journey-error'
+                                                : undefined
+                                        }
+                                    >
+                                        <SelectValue
+                                            placeholder={
+                                                journeyLoadState === 'loading'
+                                                    ? 'Loading journeys…'
+                                                    : journeys.length === 0
+                                                      ? 'No journeys for this property'
+                                                      : 'Select a journey…'
+                                            }
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {journeys.map((j) => (
-                                            <SelectItem key={j.id} value={String(j.id)} className="cursor-pointer">
-                                                {j.name} <span className="text-muted-foreground">({j.steps_count} steps)</span>
+                                            <SelectItem
+                                                key={j.id}
+                                                value={String(j.id)}
+                                                className="cursor-pointer"
+                                            >
+                                                {j.name}{' '}
+                                                <span className="text-muted-foreground">
+                                                    ({j.steps_count} steps)
+                                                </span>
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                {errors.scan_journey_id && (
-                                    <p className="text-xs text-destructive">{errors.scan_journey_id}</p>
+                                <InputError
+                                    id="journey-error"
+                                    message={errors.scan_journey_id}
+                                />
+                                <p
+                                    role="status"
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    {journeyLoadState === 'loading'
+                                        ? 'Loading journeys…'
+                                        : ''}
+                                </p>
+                                {journeyLoadState === 'error' && (
+                                    <div role="alert" className="text-sm">
+                                        Could not load journeys.{' '}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                void loadJourneys(
+                                                    data.property_id,
+                                                )
+                                            }
+                                        >
+                                            Retry
+                                        </Button>
+                                    </div>
                                 )}
                             </div>
                         )}
 
-                        <Button type="submit" className='cursor-pointer' disabled={processing || !data.property_id || (scanMode === 'single' && !data.target_url) || (scanMode === 'journey' && !data.scan_journey_id)}>
+                        {scanMode === 'journey' && selectedJourney && (
+                            <div className="basis-full">
+                                <JourneyReview
+                                    journey={selectedJourney}
+                                    acknowledged={data.actions_acknowledged}
+                                    onAcknowledgedChange={(value) =>
+                                        setData('actions_acknowledged', value)
+                                    }
+                                    error={errors.actions_acknowledged}
+                                />
+                            </div>
+                        )}
+
+                        <Button
+                            type="submit"
+                            className="cursor-pointer"
+                            disabled={
+                                processing ||
+                                !data.property_id ||
+                                (scanMode === 'single' && !data.target_url) ||
+                                (scanMode === 'journey' &&
+                                    (!selectedJourney ||
+                                        (selectedJourney.has_actions &&
+                                            !selectedJourney.actions_approved)))
+                            }
+                        >
                             {processing ? 'Starting…' : 'Start scan'}
                         </Button>
                     </form>

@@ -128,7 +128,12 @@ it('requires acknowledgement and pauses a scheduled journey when it changes', fu
     $this->actingAs($this->actor)->postJson($url, $data)
         ->assertUnprocessable()
         ->assertJsonValidationErrors('actions_acknowledged');
-    $listing = $this->getJson(route('api.properties.journeys.index', $this->property))->assertOk();
+    $listing = $this->getJson(route('api.properties.journeys.index', $this->property))
+        ->assertOk()
+        ->assertJsonPath('0.has_actions', true)
+        ->assertJsonPath('0.actions_approved', true)
+        ->assertJsonMissingPath('0.steps.1.value')
+        ->assertJsonMissingPath('0.steps.1.selector');
     expect($listing->getContent())->not->toContain('private-scheduled-value');
 
     $this->postJson($url, $data + [

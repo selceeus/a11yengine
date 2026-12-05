@@ -12,6 +12,27 @@ use Illuminate\Validation\ValidationException;
 class JourneyExecution
 {
     /**
+     * @return array<string, mixed>
+     */
+    public function summary(ScanJourney $journey, string $propertyUrl): array
+    {
+        $steps = $journey->steps;
+
+        return [
+            'id' => $journey->id,
+            'name' => $journey->name,
+            'steps_count' => $steps->count(),
+            'has_actions' => $this->hasActions($steps),
+            'actions_approved' => $journey->actions_acknowledged_at !== null,
+            'fingerprint' => $this->fingerprint($journey, $steps, $propertyUrl),
+            'steps' => $steps->map(fn (ScanJourneyStep $step): array => [
+                'label' => $step->label,
+                'action' => $step->action->value,
+            ])->all(),
+        ];
+    }
+
+    /**
      * The caller must hold a database transaction while using this snapshot.
      *
      * @return array{journey: ScanJourney, steps: Collection<int, ScanJourneyStep>, has_actions: bool, fingerprint: string}
