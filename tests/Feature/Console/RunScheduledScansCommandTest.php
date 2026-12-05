@@ -108,6 +108,7 @@ it('does not dispatch for inactive schedules', function (): void {
 });
 
 it('queues an approved scheduled journey only once when it is due', function (): void {
+    config(['crawler.journey_actions_enabled' => true]);
     $journey = ScanJourney::factory()->create([
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
@@ -135,6 +136,43 @@ it('queues an approved scheduled journey only once when it is due', function ():
     Queue::assertPushed(RunScanJob::class, 1);
     expect(Scan::query()->sole()->scan_journey_id)->toBe($journey->id);
 });
+
+it('pauses an interactive schedule when actions are disabled or its queue becomes unsafe', function (bool $enabled, int $retryAfter, string $reason): void {
+    config([
+        'crawler.journey_actions_enabled' => $enabled,
+        'queue.default' => 'database',
+        'queue.connections.database.retry_after' => $retryAfter,
+    ]);
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Click,
+        'url' => null,
+        'selector' => '#continue',
+    ]);
+    $snapshot = DB::transaction(fn () => app(JourneyExecution::class)->lockForProperty($this->property, $journey->id));
+    $schedule = ScheduledScan::factory()->due()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'scan_journey_id' => $journey->id,
+        'journey_fingerprint' => $snapshot['fingerprint'],
+    ]);
+
+    $this->artisan('scans:run-scheduled')->expectsOutputToContain($reason)->assertSuccessful();
+    expect($schedule->fresh()->is_active)->toBeFalse()
+        ->and($schedule->fresh()->pause_reason)->toContain($reason)
+        ->and(Scan::query()->count())->toBe(0);
+    Queue::assertNothingPushed();
+})->with([
+    'disabled' => [false, 720, 'disabled'],
+    'unsafe retry' => [true, 90, 'retry_after'],
+]);
 
 it('pauses changed or deleted journey schedules instead of running them', function (bool $deleteJourney): void {
     $journey = ScanJourney::factory()->create([

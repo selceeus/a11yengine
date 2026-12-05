@@ -1,9 +1,11 @@
 <?php
 
+use App\Domain\Scans\QueueScan;
 use App\Domain\Scans\Scan as ScanDomain;
 use App\Enums\ScanJourneyAction;
 use App\Enums\ScanStatus;
 use App\Exceptions\ScanProcessException;
+use App\Exceptions\UnsafeInteractiveQueue;
 use App\Jobs\RunScanJob;
 use App\Models\Agency;
 use App\Models\Finding;
@@ -14,8 +16,10 @@ use App\Models\ScanJourney;
 use App\Models\ScanJourneyStep;
 use App\Models\User;
 use App\Services\CrawlerRunner;
+use App\Services\InteractiveJourneyQueueSafety;
 use App\Services\JourneyExecution;
 use App\Services\ScanPageDispatcher;
+use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
@@ -278,6 +282,87 @@ it('runs an approved interactive journey once with per-state results and private
     Process::assertRanTimes(fn ($process): bool => in_array('--journey-stdin', $process->command, true), 1);
 });
 
+it('runs and safely fails synchronous interactive scans through the real crawler', function (): void {
+    $server = Process::timeout(120)->start(['node', '-e', <<<'JS'
+        const http = require('node:http');
+        const html = `<!doctype html><html lang="en"><head><title>Journey</title></head>
+        <body><main><h1>Journey</h1><form id="form">
+        <label for="customer">Customer</label><input id="customer">
+        <button type="submit">Continue</button></form><p id="result"></p></main>
+        <script>document.querySelector('#form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            document.querySelector('#result').textContent =
+                'STATE_PRESERVED ' + document.querySelector('#customer').value;
+        });</script></body></html>`;
+        const server = http.createServer((request, response) => {
+            response.writeHead(200, { 'content-type': 'text/html' });
+            response.end(html);
+        });
+        server.listen(0, '127.0.0.1', () => console.log(server.address().port));
+        JS]);
+
+    try {
+        $server->waitUntil(fn (string $type, string $output): bool => $type === 'out' && str_contains($output, "\n"));
+        $port = trim($server->output());
+        expect($port)->toMatch('/^\d+$/');
+        $baseUrl = "http://127.0.0.1:{$port}";
+        $this->property->update(['base_url' => $baseUrl]);
+        config(['crawler.journey_actions_enabled' => true]);
+        $journey = ScanJourney::factory()->create([
+            'agency_id' => $this->agency->id,
+            'organization_id' => $this->organization->id,
+            'property_id' => $this->property->id,
+            'actions_acknowledged_at' => now(),
+        ]);
+        ScanJourneyStep::factory()->create([
+            'scan_journey_id' => $journey->id,
+            'position' => 0,
+            'action' => ScanJourneyAction::Visit,
+            'url' => $baseUrl.'/form',
+            'audit_after' => false,
+        ]);
+        $fill = ScanJourneyStep::factory()->create([
+            'scan_journey_id' => $journey->id,
+            'position' => 1,
+            'action' => ScanJourneyAction::Fill,
+            'url' => null,
+            'selector' => '#customer',
+            'value' => 'private-real-journey-value',
+            'is_sensitive' => true,
+            'audit_after' => false,
+        ]);
+        $submit = ScanJourneyStep::factory()->create([
+            'scan_journey_id' => $journey->id,
+            'position' => 2,
+            'action' => ScanJourneyAction::Submit,
+            'url' => null,
+            'selector' => '#form',
+            'audit_after' => true,
+        ]);
+
+        $scan = app(QueueScan::class)->handle($this->property->fresh(), journeyId: $journey->id, actionsAcknowledged: true);
+        $page = $scan->scanPages()->sole();
+
+        expect($scan->fresh()->status)->toBe(ScanStatus::Completed)
+            ->and($page->journey_step_key)->toBe($submit->uuid)
+            ->and($page->visible_text)->toContain('STATE_PRESERVED')
+            ->not->toContain('private-real-journey-value');
+
+        $fill->update(['selector' => '#missing', 'timeout_ms' => 1000]);
+        expect(fn () => app(QueueScan::class)->handle($this->property->fresh(), journeyId: $journey->id, actionsAcknowledged: true))
+            ->toThrow(ScanProcessException::class, 'was not retried');
+        $failedScan = Scan::withoutGlobalScopes()
+            ->where('scan_journey_id', $journey->id)
+            ->whereKeyNot($scan->id)
+            ->sole();
+        expect($failedScan->status)->toBe(ScanStatus::Failed)
+            ->and($failedScan->error_message)->not->toContain('private-real-journey-value')
+            ->and($failedScan->scanPages()->count())->toBe(0);
+    } finally {
+        $server->stop(1);
+    }
+});
+
 it('keeps interactive execution disabled until the rollout is enabled', function (): void {
     interactiveJourneyFor($this->scan);
     config(['crawler.journey_actions_enabled' => false]);
@@ -288,6 +373,96 @@ it('keeps interactive execution disabled until the rollout is enabled', function
         app(ScanPageDispatcher::class),
         app(CrawlerRunner::class),
     ))->toThrow(ScanProcessException::class, 'was not retried');
+    Process::assertNothingRan();
+});
+
+it('validates retry timing and rejects unsupported queues for interactive actions', function (): void {
+    config([
+        'crawler.journey_actions_enabled' => true,
+        'queue.default' => 'database',
+        'queue.connections.database.retry_after' => 719,
+    ]);
+    $safety = app(InteractiveJourneyQueueSafety::class);
+    expect(fn () => $safety->validate())->toThrow(UnsafeInteractiveQueue::class, 'at least 720');
+    config(['queue.connections.database.retry_after' => 720]);
+    $safety->validate();
+
+    config(['queue.default' => 'sqs']);
+    expect(fn () => $safety->validate())->toThrow(UnsafeInteractiveQueue::class, 'supported');
+});
+
+it('rechecks the actual worker connection before running a queued interactive scan', function (): void {
+    interactiveJourneyFor($this->scan);
+    config([
+        'queue.default' => 'sync',
+        'queue.connections.database.retry_after' => 719,
+    ]);
+    Process::fake();
+    $job = (new RunScanJob($this->scan->fresh()))->setJob(new class extends FakeJob
+    {
+        public function getConnectionName(): string
+        {
+            return 'database';
+        }
+    });
+
+    expect(fn () => $job->handle(new ScanDomain, app(ScanPageDispatcher::class), app(CrawlerRunner::class)))
+        ->toThrow(ScanProcessException::class, 'was not retried');
+    $job->assertFailed();
+    expect($this->scan->fresh()->status)->toBe(ScanStatus::Failed);
+    Process::assertNothingRan();
+});
+
+it('requires asynchronous signals in addition to an active worker handler', function (): void {
+    if (! extension_loaded('pcntl') || ! function_exists('pcntl_signal_get_handler') || ! function_exists('pcntl_async_signals')) {
+        $this->markTestSkipped('The PCNTL extension is required.');
+    }
+
+    config([
+        'crawler.journey_actions_enabled' => true,
+        'queue.default' => 'database',
+        'queue.connections.database.retry_after' => 720,
+    ]);
+    $previousHandler = pcntl_signal_get_handler(SIGALRM);
+    $previousAsync = pcntl_async_signals();
+
+    try {
+        pcntl_signal(SIGALRM, static function (): void {});
+        pcntl_async_signals(true);
+        $safety = app(InteractiveJourneyQueueSafety::class);
+        $safety->validate(worker: true);
+
+        pcntl_async_signals(false);
+        expect(fn () => $safety->validate(worker: true))->toThrow(UnsafeInteractiveQueue::class, 'timeout handler');
+    } finally {
+        pcntl_signal(SIGALRM, $previousHandler);
+        pcntl_async_signals($previousAsync);
+    }
+});
+
+it('does not execute actions without a worker timeout handler', function (): void {
+    interactiveJourneyFor($this->scan);
+    config([
+        'queue.default' => 'database',
+        'queue.connections.database.retry_after' => 720,
+    ]);
+    Process::fake();
+    $job = (new RunScanJob($this->scan->fresh()))->withFakeQueueInteractions();
+    $previousHandler = extension_loaded('pcntl') ? pcntl_signal_get_handler(SIGALRM) : null;
+
+    try {
+        if (extension_loaded('pcntl')) {
+            pcntl_signal(SIGALRM, SIG_DFL);
+        }
+        expect(fn () => $job->handle(new ScanDomain, app(ScanPageDispatcher::class), app(CrawlerRunner::class)))
+            ->toThrow(ScanProcessException::class, 'was not retried');
+    } finally {
+        if (extension_loaded('pcntl')) {
+            pcntl_signal(SIGALRM, $previousHandler);
+        }
+    }
+
+    expect($this->scan->fresh()->status)->toBe(ScanStatus::Failed);
     Process::assertNothingRan();
 });
 

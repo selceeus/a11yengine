@@ -152,6 +152,7 @@ it('returns conflict when a scan is already pending for the property', function 
 });
 
 it('requires API callers to acknowledge interactive journey actions', function (): void {
+    config(['crawler.journey_actions_enabled' => true]);
     Queue::fake();
     $agency = Agency::factory()->create();
     $token = createV1ApiKey($agency, [ApiKeyScope::ScansTrigger->value]);

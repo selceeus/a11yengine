@@ -8,6 +8,7 @@ use App\Http\Requests\StoreScheduledScanRequest;
 use App\Models\Property;
 use App\Models\ScheduledScan;
 use App\Services\ActivityLogger;
+use App\Services\InteractiveJourneyQueueSafety;
 use App\Services\JourneyExecution;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,8 @@ use Illuminate\Validation\ValidationException;
 class ScheduledScanController extends Controller
 {
     use AuthorizesRequests;
+
+    public function __construct(private readonly InteractiveJourneyQueueSafety $queueSafety) {}
 
     public function index(): JsonResponse
     {
@@ -65,6 +68,9 @@ class ScheduledScanController extends Controller
                     throw ValidationException::withMessages([
                         'scan_journey_id' => 'The journey has changed. Review and re-acknowledge this schedule.',
                     ]);
+                }
+                if ($snapshot['has_actions']) {
+                    $this->queueSafety->validate();
                 }
             }
 
@@ -275,6 +281,9 @@ class ScheduledScanController extends Controller
             throw ValidationException::withMessages([
                 'scan_journey_id' => 'The journey has changed. Review and acknowledge it again.',
             ]);
+        }
+        if ($snapshot['has_actions']) {
+            $this->queueSafety->validate();
         }
 
         return [

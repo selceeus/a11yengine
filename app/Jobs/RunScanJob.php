@@ -7,10 +7,12 @@ use App\Domain\Scans\ScanConfig;
 use App\Enums\ScanStatus;
 use App\Events\ScanFailed;
 use App\Exceptions\ScanProcessException;
+use App\Exceptions\UnsafeInteractiveQueue;
 use App\Models\PdfDocument;
 use App\Models\Scan;
 use App\Models\ScanJourneyStep;
 use App\Services\CrawlerRunner;
+use App\Services\InteractiveJourneyQueueSafety;
 use App\Services\JourneyExecution;
 use App\Services\ScanPageDispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -22,6 +24,8 @@ class RunScanJob implements ShouldQueue
 {
     use Queueable;
 
+    public const TIMEOUT_SECONDS = 660;
+
     public bool $deleteWhenMissingModels = true;
 
     /**
@@ -29,7 +33,7 @@ class RunScanJob implements ShouldQueue
      * Set slightly above CRAWLER_TIMEOUT so the crawler process exception is
      * always thrown and handled before the queue worker kills the job.
      */
-    public int $timeout = 660;
+    public int $timeout = self::TIMEOUT_SECONDS;
 
     /**
      * Number of times the job may be attempted before it is marked as failed.
@@ -118,8 +122,20 @@ class RunScanJob implements ShouldQueue
 
         try {
             $journeySteps = null;
-            if ($interactive && ! config('crawler.journey_actions_enabled')) {
-                throw new ScanProcessException('Interactive journey execution is not enabled.');
+            if ($interactive) {
+                try {
+                    app(InteractiveJourneyQueueSafety::class)->validate(
+                        $this->job?->getConnectionName(),
+                        $this->timeout,
+                        worker: $this->job !== null,
+                    );
+                } catch (UnsafeInteractiveQueue $e) {
+                    logger()->error('Interactive journey queue safety check failed.', [
+                        'scan_id' => $this->scan->id,
+                        'reason' => $e->getMessage(),
+                    ]);
+                    throw $e;
+                }
             }
             $fingerprint = $this->scan->scan_config['journey_fingerprint'] ?? null;
             if ($this->scan->scan_journey_id === null && $fingerprint !== null) {

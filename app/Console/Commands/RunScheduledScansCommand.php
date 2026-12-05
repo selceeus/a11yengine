@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domain\Scans\QueueScan;
 use App\Enums\ActivityLogEvent;
+use App\Exceptions\UnsafeInteractiveQueue;
 use App\Models\ScheduledScan;
 use App\Services\ActivityLogger;
 use App\Services\JourneyExecution;
@@ -68,7 +69,7 @@ class RunScheduledScansCommand extends Command
                 if ($invalidJourney) {
                     $this->pauseForReview($schedule);
 
-                    return ['status' => 'paused'];
+                    return ['status' => 'paused', 'reason' => $schedule->pause_reason];
                 }
 
                 try {
@@ -79,10 +80,14 @@ class RunScheduledScansCommand extends Command
                         actionsAcknowledged: $schedule->journey_fingerprint !== null,
                         expectedJourneyFingerprint: $schedule->journey_fingerprint,
                     );
+                } catch (UnsafeInteractiveQueue $e) {
+                    $this->pauseForReview($schedule, $e->getMessage(), 'unsafe_queue');
+
+                    return ['status' => 'paused', 'reason' => $schedule->pause_reason];
                 } catch (ValidationException) {
                     $this->pauseForReview($schedule);
 
-                    return ['status' => 'paused'];
+                    return ['status' => 'paused', 'reason' => $schedule->pause_reason];
                 }
 
                 $schedule->update($schedule->type === 'once'
@@ -93,7 +98,7 @@ class RunScheduledScansCommand extends Command
             }, attempts: 3);
 
             if ($result['status'] === 'paused') {
-                $this->warn("  paused schedule #{$candidate->id}; review and re-acknowledge its journey.");
+                $this->warn("  paused schedule #{$candidate->id}: {$result['reason']}");
             } elseif ($result['status'] === 'dispatched') {
                 $dispatched++;
                 $this->line("  dispatched scan #{$result['scan_id']} for property {$result['property_id']}");
@@ -105,18 +110,21 @@ class RunScheduledScansCommand extends Command
         return self::SUCCESS;
     }
 
-    private function pauseForReview(ScheduledScan $schedule): void
-    {
+    private function pauseForReview(
+        ScheduledScan $schedule,
+        string $reason = 'The journey changed or is unavailable. Review and re-acknowledge this schedule before resuming.',
+        string $logReason = 'journey_changed',
+    ): void {
         $schedule->update([
             'is_active' => false,
-            'pause_reason' => 'The journey changed or is unavailable. Review and re-acknowledge this schedule before resuming.',
+            'pause_reason' => $reason,
         ]);
         ActivityLogger::system(
             $schedule->agency_id,
             ActivityLogEvent::ScheduledScanPaused,
             $schedule,
             $schedule->property?->name,
-            ['reason' => 'journey_changed'],
+            ['reason' => $logReason],
         );
     }
 }

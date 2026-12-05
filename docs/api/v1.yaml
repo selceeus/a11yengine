@@ -38,7 +38,12 @@ paths:
                 $ref: "#/components/schemas/ScanCollection"
     post:
       operationId: queuePropertyScan
-      description: Requires the scans:trigger scope. Returns 409 if the property already has a pending or running scan.
+      description: |
+        Requires the scans:trigger scope. Returns 409 if the property already has a
+        pending or running scan. Interactive journeys can change the live site,
+        require an administrator-approved journey and explicit acknowledgement,
+        and are never automatically retried. Review the target before rerunning a
+        failed scan. The v1 API does not currently list or review journeys.
       requestBody:
         required: false
         content:
@@ -49,8 +54,19 @@ paths:
                 target_url:
                   type: string
                   format: uri
+                  description: Cannot be combined with an interactive journey.
                 journey_id:
                   type: integer
+                  description: ID of a journey belonging to this property.
+                actions_acknowledged:
+                  type: boolean
+                  default: false
+                  description: Must be true when the selected journey includes browser actions.
+                journey_fingerprint:
+                  type: string
+                  minLength: 64
+                  maxLength: 64
+                  description: Optional fingerprint from the application review interface; a changed journey is rejected.
                 wcag_version:
                   type: string
                   enum: [wcag21, wcag22]
@@ -69,7 +85,7 @@ paths:
         "409":
           description: A scan is already pending or running for the property.
         "422":
-          description: Invalid options or unsafe target URL.
+          description: Invalid options, missing acknowledgement, a changed journey, or an unsafe queue or target URL.
   /scans/{scan}:
     parameters:
       - $ref: "#/components/parameters/ScanId"

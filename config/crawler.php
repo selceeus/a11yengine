@@ -29,6 +29,6 @@ return [
 
     'pdf_timeout' => (int) env('CRAWLER_PDF_TIMEOUT', 60),
 
-    'journey_actions_enabled' => false,
+    'journey_actions_enabled' => (bool) env('JOURNEY_ACTIONS_ENABLED', false),
 
 ];

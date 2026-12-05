@@ -175,6 +175,7 @@ it('does not resume a paused journey while another schedule is active', function
 });
 
 it('requires acknowledgement and pauses a scheduled journey when it changes', function (): void {
+    config(['crawler.journey_actions_enabled' => true]);
     $this->property->update(['base_url' => 'https://example.com']);
     $journey = ScanJourney::factory()->create([
         'agency_id' => $this->agency->id,
@@ -210,6 +211,13 @@ it('requires acknowledgement and pauses a scheduled journey when it changes', fu
         ->assertJsonMissingPath('0.steps.1.value')
         ->assertJsonMissingPath('0.steps.1.selector');
     expect($listing->getContent())->not->toContain('private-scheduled-value');
+
+    config(['queue.default' => 'database', 'queue.connections.database.retry_after' => 719]);
+    $this->postJson($url, $data + [
+        'actions_acknowledged' => true,
+        'journey_fingerprint' => $listing->json('0.fingerprint'),
+    ])->assertUnprocessable()->assertJsonValidationErrors('scan_journey_id');
+    config(['queue.default' => 'sync']);
 
     $this->postJson($url, $data + [
         'actions_acknowledged' => true,

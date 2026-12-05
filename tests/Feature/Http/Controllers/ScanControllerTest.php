@@ -162,6 +162,7 @@ it('stores scan_journey_id when a journey scan is requested', function (): void 
 });
 
 it('requires acknowledgement for every interactive journey scan and records the reviewed configuration', function (): void {
+    config(['crawler.journey_actions_enabled' => true]);
     Queue::fake();
     $journey = ScanJourney::factory()->create([
         'agency_id' => $this->agency->id,
@@ -195,6 +196,65 @@ it('requires acknowledgement for every interactive journey scan and records the 
         'journey_fingerprint' => $fingerprint,
     ])->assertSessionHasErrors('scan_journey_id');
     Queue::assertPushed(RunScanJob::class, 1);
+});
+
+it('rejects interactive scans before dispatch when the queue is unsafe or actions are disabled', function (): void {
+    Queue::fake();
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Click,
+        'url' => null,
+        'selector' => '#continue',
+    ]);
+    $data = [
+        'property_id' => $this->property->id,
+        'scan_journey_id' => $journey->id,
+        'actions_acknowledged' => true,
+    ];
+
+    config(['crawler.journey_actions_enabled' => false]);
+    $this->post(route('scans.store'), $data)->assertSessionHasErrors('scan_journey_id');
+    config([
+        'crawler.journey_actions_enabled' => true,
+        'queue.default' => 'database',
+        'queue.connections.database.retry_after' => 719,
+    ]);
+    $this->post(route('scans.store'), $data)->assertSessionHasErrors('scan_journey_id');
+    expect(Scan::query()->count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+it('continues to queue full-site and URL-only scans when interactive actions are disabled', function (): void {
+    config([
+        'crawler.journey_actions_enabled' => false,
+        'queue.default' => 'database',
+        'queue.connections.database.retry_after' => 90,
+    ]);
+    Queue::fake();
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Visit,
+    ]);
+
+    $this->post(route('scans.store'), ['property_id' => $this->property->id])->assertRedirect();
+    $this->post(route('scans.store'), [
+        'property_id' => $this->property->id,
+        'scan_journey_id' => $journey->id,
+    ])->assertRedirect();
+
+    expect(Scan::query()->count())->toBe(2);
+    Queue::assertPushed(RunScanJob::class, 2);
 });
 
 it('refuses to queue an interactive journey that an administrator has not acknowledged', function (): void {

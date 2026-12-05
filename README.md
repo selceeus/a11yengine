@@ -18,7 +18,7 @@ A web accessibility auditing and risk management platform. It automatically craw
 - **Keyboard Navigation Testing** — A deterministic keyboard runner (`keyboardRunner.js`) executes 7 per-page checks covering positive tabindex usage, non-interactive focusable elements, onclick-without-keyboard handlers, autofocus misuse, offscreen-focusable elements, `aria-disabled` inconsistencies, and composite widget roving-tabindex patterns; violations use `kb-` prefixed rule keys and flow through the same Finding + Issue pipeline; toggleable via `KEYBOARD_ENABLED`
 - **Interactive Element Checks** — A live interaction runner (`interactiveRunner.js`) performs 8 per-page checks by simulating Tab key navigation and pointer interaction: missing focus indicators, unreachable interactive elements, keyboard focus traps, tab order mismatches, hover and focus colour contrast failures, reflow at 320 px, and reduced-motion preference compliance; violations use `int-` prefixed rule keys and flow through the same Finding + Issue pipeline; toggleable via `INTERACTIVE_ENABLED`
 - **Server-Side Reading Metrics** — During a scan each page's visible text is extracted by the crawler and stored on the `ScanPage` record; `ContentMetricsService` computes Flesch-Kincaid grade level, reading ease score, word count, and estimated reading time server-side — no LLM calls required
-- **Scan Journeys** — Define ordered multi-step URL sequences (journeys) per property; each journey is a named, reusable list of labelled pages that can be run as a single targeted scan, enabling consistent auditing of critical user flows such as checkout, login, or onboarding
+- **Scan Journeys** — Define reusable sequences of visits and optional browser actions, with labelled audit states for flows such as checkout or onboarding; interactive actions require explicit approval and a safe queue configuration
 - **Single-Page Scan** — Scope any scan to a single URL by providing a `target_url`; the crawler is forced into single-page mode, auditing only that URL rather than crawling the whole domain — ideal for quick spot-checks of a specific page without triggering a full site crawl
 - **User Avatars** — Users can upload a profile picture (JPEG, PNG, GIF, or WebP up to 2 MB) from the Profile settings page; avatars are stored on the public disk and displayed throughout the UI
 - **PDF Accessibility Scanning** — Automatically discovers linked PDFs during a crawl and audits each document against PDF/UA-1 rules via the veraPDF REST microservice; violations are stored with rule key, severity, WCAG criterion, description, and page number
@@ -92,8 +92,8 @@ Agency
 └── Organization
     └── Property
         ├── ScanAuthProfile       (encrypted authentication config)
-        ├── ScanJourney           (ordered multi-step URL sequence)
-        │   └── ScanJourneyStep   (labelled URL with a stable UUID and position)
+        ├── ScanJourney           (ordered visits and browser actions)
+        │   └── ScanJourneyStep   (labelled step with a stable UUID and position)
         └── Scan
             ├── ScanPage          (per-page crawl record; stores screen_reader_completed,
             │                      content_completed, keyboard_completed, interactive_completed,
@@ -245,6 +245,7 @@ Set `AI_DRIVER=openai` (or `anthropic`) and provide the corresponding API key. A
 | `CRAWLER_REQUEST_DELAY_MS` | Delay between page requests (default: `500`)                                   |
 | `CRAWLER_LOG_LEVEL`        | Crawler stderr verbosity: `silent`, `error`, `warn`, `info` (default: `error`) |
 | `CRAWLER_PDF_TIMEOUT`      | Max seconds for a PDF export render (default: `60`)                            |
+| `JOURNEY_ACTIONS_ENABLED`  | Enable interactive journey execution after configuring a safe queue (default: `false`) |
 
 ### Lighthouse
 
@@ -308,11 +309,25 @@ Raw axe-core `Finding` records are normalised by `IssueNormalizer` into deduplic
 
 ### Scan Journeys
 
-A `ScanJourney` is a named, reusable sequence of labelled URLs scoped to a property. Each journey contains one or more `ScanJourneyStep` records (ordered by `position`) that together define a critical user flow — for example, a checkout funnel or an onboarding sequence.
+A `ScanJourney` is a named, reusable sequence of labelled steps scoped to a property. URL-only journeys visit the selected pages rather than crawling the whole site. Interactive journeys start with a visit and can then click, fill, select, check, press, submit, wait for an element, or visit another URL. They use one browser page, preserving state between actions, and can audit selected steps. Each audited state is stored separately, even when multiple steps have the same URL.
 
-When a scan is created from a journey, the crawler targets only the URLs in that journey's steps rather than crawling the entire domain. This enables fast, focused audits of the pages that matter most without re-scanning the full site.
+Property administrators configure and approve interactive actions. Each person starting or scheduling an interactive journey must also acknowledge that it can change the live site. A test journey is a real scan, not a dry run: submissions can place orders or modify data. Use a safe test account and avoid real payments. Navigation is restricted to the property's origin; third-party resources and API requests may still be made by the site. Configured exclude patterns block matching navigations and fetch/XHR requests; authenticated scans also exclude paths containing `logout`, `signout`, `delete`, or `destroy`.
 
-Journeys are managed at `/journeys` and can be attached to both one-off and scheduled scans.
+Action values are encrypted at rest and hidden when a saved journey is loaded. Mark sensitive values as such so known forms of those values are redacted from crawler output; do not put secrets in step labels or selectors. Journey review shows step labels and action types, not saved values. Lighthouse and PDF discovery are not run for interactive journey states; the interaction audit is skipped for intermediate steps to avoid changing the state before subsequent actions.
+
+Interactive actions are attempted at most once per scan and are never automatically retried after failure or timeout. Actions may already have changed the site when a scan fails, so check the target before starting another scan. Editing or deleting a journey pauses its schedules until the schedule is reviewed and reapproved; a deleted journey must be replaced or explicitly changed to a full-site scan. Schedules are also paused when interactive actions are disabled or queue configuration is unsafe.
+
+Journeys are managed at `/journeys` and can be attached to both one-off and scheduled scans. The optional v1 API `journey_fingerprint` protects against changes after review, but v1 does not yet expose a journey-listing or review endpoint.
+
+#### Enabling interactive journeys on Forge
+
+Interactive actions are disabled by default; ordinary scans and URL-only journeys do not require this configuration. Before setting `JOURNEY_ACTIONS_ENABLED=true`:
+
+1. Use a persistent `queue:work` worker with PHP's PCNTL extension and asynchronous signal handling. Configure Forge's worker for the queue connection and queue used by scans. `queue:listen` and `queue:work --once` do not install the required timeout handler.
+2. Set the queue connection's `retry_after` to at least **720 seconds**: the scan job timeout is 660 seconds and the extra 60 seconds prevents a job from becoming visible while its original worker may still be running. For the database queue, set `DB_QUEUE_RETRY_AFTER=720`; for Redis or Beanstalkd use `REDIS_QUEUE_RETRY_AFTER` or `BEANSTALKD_QUEUE_RETRY_AFTER` respectively. Keep `CRAWLER_TIMEOUT` below 660 seconds (the default is 600).
+3. Set `JOURNEY_ACTIONS_ENABLED=true`, refresh Laravel's cached configuration, and restart all queue workers through Forge or the deployment process so both web requests and workers use the updated settings.
+
+The synchronous queue is supported for local testing but blocks the request. SQS and other queue drivers are not currently supported for interactive actions because their visibility settings cannot be verified here. Queue settings are checked before a scan or schedule is accepted and again by the worker before executing actions; a worker without the required timeout handler fails the scan without starting the crawler.
 
 | Route                     | Description                      |
 | ------------------------- | -------------------------------- |

@@ -9,6 +9,7 @@ use App\Models\ApiKey;
 use App\Models\Property;
 use App\Models\Scan;
 use App\Services\ActivityLogger;
+use App\Services\InteractiveJourneyQueueSafety;
 use App\Services\IpSafetyChecker;
 use App\Services\JourneyExecution;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ class QueueScan
     public function __construct(
         private readonly IpSafetyChecker $ipSafetyChecker,
         private readonly JourneyExecution $journeyExecution,
+        private readonly InteractiveJourneyQueueSafety $queueSafety,
     ) {}
 
     /**
@@ -56,6 +58,9 @@ class QueueScan
                     throw ValidationException::withMessages([
                         'scan_journey_id' => 'This journey has changed. Review it and acknowledge it again.',
                     ]);
+                }
+                if ($snapshot['has_actions']) {
+                    $this->queueSafety->validate();
                 }
                 $config['journey_fingerprint'] = $snapshot['fingerprint'];
                 $config['journey_has_actions'] = $snapshot['has_actions'];
