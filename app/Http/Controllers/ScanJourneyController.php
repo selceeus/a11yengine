@@ -4,15 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Enums\ActivityLogEvent;
 use App\Enums\ScanJourneyAction;
+use App\Enums\UserRole;
 use App\Http\Requests\StoreScanJourneyRequest;
 use App\Http\Requests\UpdateScanJourneyRequest;
 use App\Models\Agency;
+use App\Models\Property;
 use App\Models\ScanJourney;
 use App\Models\ScanJourneyStep;
 use App\Models\ScheduledScan;
 use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -43,13 +46,8 @@ class ScanJourneyController extends Controller
     {
         $this->authorize('create', ScanJourney::class);
 
-        $properties = $this->agency->properties()
-            ->select(['id', 'name', 'organization_id'])
-            ->orderBy('name')
-            ->get();
-
         return Inertia::render('journeys/create', [
-            'properties' => $properties,
+            'properties' => $this->propertiesForForm(),
         ]);
     }
 
@@ -88,15 +86,39 @@ class ScanJourneyController extends Controller
     {
         $this->authorize('update', $scanJourney);
 
-        $properties = $this->agency->properties()
-            ->select(['id', 'name', 'organization_id'])
-            ->orderBy('name')
-            ->get();
+        $scanJourney->load('steps');
+        $scanJourney->steps->each(
+            fn (ScanJourneyStep $step) => $step->setAttribute('has_value', $step->getRawOriginal('value') !== null),
+        );
 
         return Inertia::render('journeys/edit', [
-            'journey' => $scanJourney->load('steps'),
-            'properties' => $properties,
+            'journey' => $scanJourney,
+            'properties' => $this->propertiesForForm(),
         ]);
+    }
+
+    /**
+     * @return Collection<int, array{id: int, name: string, can_manage_actions: bool}>
+     */
+    private function propertiesForForm(): Collection
+    {
+        $roles = request()->user()->roles()->get();
+        $managesAgency = $roles->contains(fn ($role): bool => $role->role === UserRole::SuperUser
+            || ($role->role === UserRole::AgencyAdmin && $role->agency_id === $this->agency->id));
+        $managedOrganizations = $roles->where('role', UserRole::OrgAdmin)->pluck('organization_id');
+        $managedProperties = $roles->where('role', UserRole::PropAdmin)->pluck('property_id');
+
+        return $this->agency->properties()
+            ->select(['id', 'name', 'organization_id'])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Property $property): array => [
+                'id' => $property->id,
+                'name' => $property->name,
+                'can_manage_actions' => $managesAgency
+                    || $managedOrganizations->contains($property->organization_id)
+                    || $managedProperties->contains($property->id),
+            ]);
     }
 
     public function update(UpdateScanJourneyRequest $request, ScanJourney $scanJourney): RedirectResponse

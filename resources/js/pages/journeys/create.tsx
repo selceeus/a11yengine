@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import JourneyForm from '@/components/journey-form';
+import JourneyForm, { newJourneyStep } from '@/components/journey-form';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 import type { JourneyProperty } from '@/types/journey';
@@ -25,7 +25,8 @@ export default function Create({
                         name: '',
                         property_id: '',
                         description: '',
-                        steps: [{ label: '', url: '' }],
+                        steps: [newJourneyStep()],
+                        actions_acknowledged: false,
                     }}
                     method="post"
                     url="/journeys"

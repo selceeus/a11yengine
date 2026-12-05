@@ -76,6 +76,38 @@ it('returns the journey create page', function (): void {
         ->assertInertia(fn ($page) => $page->component('journeys/create'));
 });
 
+it('marks only properties the user administers as action-configurable', function (): void {
+    $this->property->update(['name' => 'A editor property']);
+    $managed = Property::factory()->for($this->agency)->for($this->organization)->create([
+        'name' => 'B managed property',
+    ]);
+    $editor = User::factory()
+        ->withRole(UserRoleEnum::Editor, propertyId: $this->property->id)
+        ->withRole(UserRoleEnum::PropAdmin, propertyId: $managed->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($editor)->get(route('journeys.create'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('properties.0.id', $this->property->id)
+            ->where('properties.0.can_manage_actions', false)
+            ->where('properties.1.id', $managed->id)
+            ->where('properties.1.can_manage_actions', true));
+
+    $this->actingAs($this->user)->get(route('journeys.create'))
+        ->assertInertia(fn ($page) => $page
+            ->where('properties.0.can_manage_actions', true)
+            ->where('properties.1.can_manage_actions', true));
+
+    $organizationAdmin = User::factory()
+        ->withRole(UserRoleEnum::OrgAdmin, orgId: $this->organization->id)
+        ->create(['agency_id' => $this->agency->id]);
+    $this->actingAs($organizationAdmin)->get(route('journeys.create'))
+        ->assertInertia(fn ($page) => $page
+            ->where('properties.0.can_manage_actions', true)
+            ->where('properties.1.can_manage_actions', true));
+});
+
 // ─── store ────────────────────────────────────────────────────────────────────
 
 it('creates a journey with steps', function (): void {
@@ -153,6 +185,10 @@ it('stores interactive journeys encrypted without exposing action values', funct
     $response = $this->get(route('journeys.edit', $journey))->assertOk();
     expect($response->getContent())->not->toContain($secret)
         ->and(ActivityLog::query()->where('event', ActivityLogEvent::JourneyCreated->value)->firstOrFail()->toJson())->not->toContain($secret);
+    $response->assertInertia(fn ($page) => $page
+        ->where('journey.steps.0.has_value', false)
+        ->where('journey.steps.1.has_value', true)
+        ->missing('journey.steps.1.value'));
 });
 
 it('requires acknowledgement and same-origin visits for interactive journeys without flashing steps', function (): void {
