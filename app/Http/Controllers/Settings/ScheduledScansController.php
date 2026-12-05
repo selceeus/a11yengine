@@ -33,6 +33,7 @@ class ScheduledScansController extends Controller
                 'last_run_at' => $s->last_run_at?->toIso8601String(),
                 'run_time' => $s->run_time,
                 'scan_journey_id' => $s->scan_journey_id,
+                'journey_missing' => $s->scan_journey_id === null && $s->journey_fingerprint !== null,
                 'pause_reason' => $s->pause_reason,
                 'journey' => $s->scanJourney ? [
                     'id' => $s->scanJourney->id,
@@ -94,6 +95,7 @@ class ScheduledScansController extends Controller
                 'last_run_at' => $scheduledScan->last_run_at?->toIso8601String(),
                 'is_active' => $scheduledScan->is_active,
                 'scan_journey_id' => $scheduledScan->scan_journey_id,
+                'journey_missing' => $scheduledScan->scan_journey_id === null && $scheduledScan->journey_fingerprint !== null,
                 'pause_reason' => $scheduledScan->pause_reason,
                 'journey' => $scheduledScan->scanJourney ? [
                     'id' => $scheduledScan->scanJourney->id,

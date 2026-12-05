@@ -61,6 +61,33 @@ it('includes property and organization data in each scheduled scan entry', funct
         );
 });
 
+it('exposes a paused deleted-journey schedule for review without its fingerprint', function (): void {
+    $schedule = ScheduledScan::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->create([
+            'scan_journey_id' => null,
+            'journey_fingerprint' => str_repeat('a', 64),
+            'pause_reason' => 'The journey was deleted.',
+            'is_active' => false,
+        ]);
+
+    $this->get(route('scheduled-scans.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('scheduledScans.0.id', $schedule->id)
+            ->where('scheduledScans.0.journey_missing', true)
+            ->where('scheduledScans.0.pause_reason', 'The journey was deleted.')
+            ->missing('scheduledScans.0.journey_fingerprint')
+        );
+    $this->get(route('scheduled-scans.show', $schedule))
+        ->assertInertia(fn ($page) => $page
+            ->where('scheduledScan.journey_missing', true)
+            ->where('scheduledScan.is_active', false)
+            ->missing('scheduledScan.journey_fingerprint')
+        );
+});
+
 it('redirects unauthenticated users from the scheduled scans settings page', function (): void {
     $this->post('/logout');
 

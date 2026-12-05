@@ -13,6 +13,7 @@ use App\Models\Finding;
 use App\Models\LighthouseResult;
 use App\Models\Property;
 use App\Models\ScanMetric;
+use App\Models\ScheduledScan;
 use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -97,7 +98,13 @@ class PropertyController extends Controller
     {
         $this->authorize('view', $property);
 
-        $property->load(['organization:id,name', 'scheduledScan']);
+        $property->load('organization:id,name');
+        $scheduledScan = ScheduledScan::query()
+            ->where('property_id', $property->id)
+            ->with('scanJourney:id,name')
+            ->orderByDesc('is_active')
+            ->latest()
+            ->first();
 
         $recentScans = $property->scans()
             ->latest()
@@ -198,17 +205,25 @@ class PropertyController extends Controller
             'latestExperienceScore' => $latestExperienceScore,
             'experienceScoreDelta' => $experienceScoreDelta,
             'canManageAccessibilityStatement' => request()->user()->can('update', $property),
-            'scheduledScan' => $property->scheduledScan ? [
-                'id' => $property->scheduledScan->id,
-                'type' => $property->scheduledScan->type,
-                'frequency' => $property->scheduledScan->frequency,
-                'scheduled_at' => $property->scheduledScan->scheduled_at?->toIso8601String(),
-                'next_run_at' => $property->scheduledScan->next_run_at->toIso8601String(),
-                'run_time' => $property->scheduledScan->run_time,
-                'run_day_of_week' => $property->scheduledScan->run_day_of_week,
-                'run_day_of_month' => $property->scheduledScan->run_day_of_month,
-                'is_active' => $property->scheduledScan->is_active,
-                'last_run_at' => $property->scheduledScan->last_run_at?->toIso8601String(),
+            'scheduledScan' => $scheduledScan ? [
+                'id' => $scheduledScan->id,
+                'type' => $scheduledScan->type,
+                'frequency' => $scheduledScan->frequency,
+                'scheduled_at' => $scheduledScan->scheduled_at?->toIso8601String(),
+                'next_run_at' => $scheduledScan->next_run_at?->toIso8601String(),
+                'run_time' => $scheduledScan->run_time,
+                'timezone' => $scheduledScan->timezone,
+                'run_day_of_week' => $scheduledScan->run_day_of_week,
+                'run_day_of_month' => $scheduledScan->run_day_of_month,
+                'is_active' => $scheduledScan->is_active,
+                'last_run_at' => $scheduledScan->last_run_at?->toIso8601String(),
+                'scan_journey_id' => $scheduledScan->scan_journey_id,
+                'journey_missing' => $scheduledScan->scan_journey_id === null && $scheduledScan->journey_fingerprint !== null,
+                'pause_reason' => $scheduledScan->pause_reason,
+                'journey' => $scheduledScan->scanJourney ? [
+                    'id' => $scheduledScan->scanJourney->id,
+                    'name' => $scheduledScan->scanJourney->name,
+                ] : null,
             ] : null,
         ]);
     }

@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
+use App\Models\ScheduledScan;
 use App\Models\User;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
@@ -176,6 +177,28 @@ it('passes the property and recent scans to the show page', function (): void {
             ->where('property.id', $this->property->id)
             ->has('recentScans')
         );
+});
+
+it('shows paused journey schedules on the property page and prefers an active schedule', function (): void {
+    $paused = ScheduledScan::factory()->for($this->agency)->for($this->organization)->for($this->property)
+        ->create([
+            'is_active' => false,
+            'scan_journey_id' => null,
+            'journey_fingerprint' => str_repeat('a', 64),
+            'pause_reason' => 'The journey was deleted.',
+        ]);
+
+    $this->get(route('properties.show', $this->property))
+        ->assertInertia(fn ($page) => $page
+            ->where('scheduledScan.id', $paused->id)
+            ->where('scheduledScan.journey_missing', true)
+            ->where('scheduledScan.pause_reason', 'The journey was deleted.')
+            ->missing('scheduledScan.journey_fingerprint')
+        );
+
+    $active = ScheduledScan::factory()->for($this->agency)->for($this->organization)->for($this->property)->create();
+    $this->get(route('properties.show', $this->property))
+        ->assertInertia(fn ($page) => $page->where('scheduledScan.id', $active->id));
 });
 
 it('returns 404 when viewing a property from another agency', function (): void {

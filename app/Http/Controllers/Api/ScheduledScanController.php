@@ -38,6 +38,8 @@ class ScheduledScanController extends Controller
         abort_if($scheduledScan->property_id !== $property->id, 403);
 
         $isActive = DB::transaction(function () use ($property, $scheduledScan, $journeyExecution): bool {
+            $this->lockProperty($property);
+
             $snapshot = $scheduledScan->scan_journey_id === null
                 ? null
                 : $journeyExecution->lockForProperty($property, $scheduledScan->scan_journey_id);
@@ -66,6 +68,10 @@ class ScheduledScanController extends Controller
                 }
             }
 
+            if (! $current->is_active) {
+                $this->ensureNoOtherActiveSchedule($current);
+            }
+
             $current->update(['is_active' => ! $current->is_active]);
 
             return $current->is_active;
@@ -87,6 +93,8 @@ class ScheduledScanController extends Controller
         $nextRunAt = $this->computeNextRunAt($data);
 
         $schedule = DB::transaction(function () use ($request, $property, $journeyExecution, $data, $nextRunAt): ScheduledScan {
+            $this->lockProperty($property);
+
             $journey = $this->journeyAttributes(
                 $property,
                 $data['scan_journey_id'] ?? null,
@@ -95,24 +103,46 @@ class ScheduledScanController extends Controller
                 $journeyExecution,
             );
 
-            return ScheduledScan::updateOrCreate(
-                ['property_id' => $property->id, 'is_active' => true],
-                [
-                    'agency_id' => $property->agency_id,
-                    'organization_id' => $property->organization_id,
-                    ...$journey,
-                    'type' => $data['type'],
-                    'frequency' => $data['frequency'] ?? null,
-                    'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
-                    'run_time' => $data['run_time'] ?? null,
-                    'timezone' => $data['timezone'] ?? null,
-                    'run_day_of_week' => $data['run_day_of_week'] ?? null,
-                    'run_day_of_month' => $data['run_day_of_month'] ?? null,
-                    'next_run_at' => $nextRunAt,
-                    'last_run_at' => null,
-                    'is_active' => true,
-                ]
-            );
+            $current = ScheduledScan::withoutGlobalScopes()
+                ->where('agency_id', $property->agency_id)
+                ->where('property_id', $property->id)
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                $current !== null
+                && ($current->scan_journey_id !== null || $current->journey_fingerprint !== null)
+                && ! array_key_exists('scan_journey_id', $data)
+            ) {
+                throw ValidationException::withMessages([
+                    'scan_journey_id' => 'This property already has a journey schedule. Explicitly choose what to scan before replacing it.',
+                ]);
+            }
+
+            $attributes = [
+                'agency_id' => $property->agency_id,
+                'organization_id' => $property->organization_id,
+                ...$journey,
+                'type' => $data['type'],
+                'frequency' => $data['frequency'] ?? null,
+                'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
+                'run_time' => $data['run_time'] ?? null,
+                'timezone' => $data['timezone'] ?? null,
+                'run_day_of_week' => $data['run_day_of_week'] ?? null,
+                'run_day_of_month' => $data['run_day_of_month'] ?? null,
+                'next_run_at' => $nextRunAt,
+                'last_run_at' => null,
+                'is_active' => true,
+            ];
+
+            if ($current !== null) {
+                $current->update($attributes);
+
+                return $current;
+            }
+
+            return ScheduledScan::create(['property_id' => $property->id, ...$attributes]);
         });
 
         ActivityLogger::log(
@@ -134,6 +164,8 @@ class ScheduledScanController extends Controller
         $nextRunAt = $this->computeNextRunAt($data);
 
         $scheduledScan = DB::transaction(function () use ($request, $property, $scheduledScan, $journeyExecution, $data, $nextRunAt): ScheduledScan {
+            $this->lockProperty($property);
+
             $journeyId = array_key_exists('scan_journey_id', $data) ? $data['scan_journey_id'] : $scheduledScan->scan_journey_id;
             if ($journeyId === null && $scheduledScan->journey_fingerprint !== null && ! array_key_exists('scan_journey_id', $data)) {
                 throw ValidationException::withMessages([
@@ -154,6 +186,10 @@ class ScheduledScanController extends Controller
                 throw ValidationException::withMessages([
                     'scan_journey_id' => 'The schedule changed. Reload it before continuing.',
                 ]);
+            }
+
+            if (! $current->is_active) {
+                $this->ensureNoOtherActiveSchedule($current);
             }
 
             $current->update([
@@ -197,6 +233,26 @@ class ScheduledScanController extends Controller
         $scheduledScan->delete();
 
         return response()->json(['success' => true]);
+    }
+
+    private function lockProperty(Property $property): void
+    {
+        Property::withoutGlobalScopes()->whereKey($property->id)->lockForUpdate()->firstOrFail();
+    }
+
+    private function ensureNoOtherActiveSchedule(ScheduledScan $schedule): void
+    {
+        $exists = ScheduledScan::withoutGlobalScopes()
+            ->where('property_id', $schedule->property_id)
+            ->where('id', '!=', $schedule->id)
+            ->where('is_active', true)
+            ->exists();
+
+        if ($exists) {
+            throw ValidationException::withMessages([
+                'schedule' => 'This property already has an active schedule. Pause or remove it before resuming this one.',
+            ]);
+        }
     }
 
     /**
@@ -315,10 +371,18 @@ class ScheduledScanController extends Controller
             'scheduled_at' => $schedule->scheduled_at?->toIso8601String(),
             'next_run_at' => $schedule->next_run_at->toIso8601String(),
             'run_time' => $schedule->run_time,
+            'timezone' => $schedule->timezone,
             'run_day_of_week' => $schedule->run_day_of_week,
             'run_day_of_month' => $schedule->run_day_of_month,
             'scan_journey_id' => $schedule->scan_journey_id,
+            'journey_missing' => $schedule->scan_journey_id === null && $schedule->journey_fingerprint !== null,
             'pause_reason' => $schedule->pause_reason,
+            'is_active' => $schedule->is_active,
+            'last_run_at' => $schedule->last_run_at?->toIso8601String(),
+            'journey' => $schedule->scanJourney ? [
+                'id' => $schedule->scanJourney->id,
+                'name' => $schedule->scanJourney->name,
+            ] : null,
         ];
     }
 
@@ -326,8 +390,6 @@ class ScheduledScanController extends Controller
     {
         return [
             ...$this->formatSchedule($schedule),
-            'is_active' => $schedule->is_active,
-            'last_run_at' => $schedule->last_run_at?->toIso8601String(),
             'property' => $schedule->property ? [
                 'id' => $schedule->property->id,
                 'name' => $schedule->property->name,
@@ -336,10 +398,6 @@ class ScheduledScanController extends Controller
             'organization' => $schedule->organization ? [
                 'id' => $schedule->organization->id,
                 'name' => $schedule->organization->name,
-            ] : null,
-            'journey' => $schedule->scanJourney ? [
-                'id' => $schedule->scanJourney->id,
-                'name' => $schedule->scanJourney->name,
             ] : null,
         ];
     }

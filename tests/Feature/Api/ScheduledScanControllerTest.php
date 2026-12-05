@@ -99,6 +99,81 @@ it('replaces an existing active schedule on store (upsert)', function (): void {
         ->and(ScheduledScan::withoutGlobalScopes()->where('property_id', $this->property->id)->where('is_active', true)->sole()->frequency)->toBe('monthly');
 });
 
+it('requires an explicit scan type before replacing an active journey schedule', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $schedule = ScheduledScan::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'scan_journey_id' => $journey->id,
+        'journey_fingerprint' => str_repeat('a', 64),
+        'frequency' => 'daily',
+    ]);
+    $url = route('api.properties.scheduled-scan.store', $this->property);
+    $data = ['type' => 'recurring', 'frequency' => 'monthly'];
+
+    $this->actingAs($this->actor)->postJson($url, $data)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('scan_journey_id');
+    expect($schedule->fresh()->scan_journey_id)->toBe($journey->id)
+        ->and($schedule->fresh()->frequency)->toBe('daily');
+
+    $this->postJson($url, $data + ['scan_journey_id' => null])
+        ->assertOk()
+        ->assertJsonPath('scheduledScan.scan_journey_id', null)
+        ->assertJsonPath('scheduledScan.journey_missing', false);
+    expect($schedule->fresh()->journey_fingerprint)->toBeNull()
+        ->and($schedule->fresh()->frequency)->toBe('monthly');
+});
+
+it('does not resume a paused journey while another schedule is active', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 0,
+        'action' => ScanJourneyAction::Visit,
+        'url' => $this->property->base_url,
+    ]);
+    $fingerprint = $this->actingAs($this->actor)
+        ->getJson(route('api.properties.journeys.index', $this->property))
+        ->assertOk()
+        ->json('0.fingerprint');
+    $paused = ScheduledScan::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'scan_journey_id' => $journey->id,
+        'journey_fingerprint' => $fingerprint,
+        'is_active' => false,
+    ]);
+    $active = ScheduledScan::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+
+    $this->patchJson(route('api.properties.scheduled-scan.toggle', [$this->property, $paused]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('schedule');
+    $this->putJson(route('api.properties.scheduled-scan.update', [$this->property, $paused]), [
+        'type' => 'recurring',
+        'frequency' => 'weekly',
+        'scan_journey_id' => $journey->id,
+        'journey_fingerprint' => $fingerprint,
+    ])->assertUnprocessable()->assertJsonValidationErrors('schedule');
+
+    expect($paused->fresh()->is_active)->toBeFalse()
+        ->and($active->fresh()->is_active)->toBeTrue();
+});
+
 it('requires acknowledgement and pauses a scheduled journey when it changes', function (): void {
     $this->property->update(['base_url' => 'https://example.com']);
     $journey = ScanJourney::factory()->create([
