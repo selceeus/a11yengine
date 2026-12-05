@@ -240,13 +240,63 @@ function secretValues(auth) {
     return [...new Set(secrets)].sort((left, right) => right.length - left.length);
 }
 
-function redactSecrets(value, auth) {
-    return secretValues(auth).reduce((text, secret) => text.split(secret).join('[REDACTED]'), value);
+function secretVariants(secret) {
+    const escapeHtml = (apostrophe) => secret
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", apostrophe);
+    const encoded = encodeURIComponent(secret);
+
+    return [
+        secret,
+        encoded,
+        encoded.replace(/%[0-9A-F]{2}/g, (part) => part.toLowerCase()),
+        new URLSearchParams({ value: secret }).toString().slice(6),
+        escapeHtml('&#39;'),
+        escapeHtml('&#039;'),
+        escapeHtml('&#x27;'),
+        JSON.stringify(secret).slice(1, -1),
+    ];
+}
+
+function redactSecrets(value, auth, additionalSecrets = []) {
+    const secrets = [...secretValues(auth), ...additionalSecrets]
+        .filter((secret) => typeof secret === 'string' && secret !== '');
+    const variants = [...new Set(secrets.flatMap(secretVariants))]
+        .sort((left, right) => right.length - left.length);
+
+    return variants.reduce((text, secret) => text.split(secret).join('[REDACTED]'), value);
+}
+
+function redactData(value, auth, additionalSecrets = [], path = []) {
+    if (typeof value === 'string') {
+        if (path.at(-2) === 'journeyStep' && path.at(-1) === 'key') {
+            return value;
+        }
+
+        return redactSecrets(value, auth, additionalSecrets);
+    }
+
+    if (Array.isArray(value)) {
+        return value.map((item, index) => redactData(item, auth, additionalSecrets, [...path, index]));
+    }
+
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+            key,
+            redactData(item, auth, additionalSecrets, [...path, key]),
+        ]));
+    }
+
+    return value;
 }
 
 module.exports = {
     configureAuth,
     contextOptionsForAuth,
     originsMatch,
+    redactData,
     redactSecrets,
 };

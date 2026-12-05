@@ -4,10 +4,16 @@ const { chromium } = require('playwright');
 const config = require('./config');
 const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, fetchRobotsTxt, isAllowedByRobots } = require('./crawlUtils');
 const { auditPage } = require('./pageAuditor');
-const { configureAuth, contextOptionsForAuth, originsMatch, redactSecrets } = require('./authenticator');
+const { configureAuth, contextOptionsForAuth, originsMatch, redactData, redactSecrets } = require('./authenticator');
 const { executeJourneyAction } = require('./journeyActions');
+const { guardJourneyNavigation } = require('./journeyGuard');
 
 let activeAuth = null;
+let activeSensitiveValues = [];
+
+function redactMessage(message) {
+    return redactSecrets(message, activeAuth, activeSensitiveValues);
+}
 
 /**
  * Log to stderr only — stdout is reserved for the JSON payload consumed by
@@ -19,7 +25,7 @@ let activeAuth = null;
 function log(level, message) {
     const levels = { silent: 0, error: 1, warn: 2, info: 3 };
     if (levels[level] <= levels[config.logLevel]) {
-        process.stderr.write(`[${level.toUpperCase()}] ${redactSecrets(message, activeAuth)}\n`);
+        process.stderr.write(`[${level.toUpperCase()}] ${redactMessage(message)}\n`);
     }
 }
 
@@ -47,6 +53,7 @@ function parseArgs() {
     const excludePatterns = [];
     const urlList = [];
     let authStdin = false;
+    let journeyStdin = false;
 
     for (let i = 1; i < args.length; i++) {
         const arg = args[i];
@@ -64,6 +71,8 @@ function parseArgs() {
             urlList.push(args[++i]);
         } else if (arg === '--auth-stdin') {
             authStdin = true;
+        } else if (arg === '--journey-stdin') {
+            journeyStdin = true;
         } else if (!arg.startsWith('--') && i === 1) {
             // Legacy positional depth
             maxDepth = parseInt(arg, 10);
@@ -82,6 +91,7 @@ function parseArgs() {
         excludePatterns,
         urlList,
         authStdin,
+        journeyStdin,
     };
 }
 
@@ -102,7 +112,6 @@ async function readAuthFromStdin() {
     }
 }
 
-/**
 /**
  * Returns true if the URL should be crawled given the include/exclude pattern lists.
  * - If includePatterns is non-empty, the URL must match at least one.
@@ -172,7 +181,7 @@ async function scanUrlList({ urlList, excludePatterns, axeConfig, page, authOrig
                 continue;
             }
 
-            const pageResult = await auditPage(page, normalisedUrl, axeConfig);
+            const pageResult = await auditPage(page, normalisedUrl, axeConfig, { redactMessage });
             results.push(pageResult);
             log('info', `Found ${pageResult.violations.length} axe, ${pageResult.screenReaderViolations.length} SR, ${pageResult.contentViolations.length} content, ${pageResult.keyboardViolations.length} keyboard, ${pageResult.interactiveViolations.length} interactive issue(s) on ${normalisedUrl}`);
         } catch (pageError) {
@@ -183,12 +192,149 @@ async function scanUrlList({ urlList, excludePatterns, axeConfig, page, authOrig
     return { pages: results, pdfs: [] };
 }
 
+function validateActionJourney(steps, baseUrl, excludePatterns) {
+    if (!Array.isArray(steps) || steps.length === 0 || steps[0]?.action !== 'visit') {
+        throw new Error('An interactive journey must start with a visit.');
+    }
+
+    let hasAuditedStep = false;
+    const actions = new Set(['visit', 'click', 'fill', 'select', 'check', 'press', 'submit', 'wait_for']);
+    const valueActions = new Set(['fill', 'select', 'press']);
+    const keys = new Set();
+
+    for (const step of steps) {
+        if (
+            !step
+            || typeof step !== 'object'
+            || Array.isArray(step)
+            || typeof step.key !== 'string'
+            || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(step.key)
+            || keys.has(step.key.toLowerCase())
+            || !Number.isSafeInteger(step.position)
+            || step.position < 0
+            || step.position > 65535
+            || typeof step.label !== 'string'
+            || step.label.trim() === ''
+            || !actions.has(step.action)
+            || typeof step.auditAfter !== 'boolean'
+            || typeof step.isSensitive !== 'boolean'
+            || !Number.isSafeInteger(step.timeoutMs)
+            || step.timeoutMs < 1000
+            || step.timeoutMs > 60000
+        ) {
+            throw new Error('Interactive journey configuration is invalid.');
+        }
+
+        keys.add(step.key.toLowerCase());
+        hasAuditedStep ||= step.auditAfter;
+
+        if (step.action === 'visit') {
+            if (
+                typeof step.url !== 'string'
+                || !originsMatch(baseUrl, step.url)
+                || !matchesPatterns(step.url, [], excludePatterns)
+            ) {
+                throw new Error('Interactive journey visits must use an allowed property URL.');
+            }
+        } else if (typeof step.selector !== 'string' || step.selector.trim() === '') {
+            throw new Error('Interactive journey action configuration is invalid.');
+        }
+
+        if (valueActions.has(step.action) && typeof step.value !== 'string') {
+            throw new Error('Interactive journey action configuration is invalid.');
+        }
+        if (
+            (step.action === 'select' || step.action === 'press')
+            && step.value.trim() === ''
+        ) {
+            throw new Error('Interactive journey action configuration is invalid.');
+        }
+        if (step.action === 'check' && step.value != null && !['true', 'false'].includes(step.value)) {
+            throw new Error('Interactive journey action configuration is invalid.');
+        }
+    }
+
+    if (!hasAuditedStep) {
+        throw new Error('At least one interactive journey step must be audited.');
+    }
+}
+
+async function scanActionJourney({ steps, page, guard, baseUrl, excludePatterns, axeConfig, shouldAbort }) {
+    validateActionJourney(steps, baseUrl, excludePatterns);
+    const results = [];
+
+    for (const [index, step] of steps.entries()) {
+        if (shouldAbort()) {
+            throw new Error('Interactive journey exceeded its time budget.');
+        }
+
+        guard.assertAllowed();
+
+        let response;
+        try {
+            response = await executeJourneyAction(page, step, step.timeoutMs);
+        } catch {
+            guard.assertAllowed();
+            throw new Error(`Interactive journey step ${index + 1} (${step.action}) failed.`);
+        }
+
+        guard.assertAllowed();
+        if (shouldAbort()) {
+            throw new Error('Interactive journey exceeded its time budget.');
+        }
+        if (step.action === 'visit' && (!response || response.status() >= 400)) {
+            throw new Error(`Interactive journey step ${index + 1} could not load the page.`);
+        }
+        if (!originsMatch(baseUrl, page.url()) || !matchesPatterns(page.url(), [], excludePatterns)) {
+            throw new Error('Interactive journey left the allowed property URL.');
+        }
+
+        if (step.auditAfter) {
+            let result;
+            try {
+                result = await auditPage(page, page.url(), axeConfig, {
+                    skipInteractive: index < steps.length - 1,
+                    redactMessage,
+                });
+            } catch {
+                guard.assertAllowed();
+                throw new Error(`Interactive journey audit failed at step ${index + 1}.`);
+            }
+
+            guard.assertAllowed();
+            if (!originsMatch(baseUrl, page.url()) || !matchesPatterns(page.url(), [], excludePatterns)) {
+                throw new Error('Interactive journey left the allowed property URL.');
+            }
+            if (shouldAbort()) {
+                throw new Error('Interactive journey exceeded its time budget.');
+            }
+            results.push({
+                ...result,
+                journeyStep: { key: step.key, position: step.position, label: step.label },
+            });
+        }
+    }
+
+    return { pages: results, pdfs: [] };
+}
+
 /**
  * Main crawler entry point.
  */
 async function scan() {
-    const { baseUrl, maxDepth, maxPages, wcagVersion, includePatterns, excludePatterns, urlList, authStdin } = parseArgs();
-    activeAuth = authStdin ? await readAuthFromStdin() : null;
+    const { baseUrl, maxDepth, maxPages, wcagVersion, includePatterns, excludePatterns, urlList, authStdin, journeyStdin } = parseArgs();
+    if (authStdin && journeyStdin) {
+        throw new Error('Crawler input options are invalid.');
+    }
+    const input = authStdin || journeyStdin ? await readAuthFromStdin() : null;
+    activeAuth = journeyStdin ? input.auth ?? null : input;
+    const journeySteps = journeyStdin ? input.steps : null;
+    activeSensitiveValues = Array.isArray(journeySteps)
+        ? journeySteps.filter((step) => step?.isSensitive && typeof step.value === 'string').map((step) => step.value)
+        : [];
+    if (journeyStdin) {
+        validateActionJourney(journeySteps, baseUrl, excludePatterns);
+    }
 
     log('info', `Starting scan: ${baseUrl} (maxDepth=${maxDepth}, maxPages=${maxPages}, wcag=${wcagVersion})`);
 
@@ -227,12 +373,39 @@ async function scan() {
     const discoveredPdfs = new Set();
 
     try {
-        const contextOptions = contextOptionsForAuth(activeAuth, baseUrl);
+        const contextOptions = {
+            ...contextOptionsForAuth(activeAuth, baseUrl),
+            ...(journeyStdin ? { serviceWorkers: 'block' } : {}),
+        };
         context = await browser.newContext(contextOptions);
         const page = await context.newPage();
         page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
         page.setDefaultTimeout(config.pageTimeoutMs);
-        await configureAuth(context, page, activeAuth, baseUrl);
+        const guard = journeyStdin
+            ? await guardJourneyNavigation(context, page, baseUrl, excludePatterns)
+            : null;
+        try {
+            await configureAuth(context, page, activeAuth, baseUrl);
+        } catch (error) {
+            guard?.assertAllowed();
+            throw error;
+        }
+        guard?.assertAllowed();
+
+        if (journeyStdin) {
+            const output = await scanActionJourney({
+                steps: journeySteps,
+                page,
+                guard,
+                baseUrl,
+                excludePatterns,
+                axeConfig,
+                shouldAbort: () => abortScan,
+            });
+            process.stdout.write(JSON.stringify(redactData(output, activeAuth, activeSensitiveValues)));
+            process.exitCode = 0;
+            return;
+        }
 
         if (urlList.length > 0) {
             log('info', `Journey mode: scanning ${urlList.length} URL(s) in order`);
@@ -243,7 +416,7 @@ async function scan() {
                 page,
                 authOrigin: activeAuth ? baseUrl : null,
             });
-            process.stdout.write(redactSecrets(JSON.stringify(output), activeAuth));
+            process.stdout.write(JSON.stringify(redactData(output, activeAuth)));
             process.exitCode = 0;
             return;
         }
@@ -279,7 +452,7 @@ async function scan() {
                     continue;
                 }
 
-                const pageResult = await auditPage(page, normalisedUrl, axeConfig);
+                const pageResult = await auditPage(page, normalisedUrl, axeConfig, { redactMessage });
                 results.push(pageResult);
                 log('info', `Found ${pageResult.violations.length} axe, ${pageResult.screenReaderViolations.length} SR, ${pageResult.contentViolations.length} content, ${pageResult.keyboardViolations.length} keyboard, ${pageResult.interactiveViolations.length} interactive issue(s) on ${normalisedUrl}`);
 
@@ -317,15 +490,15 @@ async function scan() {
         }
         await browser.close();
     }
-    process.stdout.write(redactSecrets(JSON.stringify({ pages: results, pdfs: [...discoveredPdfs] }), activeAuth));
+    process.stdout.write(JSON.stringify(redactData({ pages: results, pdfs: [...discoveredPdfs] }, activeAuth)));
     process.exitCode = 0;
 }
 
-module.exports = { scan, scanUrlList, log, parseArgs };
+module.exports = { scan, scanUrlList, scanActionJourney, validateActionJourney, log, parseArgs };
 
 if (require.main === module) {
     scan().catch((error) => {
-        process.stderr.write(`[FATAL] ${redactSecrets(error.message, activeAuth)}\n${redactSecrets(error.stack || '', activeAuth)}\n`);
+        process.stderr.write(`[FATAL] ${redactMessage(error.message)}\n${redactMessage(error.stack || '')}\n`);
         process.exit(1);
     });
 }

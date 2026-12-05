@@ -400,6 +400,37 @@ it('does not dispatch URL-only Lighthouse audits for captured journey states', f
     expect(ScanPage::query()->where('scan_id', $this->scan->id)->sole()->lighthouse_completed)->toBeNull();
 });
 
+it('marks intermediate interactive checks as skipped instead of completed', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $this->scan->update(['scan_journey_id' => $journey->id]);
+    config(['interactive.enabled' => true, 'lighthouse.enabled' => false]);
+    Bus::fake();
+
+    $this->dispatcher->dispatch($this->scan, [
+        [
+            'url' => 'https://example.com/form',
+            'violations' => [],
+            'interactiveSkipped' => true,
+            'journeyStep' => ['key' => (string) Str::uuid(), 'position' => 0, 'label' => 'Before submission'],
+        ],
+        [
+            'url' => 'https://example.com/form',
+            'violations' => [],
+            'journeyStep' => ['key' => (string) Str::uuid(), 'position' => 1, 'label' => 'After submission'],
+        ],
+    ]);
+
+    Bus::assertBatched(fn (PendingBatch $batch) => $batch->jobs
+        ->filter(fn ($job) => $job instanceof RunInteractiveAuditJob)->count() === 1);
+    $pages = ScanPage::query()->where('scan_id', $this->scan->id)->orderBy('journey_step_position')->get();
+    expect($pages[0]->interactive_completed)->toBeNull()
+        ->and($pages[1]->interactive_completed)->toBeFalse();
+});
+
 it('rejects duplicate or incomplete journey state metadata before creating pages', function (): void {
     $journey = ScanJourney::factory()->create([
         'agency_id' => $this->agency->id,

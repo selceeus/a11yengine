@@ -4,6 +4,7 @@ const {
     configureAuth,
     contextOptionsForAuth,
     originsMatch,
+    redactData,
     redactSecrets,
 } = require('../authenticator');
 
@@ -196,5 +197,19 @@ describe('origin and secret helpers', () => {
             'scanner basic-secret header-secret cookie-secret storage-secret',
             auth,
         )).toBe('[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]');
+    });
+
+    test('redacts escaped, URL-encoded and HTML-encoded values without damaging journey identities', () => {
+        const secret = `value "&/`;
+        const result = redactData({
+            journeyStep: { key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', label: secret },
+            visibleText: `${secret} ${encodeURIComponent(secret)} value &quot;&amp;/`,
+            html: `<input value="value &quot;&amp;/">`,
+        }, null, [secret]);
+
+        expect(result.journeyStep.key).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+        expect(result.journeyStep.label).toBe('[REDACTED]');
+        expect(result.visibleText).toBe('[REDACTED] [REDACTED] [REDACTED]');
+        expect(result.html).toBe('<input value="[REDACTED]">');
     });
 });

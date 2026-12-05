@@ -14,16 +14,21 @@ function log(level, message) {
     }
 }
 
-function withTimeout(promise, ms, label = 'operation') {
-    return Promise.race([
-        promise,
-        new Promise((_, reject) =>
-            setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms),
-        ),
-    ]);
+async function withTimeout(promise, ms, label = 'operation') {
+    let timer;
+    try {
+        return await Promise.race([
+            promise,
+            new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
-async function auditPage(page, url, axeConfig) {
+async function auditPage(page, url, axeConfig, { skipInteractive = false, redactMessage = (message) => message } = {}) {
     const pageResult = await runAxe(page, axeConfig);
 
     let screenReaderViolations = [];
@@ -32,7 +37,7 @@ async function auditPage(page, url, axeConfig) {
             const result = await runScreenReader(page, config.screenReader);
             screenReaderViolations = result.violations;
         } catch (error) {
-            log('warn', `Screen reader check failed for ${url}: ${error.message}`);
+            log('warn', redactMessage(`Screen reader check failed for ${url}: ${error.message}`));
         }
     }
 
@@ -44,7 +49,7 @@ async function auditPage(page, url, axeConfig) {
             contentViolations = result.violations;
             visibleText = result.visibleText;
         } catch (error) {
-            log('warn', `Content check failed for ${url}: ${error.message}`);
+            log('warn', redactMessage(`Content check failed for ${url}: ${error.message}`));
         }
     }
 
@@ -58,12 +63,12 @@ async function auditPage(page, url, axeConfig) {
             );
             keyboardViolations = result.violations;
         } catch (error) {
-            log('warn', `Keyboard check failed for ${url}: ${error.message}`);
+            log('warn', redactMessage(`Keyboard check failed for ${url}: ${error.message}`));
         }
     }
 
     let interactiveViolations = [];
-    if (config.interactive.enabled) {
+    if (config.interactive.enabled && !skipInteractive) {
         try {
             const result = await withTimeout(
                 runInteractive(page, config.interactive),
@@ -72,7 +77,7 @@ async function auditPage(page, url, axeConfig) {
             );
             interactiveViolations = result.violations;
         } catch (error) {
-            log('warn', `Interactive check failed for ${url}: ${error.message}`);
+            log('warn', redactMessage(`Interactive check failed for ${url}: ${error.message}`));
         }
     }
 
@@ -83,6 +88,7 @@ async function auditPage(page, url, axeConfig) {
         visibleText,
         keyboardViolations,
         interactiveViolations,
+        ...(skipInteractive ? { interactiveSkipped: true } : {}),
     };
 }
 

@@ -139,7 +139,7 @@ it('stores interactive journeys encrypted without exposing action values', funct
         'actions_acknowledged' => true,
         'steps' => [
             ['action' => 'visit', 'label' => 'Start', 'url' => 'https://EXAMPLE.com:443/checkout', 'audit_after' => false],
-            ['action' => 'fill', 'label' => 'Enter value', 'selector' => '#customer', 'value' => $secret, 'is_sensitive' => true],
+            ['action' => 'fill', 'label' => 'Enter value', 'selector' => '#customer', 'value' => $secret],
         ],
     ])->assertRedirect(route('journeys.index'));
 

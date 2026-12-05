@@ -214,7 +214,9 @@ class ScanJourneyController extends Controller
             'url' => $action === ScanJourneyAction::Visit ? $step['url'] : null,
             'selector' => $action === ScanJourneyAction::Visit ? null : $step['selector'],
             'value' => $needsValue ? $value : null,
-            'is_sensitive' => $needsValue ? ($step['is_sensitive'] ?? ($sameAction ? $existing->is_sensitive : false)) : false,
+            'is_sensitive' => $needsValue
+                ? ($step['is_sensitive'] ?? ($sameAction ? $existing->is_sensitive : $action === ScanJourneyAction::Fill))
+                : false,
             'audit_after' => $step['audit_after'] ?? ($sameAction ? $existing->audit_after : true),
             'timeout_ms' => $step['timeout_ms'] ?? ($sameAction ? $existing->timeout_ms : 10000),
         ];

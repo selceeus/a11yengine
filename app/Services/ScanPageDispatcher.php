@@ -60,6 +60,7 @@ class ScanPageDispatcher
             ];
             // Lighthouse opens a fresh browser and cannot reproduce an audited journey state.
             $runLighthouse = $lighthouseEnabled && $journeyStep === null;
+            $runInteractive = $interactiveEnabled && ! ($pageResult['interactiveSkipped'] ?? false);
 
             if ($pageResult['error'] ?? false) {
                 ScanPageModel::withoutGlobalScopes()->updateOrCreate(
@@ -72,7 +73,7 @@ class ScanPageDispatcher
                         'screen_reader_completed' => $screenReaderEnabled ? true : null,
                         'content_completed' => $contentEnabled ? true : null,
                         'keyboard_completed' => $keyboardEnabled ? true : null,
-                        'interactive_completed' => $interactiveEnabled ? true : null,
+                        'interactive_completed' => $runInteractive ? true : null,
                     ],
                 );
 
@@ -89,7 +90,7 @@ class ScanPageDispatcher
                     'screen_reader_completed' => $screenReaderEnabled ? false : null,
                     'content_completed' => $contentEnabled ? false : null,
                     'keyboard_completed' => $keyboardEnabled ? false : null,
-                    'interactive_completed' => $interactiveEnabled ? false : null,
+                    'interactive_completed' => $runInteractive ? false : null,
                 ],
             );
 
@@ -112,7 +113,7 @@ class ScanPageDispatcher
                 $jobs[] = new RunKeyboardAuditJob($scan, $pageResult['url'], $pageResult['keyboardViolations'] ?? [], $scanPage->id);
             }
 
-            if ($interactiveEnabled) {
+            if ($runInteractive) {
                 $jobs[] = new RunInteractiveAuditJob($scan, $pageResult['url'], $pageResult['interactiveViolations'] ?? [], $scanPage->id);
             }
         }
