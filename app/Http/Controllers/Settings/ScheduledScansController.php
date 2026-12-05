@@ -21,7 +21,7 @@ class ScheduledScansController extends Controller
         $this->authorize('viewAny', \App\Models\Scan::class);
 
         $scheduledScans = ScheduledScan::query()
-            ->with('property:id,name,base_url', 'organization:id,name')
+            ->with('property:id,name,base_url', 'organization:id,name', 'scanJourney:id,name')
             ->latest()
             ->get()
             ->map(fn (ScheduledScan $s) => [
@@ -32,6 +32,12 @@ class ScheduledScansController extends Controller
                 'next_run_at' => $s->next_run_at?->toIso8601String(),
                 'last_run_at' => $s->last_run_at?->toIso8601String(),
                 'run_time' => $s->run_time,
+                'scan_journey_id' => $s->scan_journey_id,
+                'pause_reason' => $s->pause_reason,
+                'journey' => $s->scanJourney ? [
+                    'id' => $s->scanJourney->id,
+                    'name' => $s->scanJourney->name,
+                ] : null,
                 'property' => $s->property ? [
                     'id' => $s->property->id,
                     'name' => $s->property->name,
@@ -56,7 +62,7 @@ class ScheduledScansController extends Controller
     {
         $this->authorize('viewAny', Scan::class);
 
-        $scheduledScan->load('property:id,name,base_url', 'organization:id,name');
+        $scheduledScan->load('property:id,name,base_url', 'organization:id,name', 'scanJourney:id,name');
 
         $recentScans = $scheduledScan->property
             ? Scan::query()
@@ -87,6 +93,12 @@ class ScheduledScansController extends Controller
                 'next_run_at' => $scheduledScan->next_run_at?->toIso8601String(),
                 'last_run_at' => $scheduledScan->last_run_at?->toIso8601String(),
                 'is_active' => $scheduledScan->is_active,
+                'scan_journey_id' => $scheduledScan->scan_journey_id,
+                'pause_reason' => $scheduledScan->pause_reason,
+                'journey' => $scheduledScan->scanJourney ? [
+                    'id' => $scheduledScan->scanJourney->id,
+                    'name' => $scheduledScan->scanJourney->name,
+                ] : null,
                 'property' => $scheduledScan->property ? [
                     'id' => $scheduledScan->property->id,
                     'name' => $scheduledScan->property->name,

@@ -16,6 +16,9 @@ class ScheduledScan extends Model
         'agency_id',
         'organization_id',
         'property_id',
+        'scan_journey_id',
+        'journey_fingerprint',
+        'pause_reason',
         'type',
         'frequency',
         'scheduled_at',
@@ -42,6 +45,7 @@ class ScheduledScan extends Model
             'is_active' => 'boolean',
             'run_day_of_week' => 'integer',
             'run_day_of_month' => 'integer',
+            'scan_journey_id' => 'integer',
         ];
     }
 
@@ -58,6 +62,11 @@ class ScheduledScan extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function scanJourney(): BelongsTo
+    {
+        return $this->belongsTo(ScanJourney::class);
     }
 
     public function computeNextRunAt(Carbon $from): Carbon

@@ -8,9 +8,12 @@ use App\Http\Requests\StoreScheduledScanRequest;
 use App\Models\Property;
 use App\Models\ScheduledScan;
 use App\Services\ActivityLogger;
+use App\Services\JourneyExecution;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ScheduledScanController extends Controller
 {
@@ -21,7 +24,7 @@ class ScheduledScanController extends Controller
         $this->authorize('viewAny', \App\Models\Scan::class);
 
         $schedules = ScheduledScan::query()
-            ->with('property:id,name,base_url', 'organization:id,name')
+            ->with('property:id,name,base_url', 'organization:id,name', 'scanJourney:id,name')
             ->latest()
             ->get()
             ->map(fn (ScheduledScan $s) => $this->formatScheduleFull($s));
@@ -29,13 +32,44 @@ class ScheduledScanController extends Controller
         return response()->json(['scheduledScans' => $schedules]);
     }
 
-    public function toggle(Property $property, ScheduledScan $scheduledScan): JsonResponse
+    public function toggle(Property $property, ScheduledScan $scheduledScan, JourneyExecution $journeyExecution): JsonResponse
     {
-        $this->authorize('create', \App\Models\Scan::class);
+        $this->authorize('create', [\App\Models\Scan::class, $property]);
         abort_if($scheduledScan->property_id !== $property->id, 403);
 
-        $isActive = ! $scheduledScan->is_active;
-        $scheduledScan->update(['is_active' => $isActive]);
+        $isActive = DB::transaction(function () use ($property, $scheduledScan, $journeyExecution): bool {
+            $snapshot = $scheduledScan->scan_journey_id === null
+                ? null
+                : $journeyExecution->lockForProperty($property, $scheduledScan->scan_journey_id);
+            $current = ScheduledScan::withoutGlobalScopes()->lockForUpdate()->findOrFail($scheduledScan->id);
+            if (
+                $current->scan_journey_id !== $scheduledScan->scan_journey_id
+                || $current->journey_fingerprint !== $scheduledScan->journey_fingerprint
+            ) {
+                throw ValidationException::withMessages([
+                    'scan_journey_id' => 'The schedule changed. Reload it before continuing.',
+                ]);
+            }
+
+            if (! $current->is_active && ($current->scan_journey_id !== null || $current->journey_fingerprint !== null)) {
+                if ($snapshot === null || $current->journey_fingerprint === null || $current->pause_reason !== null) {
+                    throw ValidationException::withMessages([
+                        'scan_journey_id' => 'Review and re-acknowledge this schedule before resuming it.',
+                    ]);
+                }
+
+                $journeyExecution->requireAcknowledgement($snapshot, true);
+                if (! hash_equals($current->journey_fingerprint, $snapshot['fingerprint'])) {
+                    throw ValidationException::withMessages([
+                        'scan_journey_id' => 'The journey has changed. Review and re-acknowledge this schedule.',
+                    ]);
+                }
+            }
+
+            $current->update(['is_active' => ! $current->is_active]);
+
+            return $current->is_active;
+        });
         ActivityLogger::log(
             $isActive ? ActivityLogEvent::ScheduledScanUpdated : ActivityLogEvent::ScheduledScanPaused,
             $scheduledScan,
@@ -45,30 +79,41 @@ class ScheduledScanController extends Controller
         return response()->json(['scheduledScan' => $this->formatScheduleFull($scheduledScan->fresh())]);
     }
 
-    public function store(StoreScheduledScanRequest $request, Property $property): JsonResponse
+    public function store(StoreScheduledScanRequest $request, Property $property, JourneyExecution $journeyExecution): JsonResponse
     {
-        $this->authorize('create', \App\Models\Scan::class);
+        $this->authorize('create', [\App\Models\Scan::class, $property]);
 
         $data = $request->validated();
         $nextRunAt = $this->computeNextRunAt($data);
 
-        $schedule = ScheduledScan::updateOrCreate(
-            ['property_id' => $property->id, 'is_active' => true],
-            [
-                'agency_id' => $property->agency_id,
-                'organization_id' => $property->organization_id,
-                'type' => $data['type'],
-                'frequency' => $data['frequency'] ?? null,
-                'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
-                'run_time' => $data['run_time'] ?? null,
-                'timezone' => $data['timezone'] ?? null,
-                'run_day_of_week' => $data['run_day_of_week'] ?? null,
-                'run_day_of_month' => $data['run_day_of_month'] ?? null,
-                'next_run_at' => $nextRunAt,
-                'last_run_at' => null,
-                'is_active' => true,
-            ]
-        );
+        $schedule = DB::transaction(function () use ($request, $property, $journeyExecution, $data, $nextRunAt): ScheduledScan {
+            $journey = $this->journeyAttributes(
+                $property,
+                $data['scan_journey_id'] ?? null,
+                $request->boolean('actions_acknowledged'),
+                $data['journey_fingerprint'] ?? null,
+                $journeyExecution,
+            );
+
+            return ScheduledScan::updateOrCreate(
+                ['property_id' => $property->id, 'is_active' => true],
+                [
+                    'agency_id' => $property->agency_id,
+                    'organization_id' => $property->organization_id,
+                    ...$journey,
+                    'type' => $data['type'],
+                    'frequency' => $data['frequency'] ?? null,
+                    'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
+                    'run_time' => $data['run_time'] ?? null,
+                    'timezone' => $data['timezone'] ?? null,
+                    'run_day_of_week' => $data['run_day_of_week'] ?? null,
+                    'run_day_of_month' => $data['run_day_of_month'] ?? null,
+                    'next_run_at' => $nextRunAt,
+                    'last_run_at' => null,
+                    'is_active' => true,
+                ]
+            );
+        });
 
         ActivityLogger::log(
             $schedule->wasRecentlyCreated ? ActivityLogEvent::ScheduledScanCreated : ActivityLogEvent::ScheduledScanUpdated,
@@ -80,26 +125,53 @@ class ScheduledScanController extends Controller
         return response()->json(['scheduledScan' => $this->formatSchedule($schedule)]);
     }
 
-    public function update(StoreScheduledScanRequest $request, Property $property, ScheduledScan $scheduledScan): JsonResponse
+    public function update(StoreScheduledScanRequest $request, Property $property, ScheduledScan $scheduledScan, JourneyExecution $journeyExecution): JsonResponse
     {
-        $this->authorize('create', \App\Models\Scan::class);
+        $this->authorize('create', [\App\Models\Scan::class, $property]);
         abort_if($scheduledScan->property_id !== $property->id, 403);
 
         $data = $request->validated();
         $nextRunAt = $this->computeNextRunAt($data);
 
-        $scheduledScan->update([
-            'type' => $data['type'],
-            'frequency' => $data['frequency'] ?? null,
-            'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
-            'run_time' => $data['run_time'] ?? null,
-            'timezone' => $data['timezone'] ?? null,
-            'run_day_of_week' => $data['run_day_of_week'] ?? null,
-            'run_day_of_month' => $data['run_day_of_month'] ?? null,
-            'next_run_at' => $nextRunAt,
-            'last_run_at' => null,
-            'is_active' => true,
-        ]);
+        $scheduledScan = DB::transaction(function () use ($request, $property, $scheduledScan, $journeyExecution, $data, $nextRunAt): ScheduledScan {
+            $journeyId = array_key_exists('scan_journey_id', $data) ? $data['scan_journey_id'] : $scheduledScan->scan_journey_id;
+            if ($journeyId === null && $scheduledScan->journey_fingerprint !== null && ! array_key_exists('scan_journey_id', $data)) {
+                throw ValidationException::withMessages([
+                    'scan_journey_id' => 'The scheduled journey was deleted. Choose a new scan type.',
+                ]);
+            }
+
+            $journey = $this->journeyAttributes(
+                $property,
+                $journeyId,
+                $request->boolean('actions_acknowledged'),
+                $data['journey_fingerprint'] ?? null,
+                $journeyExecution,
+            );
+
+            $current = ScheduledScan::withoutGlobalScopes()->lockForUpdate()->findOrFail($scheduledScan->id);
+            if (! array_key_exists('scan_journey_id', $data) && $current->scan_journey_id !== $scheduledScan->scan_journey_id) {
+                throw ValidationException::withMessages([
+                    'scan_journey_id' => 'The schedule changed. Reload it before continuing.',
+                ]);
+            }
+
+            $current->update([
+                ...$journey,
+                'type' => $data['type'],
+                'frequency' => $data['frequency'] ?? null,
+                'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
+                'run_time' => $data['run_time'] ?? null,
+                'timezone' => $data['timezone'] ?? null,
+                'run_day_of_week' => $data['run_day_of_week'] ?? null,
+                'run_day_of_month' => $data['run_day_of_month'] ?? null,
+                'next_run_at' => $nextRunAt,
+                'last_run_at' => null,
+                'is_active' => true,
+            ]);
+
+            return $current;
+        });
 
         ActivityLogger::log(
             ActivityLogEvent::ScheduledScanUpdated,
@@ -113,7 +185,7 @@ class ScheduledScanController extends Controller
 
     public function destroy(Property $property, ScheduledScan $scheduledScan): JsonResponse
     {
-        $this->authorize('create', \App\Models\Scan::class);
+        $this->authorize('create', [\App\Models\Scan::class, $property]);
         abort_if($scheduledScan->property_id !== $property->id, 403);
 
         ActivityLogger::log(
@@ -125,6 +197,35 @@ class ScheduledScanController extends Controller
         $scheduledScan->delete();
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * @return array{scan_journey_id: ?int, journey_fingerprint: ?string, pause_reason: null}
+     */
+    private function journeyAttributes(
+        Property $property,
+        ?int $journeyId,
+        bool $acknowledged,
+        ?string $expectedFingerprint,
+        JourneyExecution $journeyExecution,
+    ): array {
+        if ($journeyId === null) {
+            return ['scan_journey_id' => null, 'journey_fingerprint' => null, 'pause_reason' => null];
+        }
+
+        $snapshot = $journeyExecution->lockForProperty($property, $journeyId);
+        $journeyExecution->requireAcknowledgement($snapshot, $acknowledged);
+        if ($expectedFingerprint !== null && ! hash_equals($expectedFingerprint, $snapshot['fingerprint'])) {
+            throw ValidationException::withMessages([
+                'scan_journey_id' => 'The journey has changed. Review and acknowledge it again.',
+            ]);
+        }
+
+        return [
+            'scan_journey_id' => $journeyId,
+            'journey_fingerprint' => $snapshot['fingerprint'],
+            'pause_reason' => null,
+        ];
     }
 
     private function computeNextRunAt(array $data): Carbon
@@ -216,6 +317,8 @@ class ScheduledScanController extends Controller
             'run_time' => $schedule->run_time,
             'run_day_of_week' => $schedule->run_day_of_week,
             'run_day_of_month' => $schedule->run_day_of_month,
+            'scan_journey_id' => $schedule->scan_journey_id,
+            'pause_reason' => $schedule->pause_reason,
         ];
     }
 
@@ -233,6 +336,10 @@ class ScheduledScanController extends Controller
             'organization' => $schedule->organization ? [
                 'id' => $schedule->organization->id,
                 'name' => $schedule->organization->name,
+            ] : null,
+            'journey' => $schedule->scanJourney ? [
+                'id' => $schedule->scanJourney->id,
+                'name' => $schedule->scanJourney->name,
             ] : null,
         ];
     }

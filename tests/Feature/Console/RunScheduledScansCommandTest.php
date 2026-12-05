@@ -1,14 +1,19 @@
 <?php
 
 use App\Enums\ActivityLogEvent;
+use App\Enums\ScanJourneyAction;
 use App\Jobs\RunScanJob;
 use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
 use App\Models\Scan;
+use App\Models\ScanJourney;
+use App\Models\ScanJourneyStep;
 use App\Models\ScheduledScan;
+use App\Services\JourneyExecution;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
@@ -101,3 +106,66 @@ it('does not dispatch for inactive schedules', function (): void {
 
     Queue::assertNothingPushed();
 });
+
+it('queues an approved scheduled journey only once when it is due', function (): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Click,
+        'url' => null,
+        'selector' => '#continue',
+    ]);
+    $snapshot = DB::transaction(fn () => app(JourneyExecution::class)->lockForProperty($this->property, $journey->id));
+    ScheduledScan::factory()->due()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'scan_journey_id' => $journey->id,
+        'journey_fingerprint' => $snapshot['fingerprint'],
+    ]);
+
+    $this->artisan('scans:run-scheduled')->assertSuccessful();
+    $this->artisan('scans:run-scheduled')->assertSuccessful();
+
+    Queue::assertPushed(RunScanJob::class, 1);
+    expect(Scan::query()->sole()->scan_journey_id)->toBe($journey->id);
+});
+
+it('pauses changed or deleted journey schedules instead of running them', function (bool $deleteJourney): void {
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    $step = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'action' => ScanJourneyAction::Click,
+        'url' => null,
+        'selector' => '#continue',
+    ]);
+    $snapshot = DB::transaction(fn () => app(JourneyExecution::class)->lockForProperty($this->property, $journey->id));
+    $schedule = ScheduledScan::factory()->due()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'scan_journey_id' => $journey->id,
+        'journey_fingerprint' => $snapshot['fingerprint'],
+    ]);
+
+    if ($deleteJourney) {
+        $journey->delete();
+    } else {
+        $step->update(['selector' => '#changed']);
+    }
+
+    $this->artisan('scans:run-scheduled')->assertSuccessful();
+    expect($schedule->fresh()->is_active)->toBeFalse()
+        ->and($schedule->fresh()->pause_reason)->toContain('re-acknowledge');
+    Queue::assertNothingPushed();
+})->with([false, true]);

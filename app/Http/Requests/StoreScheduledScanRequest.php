@@ -21,6 +21,9 @@ class StoreScheduledScanRequest extends FormRequest
             'timezone' => ['nullable', 'string', 'timezone'],
             'run_day_of_week' => ['nullable', 'integer', 'between:0,6'],
             'run_day_of_month' => ['nullable', 'integer', 'between:1,28'],
+            'scan_journey_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'actions_acknowledged' => ['sometimes', 'boolean'],
+            'journey_fingerprint' => ['sometimes', 'nullable', 'string', 'size:64'],
         ];
     }
 }

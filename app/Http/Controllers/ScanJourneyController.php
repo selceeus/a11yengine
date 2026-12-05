@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateScanJourneyRequest;
 use App\Models\Agency;
 use App\Models\ScanJourney;
 use App\Models\ScanJourneyStep;
+use App\Models\ScheduledScan;
 use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -159,6 +160,9 @@ class ScanJourneyController extends Controller
             }
 
             $scanJourney->update($attributes);
+            if (isset($validated['steps']) || $scanJourney->wasChanged(['name', 'description'])) {
+                $this->pauseSchedules($scanJourney, 'Journey changed. Review and re-acknowledge this schedule before resuming.');
+            }
 
             return $scanJourney;
         });
@@ -226,9 +230,30 @@ class ScanJourneyController extends Controller
     {
         $this->authorize('delete', $scanJourney);
 
-        ActivityLogger::log(ActivityLogEvent::JourneyDeleted, $scanJourney, $scanJourney->name);
-        $scanJourney->delete();
+        DB::transaction(function () use ($scanJourney): void {
+            $scanJourney = ScanJourney::query()->lockForUpdate()->findOrFail($scanJourney->id);
+            $this->pauseSchedules($scanJourney, 'The scheduled journey was deleted. Choose a new scan type.');
+            ActivityLogger::log(ActivityLogEvent::JourneyDeleted, $scanJourney, $scanJourney->name);
+            $scanJourney->delete();
+        });
 
         return redirect()->route('journeys.index');
+    }
+
+    private function pauseSchedules(ScanJourney $journey, string $reason): void
+    {
+        $schedules = ScheduledScan::withoutGlobalScopes()
+            ->where('agency_id', $journey->agency_id)
+            ->where('scan_journey_id', $journey->id)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($schedules as $schedule) {
+            $wasActive = $schedule->is_active;
+            $schedule->update(['is_active' => false, 'pause_reason' => $reason]);
+            if ($wasActive) {
+                ActivityLogger::log(ActivityLogEvent::ScheduledScanPaused, $schedule, $journey->name, ['reason' => 'journey_changed']);
+            }
+        }
     }
 }

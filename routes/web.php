@@ -295,13 +295,23 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('api/activity-feed', ActivityFeedController::class)
         ->name('api.activity-feed');
 
-    Route::get('api/properties/{property}/journeys', function (\App\Models\Property $property) {
+    Route::get('api/properties/{property}/journeys', function (\App\Models\Property $property, \App\Services\JourneyExecution $journeyExecution) {
         $journeys = \App\Models\ScanJourney::query()
             ->where('property_id', $property->id)
-            ->withCount('steps')
+            ->with('steps')
             ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn ($j) => ['id' => $j->id, 'name' => $j->name, 'steps_count' => $j->steps_count]);
+            ->get(['id', 'name', 'description', 'actions_acknowledged_at'])
+            ->map(fn ($journey) => [
+                'id' => $journey->id,
+                'name' => $journey->name,
+                'steps_count' => $journey->steps->count(),
+                'has_actions' => $journeyExecution->hasActions($journey->steps),
+                'fingerprint' => $journeyExecution->fingerprint($journey, $journey->steps, $property->base_url),
+                'steps' => $journey->steps->map(fn ($step) => [
+                    'label' => $step->label,
+                    'action' => $step->action->value,
+                ]),
+            ]);
 
         return response()->json($journeys);
     })->name('api.properties.journeys.index');

@@ -25,9 +25,30 @@ class JourneyExecution
             ->findOrFail($journeyId);
         $steps = $journey->steps()->lockForUpdate()->get();
 
+        return [
+            'journey' => $journey,
+            'steps' => $steps,
+            'has_actions' => $this->hasActions($steps),
+            'fingerprint' => $this->fingerprint($journey, $steps, $property->base_url),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, ScanJourneyStep>  $steps
+     */
+    public function hasActions(Collection $steps): bool
+    {
+        return $steps->contains(fn (ScanJourneyStep $step): bool => $step->action !== ScanJourneyAction::Visit);
+    }
+
+    /**
+     * @param  Collection<int, ScanJourneyStep>  $steps
+     */
+    public function fingerprint(ScanJourney $journey, Collection $steps, string $propertyUrl): string
+    {
         $data = [
             'journey' => [$journey->id, $journey->name, $journey->description, $journey->actions_acknowledged_at?->toJSON()],
-            'property_origin' => $property->base_url,
+            'property_origin' => $propertyUrl,
             'steps' => $steps->map(fn (ScanJourneyStep $step): array => [
                 $step->uuid,
                 $step->position,
@@ -42,12 +63,7 @@ class JourneyExecution
             ])->all(),
         ];
 
-        return [
-            'journey' => $journey,
-            'steps' => $steps,
-            'has_actions' => $steps->contains(fn (ScanJourneyStep $step): bool => $step->action !== ScanJourneyAction::Visit),
-            'fingerprint' => hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)),
-        ];
+        return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
     }
 
     /**

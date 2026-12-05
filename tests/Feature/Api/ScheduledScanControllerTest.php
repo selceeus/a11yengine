@@ -1,11 +1,14 @@
 <?php
 
 use App\Enums\ActivityLogEvent;
+use App\Enums\ScanJourneyAction;
 use App\Enums\UserRole;
 use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
+use App\Models\ScanJourney;
+use App\Models\ScanJourneyStep;
 use App\Models\ScheduledScan;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -94,6 +97,83 @@ it('replaces an existing active schedule on store (upsert)', function (): void {
 
     expect(ScheduledScan::withoutGlobalScopes()->where('property_id', $this->property->id)->where('is_active', true)->count())->toBe(1)
         ->and(ScheduledScan::withoutGlobalScopes()->where('property_id', $this->property->id)->where('is_active', true)->sole()->frequency)->toBe('monthly');
+});
+
+it('requires acknowledgement and pauses a scheduled journey when it changes', function (): void {
+    $this->property->update(['base_url' => 'https://example.com']);
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'actions_acknowledged_at' => now(),
+    ]);
+    $visit = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 0,
+        'action' => ScanJourneyAction::Visit,
+        'url' => 'https://example.com/form',
+    ]);
+    $fill = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 1,
+        'action' => ScanJourneyAction::Fill,
+        'url' => null,
+        'selector' => '#customer',
+        'value' => 'private-scheduled-value',
+        'is_sensitive' => true,
+    ]);
+    $url = route('api.properties.scheduled-scan.store', $this->property);
+    $data = ['type' => 'recurring', 'frequency' => 'weekly', 'scan_journey_id' => $journey->id];
+
+    $this->actingAs($this->actor)->postJson($url, $data)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('actions_acknowledged');
+    $listing = $this->getJson(route('api.properties.journeys.index', $this->property))->assertOk();
+    expect($listing->getContent())->not->toContain('private-scheduled-value');
+
+    $this->postJson($url, $data + [
+        'actions_acknowledged' => true,
+        'journey_fingerprint' => $listing->json('0.fingerprint'),
+    ])->assertOk()->assertJsonPath('scheduledScan.scan_journey_id', $journey->id);
+    $schedule = ScheduledScan::query()->sole();
+    expect($schedule->journey_fingerprint)->toHaveLength(64);
+    $migration = require database_path('migrations/2026_12_05_001116_add_journey_to_scheduled_scans_table.php');
+    expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'while journey schedules exist');
+
+    $admin = User::factory()->withRole(UserRole::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
+    $this->actingAs($admin)->patch(route('journeys.update', $journey), [
+        'actions_acknowledged' => true,
+        'steps' => [
+            ['id' => $visit->id, 'action' => 'visit', 'label' => 'Start', 'url' => 'https://example.com/form'],
+            ['id' => $fill->id, 'action' => 'fill', 'label' => 'Update customer', 'selector' => '#customer'],
+        ],
+    ])->assertRedirect();
+    expect($schedule->fresh()->is_active)->toBeFalse()
+        ->and($schedule->fresh()->pause_reason)->toContain('re-acknowledge');
+
+    $this->actingAs($this->actor)
+        ->patchJson(route('api.properties.scheduled-scan.toggle', [$this->property, $schedule]))
+        ->assertUnprocessable();
+    $updateUrl = route('api.properties.scheduled-scan.update', [$this->property, $schedule]);
+    $this->putJson($updateUrl, $data)->assertUnprocessable()->assertJsonValidationErrors('actions_acknowledged');
+    $this->putJson($updateUrl, $data + ['actions_acknowledged' => true])->assertOk();
+    expect($schedule->fresh()->is_active)->toBeTrue()
+        ->and($schedule->fresh()->pause_reason)->toBeNull();
+});
+
+it('does not allow property-scoped editors to schedule actions on another property', function (): void {
+    $other = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+    $editor = User::factory()->withRole(UserRole::Editor, propertyId: $other->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($editor)->postJson(route('api.properties.scheduled-scan.store', $this->property), [
+        'type' => 'recurring',
+        'frequency' => 'weekly',
+    ])->assertForbidden();
 });
 
 // ── store – validation ─────────────────────────────────────────────────────────
