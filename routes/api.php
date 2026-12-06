@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\TenantGovernanceSummaryController;
 use App\Http\Controllers\Api\TenantIssueSummaryController;
 use App\Http\Controllers\Api\TenantScanActivityController;
 use App\Http\Controllers\Api\V1\IssueController as V1IssueController;
+use App\Http\Controllers\Api\V1\JourneyController as V1JourneyController;
 use App\Http\Controllers\Api\V1\PropertyController as V1PropertyController;
 use App\Http\Controllers\Api\V1\ReportController as V1ReportController;
 use App\Http\Controllers\Api\V1\ScanController as V1ScanController;
@@ -72,6 +73,11 @@ Route::prefix('v1')
             ->group(function (): void {
                 Route::get('properties', [V1PropertyController::class, 'index'])
                     ->name('properties.index');
+                Route::get('journeys', [V1JourneyController::class, 'index'])
+                    ->name('journeys.index');
+                Route::get('journeys/{journey}', [V1JourneyController::class, 'show'])
+                    ->whereNumber('journey')
+                    ->name('journeys.show');
                 Route::get('properties/{property}/scans', [V1ScanController::class, 'propertyScans'])
                     ->name('properties.scans.index');
                 Route::get('scans/{scan}/diff', [V1ScanController::class, 'diff'])

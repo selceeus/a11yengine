@@ -317,7 +317,7 @@ Action values are encrypted at rest and hidden when a saved journey is loaded. M
 
 Interactive actions are attempted at most once per scan and are never automatically retried after failure or timeout. Actions may already have changed the site when a scan fails, so check the target before starting another scan. Editing or deleting a journey pauses its schedules until the schedule is reviewed and reapproved; a deleted journey must be replaced or explicitly changed to a full-site scan. Schedules are also paused when interactive actions are disabled or queue configuration is unsafe.
 
-Journeys are managed at `/journeys` and can be attached to both one-off and scheduled scans. The optional v1 API `journey_fingerprint` protects against changes after review, but v1 does not yet expose a journey-listing or review endpoint.
+Journeys are managed at `/journeys` and can be attached to both one-off and scheduled scans. API clients with `scans:read` access can list their agency's journeys with `GET /api/v1/journeys` (25 per page; follow `links.next`) and review a selected journey with `GET /api/v1/journeys/{journey}`. These read-only responses include ordered step labels and action types, approval flags, and a fingerprint, but omit step URLs, selectors, and all saved input values. Send the fingerprint as `journey_fingerprint` when queueing `POST /api/v1/properties/{property}/scans` to reject changes made after review. API review does not grant administrator approval or bypass the caller's acknowledgement requirement.
 
 #### Enabling interactive journeys on Forge
 

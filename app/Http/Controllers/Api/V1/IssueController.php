@@ -19,11 +19,12 @@ class IssueController extends Controller
             ->with(['property:id,slug,name', 'links.integration:id,provider'])
             ->when($request->has('property'), function ($query) use ($request, $agency): void {
                 $property = $request->validated('property');
+                $propertyId = filter_var($property, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
                 $propertyModel = Property::withoutGlobalScopes()
                     ->where('agency_id', $agency->id)
                     ->where(fn ($query) => $query
-                        ->where('id', $property)
-                        ->orWhere('slug', $property))
+                        ->where('slug', $property)
+                        ->when($propertyId !== false, fn ($query) => $query->orWhere('id', $propertyId)))
                     ->firstOrFail();
                 $query->where('property_id', $propertyModel->id);
             })

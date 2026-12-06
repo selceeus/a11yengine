@@ -63,6 +63,142 @@ it('returns only properties belonging to the API key agency', function (): void 
     expect($response->json('data'))->toHaveCount(2);
 });
 
+it('requires authentication and scan read access for journey endpoints', function (string $endpoint): void {
+    $agency = Agency::factory()->create();
+    $token = createV1ApiKey($agency, [ApiKeyScope::ScansTrigger->value]);
+
+    $this->getJson('/api/v1/'.$endpoint)->assertUnauthorized();
+    $this->getJson('/api/v1/'.$endpoint, [
+        'Authorization' => 'Bearer '.$token['plaintext'],
+    ])->assertForbidden();
+})->with(['journeys', 'journeys/1']);
+
+it('cursor paginates only the API key agency journeys in a stable order', function (): void {
+    $agency = Agency::factory()->create();
+    $token = createV1ApiKey($agency, [ApiKeyScope::ScansRead->value]);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $journeys = ScanJourney::factory()->count(26)->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $property->organization_id,
+        'property_id' => $property->id,
+    ]);
+    ScanJourney::factory()->count(2)->create();
+    $headers = ['Authorization' => 'Bearer '.$token['plaintext']];
+
+    $response = $this->getJson('/api/v1/journeys', $headers)->assertOk();
+    expect(collect($response->json('data'))->pluck('id')->all())
+        ->toBe($journeys->take(25)->pluck('id')->all())
+        ->and($response->json('links.next'))->not->toBeNull();
+
+    $this->getJson($response->json('links.next'), $headers)->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $journeys->last()->id)
+        ->assertJsonPath('links.next', null);
+});
+
+it('hides foreign journeys and rejects invalid journey identifiers', function (): void {
+    $agency = Agency::factory()->create();
+    $token = createV1ApiKey($agency, [ApiKeyScope::ScansRead->value]);
+    $foreignJourney = ScanJourney::factory()->create();
+
+    foreach ([$foreignJourney->id, '0', '9999999999999999999999999999999999999999', 'invalid'] as $id) {
+        $this->getJson("/api/v1/journeys/{$id}", [
+            'Authorization' => 'Bearer '.$token['plaintext'],
+        ])->assertNotFound();
+    }
+});
+
+it('reviews ordered safe step summaries without exposing saved inputs or executing actions', function (bool $approved): void {
+    Queue::fake();
+    $agency = Agency::factory()->create();
+    $token = createV1ApiKey($agency, [ApiKeyScope::ScansRead->value]);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $property->organization_id,
+        'property_id' => $property->id,
+        'actions_acknowledged_at' => $approved ? now() : null,
+    ]);
+    $press = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 2,
+        'label' => 'Continue',
+        'action' => ScanJourneyAction::Press,
+        'url' => null,
+        'selector' => '#private-input',
+        'value' => 'Enter',
+        'is_sensitive' => false,
+    ]);
+    $fill = ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 1,
+        'label' => 'Sign in',
+        'action' => ScanJourneyAction::Fill,
+        'url' => null,
+        'selector' => '#private-input',
+        'value' => 'private-password',
+        'is_sensitive' => true,
+    ]);
+    ScanJourneyStep::factory()->create([
+        'scan_journey_id' => $journey->id,
+        'position' => 0,
+        'label' => 'Open page',
+        'url' => 'https://example.com/start?token=private-url',
+    ]);
+    $headers = ['Authorization' => 'Bearer '.$token['plaintext']];
+
+    foreach (['/api/v1/journeys', "/api/v1/journeys/{$journey->id}"] as $endpoint) {
+        $response = $this->getJson($endpoint, $headers)->assertOk();
+        $data = $response->json($endpoint === '/api/v1/journeys' ? 'data.0' : 'data');
+        expect($data['steps'])->toBe([
+            ['label' => 'Open page', 'action' => 'visit'],
+            ['label' => 'Sign in', 'action' => 'fill'],
+            ['label' => 'Continue', 'action' => 'press'],
+        ])->and($data['steps_count'])->toBe(3)
+            ->and($data['has_actions'])->toBeTrue()
+            ->and($data['actions_approved'])->toBe($approved)
+            ->and($data['property']['id'])->toBe($journey->property_id)
+            ->and($data['fingerprint'])->toMatch('/^[a-f0-9]{64}$/');
+
+        foreach (['private-password', 'Enter', '#private-input', 'private-url', $fill->getRawOriginal('value'), $press->getRawOriginal('value')] as $secret) {
+            expect($response->getContent())->not->toContain($secret);
+        }
+    }
+
+    Queue::assertNothingPushed();
+})->with([false, true]);
+
+it('accepts a reviewed fingerprint but rejects a journey changed after API review', function (): void {
+    Queue::fake();
+    $agency = Agency::factory()->create();
+    $token = createV1ApiKey($agency, [ApiKeyScope::ScansRead->value, ApiKeyScope::ScansTrigger->value]);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $journey = ScanJourney::factory()->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $property->organization_id,
+        'property_id' => $property->id,
+    ]);
+    $step = ScanJourneyStep::factory()->create(['scan_journey_id' => $journey->id]);
+    $headers = ['Authorization' => 'Bearer '.$token['plaintext']];
+    $fingerprint = $this->getJson("/api/v1/journeys/{$journey->id}", $headers)->assertOk()->json('data.fingerprint');
+    $step->update(['label' => 'Changed since review']);
+
+    $this->postJson("/api/v1/properties/{$journey->property->slug}/scans", [
+        'journey_id' => $journey->id,
+        'journey_fingerprint' => $fingerprint,
+    ], $headers)->assertUnprocessable()->assertJsonValidationErrors('scan_journey_id');
+    Queue::assertNothingPushed();
+
+    $currentFingerprint = $this->getJson("/api/v1/journeys/{$journey->id}", $headers)->assertOk()->json('data.fingerprint');
+    expect($currentFingerprint)->not->toBe($fingerprint);
+    $this->postJson("/api/v1/properties/{$journey->property->slug}/scans", [
+        'journey_id' => $journey->id,
+        'journey_fingerprint' => $currentFingerprint,
+    ], $headers)->assertCreated();
+    expect(Scan::query()->firstOrFail()->scan_config['journey_fingerprint'])->toBe($currentFingerprint);
+    Queue::assertPushed(RunScanJob::class, 1);
+});
+
 it('hides another agency issue behind a not found response', function (): void {
     $agency = Agency::factory()->create();
     $otherAgency = Agency::factory()->create();
@@ -74,7 +210,7 @@ it('hides another agency issue behind a not found response', function (): void {
     ])->assertNotFound();
 });
 
-it('filters issues using the requested property and severity', function (): void {
+it('filters issues using the requested property and severity', function (string $propertyKey): void {
     $agency = Agency::factory()->create();
     $token = createV1ApiKey($agency, [ApiKeyScope::IssuesRead->value]);
     $organization = Organization::factory()->create(['agency_id' => $agency->id]);
@@ -94,22 +230,22 @@ it('filters issues using the requested property and severity', function (): void
         'status' => IssueStatus::Open,
     ]);
 
-    $response = $this->getJson('/api/v1/issues?property='.$property->slug.'&severity=critical', [
+    $response = $this->getJson('/api/v1/issues?property='.$property->{$propertyKey}.'&severity=critical', [
         'Authorization' => 'Bearer '.$token['plaintext'],
     ])->assertOk();
 
     expect($response->json('data'))->toHaveCount(1)
         ->and($response->json('data.0.severity'))->toBe('critical');
-});
+})->with(['slug', 'id']);
 
-it('does not ignore a numeric-looking property filter', function (): void {
+it('does not ignore a numeric-looking property filter', function (string $propertyFilter): void {
     $agency = Agency::factory()->create();
     $token = createV1ApiKey($agency, [ApiKeyScope::IssuesRead->value]);
 
-    $this->getJson('/api/v1/issues?property=0', [
+    $this->getJson('/api/v1/issues?property='.$propertyFilter, [
         'Authorization' => 'Bearer '.$token['plaintext'],
     ])->assertNotFound();
-});
+})->with(['0', '9999999999999999999999999999999999999999']);
 
 it('queues a scan with the property defaults and supports an explicit standard override', function (): void {
     Queue::fake();
