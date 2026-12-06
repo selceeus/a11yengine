@@ -36,7 +36,8 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                     pdfDocuments: [{id: 5, url: 'https://example.test/file.pdf', filename: 'file.pdf', status: 'completed', violation_count: 4, scanned_at: null}],
                 };
                 window.fetch = async (url) => new Response(JSON.stringify(url.includes('/journeys')
-                    ? [{id: 7, name: 'Checkout', steps_count: 2}]
+                    ? [{id: 7, name: 'Checkout', steps_count: 2, fingerprint: 'reviewed-fingerprint', has_actions: false, actions_approved: false,
+                        steps: [{label: 'Home', action: 'visit'}, {label: 'Cart', action: 'visit'}]}]
                     : {severityBreakdown: severities, lighthouseAverages: null, pdfStats: {total: 0, violations: 0}, screenReaderViolations: 0}), {status: 200});
                 window.calls = [];
                 window.polls = {};
@@ -67,17 +68,43 @@ test('scan polling, submission, focus and access review actions', async (t) => {
             resolveDir: root,
             loader: 'tsx',
         },
-        plugins: [{
-            name: 'mock-app-shell',
-            setup(build) {
-                build.onResolve({ filter: /^@inertiajs\/react$/ }, () => ({ path: 'inertia', namespace: 'test' }));
-                build.onResolve({ filter: /^@\/layouts\/app-layout$/ }, () => ({ path: 'layout', namespace: 'test' }));
-                build.onResolve({ filter: /^@\/components\/(charts\/|IssueClusterPanel|RiskPriorityPanel|ContentAuditPanel)/ }, () => ({ path: 'panels', namespace: 'test' }));
-                build.onLoad({ filter: /.*/, namespace: 'test' }, (args) => {
-                    if (args.path === 'layout') return { contents: "import React from 'react'; export default function Layout({children}) { return <main>{children}</main>; }", loader: 'jsx', resolveDir: root };
-                    if (args.path === 'panels') return { contents: 'export const PropertyScanActivityChart = () => null; export const PropertyRiskTrendsChart = () => null; export const IssueClusterPanel = () => null; export const RiskPriorityPanel = () => null; export const ContentAuditPanel = () => null;', loader: 'js', resolveDir: root };
-                    return {
-                        contents: `
+        plugins: [
+            {
+                name: 'mock-app-shell',
+                setup(build) {
+                    build.onResolve({ filter: /^@inertiajs\/react$/ }, () => ({
+                        path: 'inertia',
+                        namespace: 'test',
+                    }));
+                    build.onResolve(
+                        { filter: /^@\/layouts\/app-layout$/ },
+                        () => ({ path: 'layout', namespace: 'test' }),
+                    );
+                    build.onResolve(
+                        {
+                            filter: /^@\/components\/(charts\/|IssueClusterPanel|RiskPriorityPanel|ContentAuditPanel)/,
+                        },
+                        () => ({ path: 'panels', namespace: 'test' }),
+                    );
+                    build.onLoad(
+                        { filter: /.*/, namespace: 'test' },
+                        (args) => {
+                            if (args.path === 'layout')
+                                return {
+                                    contents:
+                                        "import React from 'react'; export default function Layout({children}) { return <main>{children}</main>; }",
+                                    loader: 'jsx',
+                                    resolveDir: root,
+                                };
+                            if (args.path === 'panels')
+                                return {
+                                    contents:
+                                        'export const PropertyScanActivityChart = () => null; export const PropertyRiskTrendsChart = () => null; export const IssueClusterPanel = () => null; export const RiskPriorityPanel = () => null; export const ContentAuditPanel = () => null;',
+                                    loader: 'js',
+                                    resolveDir: root,
+                                };
+                            return {
+                                contents: `
                             import React, {useRef, useState} from 'react';
                             export const Head = () => null;
                             export const Link = ({children, href, ...props}) => <a href={href} {...props}>{children}</a>;
@@ -104,12 +131,14 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                                     delete() {}, processing: false, errors: {}};
                             }
                         `,
-                        loader: 'jsx',
-                        resolveDir: root,
-                    };
-                });
+                                loader: 'jsx',
+                                resolveDir: root,
+                            };
+                        },
+                    );
+                },
             },
-        }],
+        ],
         alias: { '@': path.join(root, 'resources', 'js') },
         bundle: true,
         write: false,
@@ -117,7 +146,9 @@ test('scan polling, submission, focus and access review actions', async (t) => {
     });
     const server = http.createServer((request, response) => {
         response.setHeader('Content-Type', 'text/html');
-        response.end(`<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`);
+        response.end(
+            `<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`,
+        );
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     let browser;
@@ -128,156 +159,385 @@ test('scan polling, submission, focus and access review actions', async (t) => {
         page.on('pageerror', (error) => errors.push(error.message));
         await page.goto(`http://127.0.0.1:${server.address().port}`);
 
-        await t.test('polls all completed scan data and preserves focused page link', async () => {
-            await page.evaluate(() => window.mount('details'));
-            const activeLink = page.getByRole('link', { name: 'https://example.test/page' });
-            await activeLink.focus();
-            await page.waitForFunction(() => window.pollEvents.includes('details:start'));
-            const poll = await page.evaluate(() => window.polls.details);
-            assert.deepEqual(poll.options, { autoStart: false });
-            assert.deepEqual(poll.request.only, ['scan', 'severityBreakdown', 'topRules', 'screenReaderResults', 'lighthouseResults', 'delta', 'experiencePillars', 'pdfDocuments', 'pdfScannerAvailable']);
-            await page.evaluate(() => window.finishScan());
-            await page.getByRole('button', { name: 'Accessibility Audit' }).waitFor();
-            await page.waitForFunction(() => window.pollEvents.includes('details:stop'));
-            assert.equal(await activeLink.evaluate((element) => element === document.activeElement), true);
-            assert.equal(await page.getByRole('heading', { name: 'WCAG Violations', level: 2 }).count(), 1);
-            assert.equal(await page.getByRole('heading', { name: 'Experience Score', level: 2 }).count(), 1);
-            assert.equal(await page.getByRole('heading', { name: 'Lighthouse Averages', level: 2 }).count(), 1);
-            assert.match(await page.locator('main').innerText(), /Changes vs. previous scan/);
-            assert.match(await page.locator('main').innerText(), /83/);
-            assert.match(await page.locator('main').innerText(), /PDF violations:\s+4/);
-            await page.getByRole('button', { name: 'Accessibility Audit' }).click();
-            assert.deepEqual((await page.evaluate(() => window.calls)).at(-1).data, { property_id: 1, scan_ids: [2] });
-            assert.deepEqual(errors, []);
-        });
+        await t.test(
+            'polls all completed scan data and preserves focused page link',
+            async () => {
+                await page.evaluate(() => window.mount('details'));
+                const activeLink = page.getByRole('link', {
+                    name: 'https://example.test/page',
+                });
+                await activeLink.focus();
+                await page.waitForFunction(() =>
+                    window.pollEvents.includes('details:start'),
+                );
+                const poll = await page.evaluate(() => window.polls.details);
+                assert.deepEqual(poll.options, { autoStart: false });
+                assert.deepEqual(poll.request.only, [
+                    'scan',
+                    'severityBreakdown',
+                    'topRules',
+                    'screenReaderResults',
+                    'lighthouseResults',
+                    'delta',
+                    'experiencePillars',
+                    'pdfDocuments',
+                    'pdfScannerAvailable',
+                ]);
+                await page.evaluate(() => window.finishScan());
+                await page
+                    .getByRole('button', { name: 'Accessibility Audit' })
+                    .waitFor();
+                await page.waitForFunction(() =>
+                    window.pollEvents.includes('details:stop'),
+                );
+                assert.equal(
+                    await activeLink.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+                assert.equal(
+                    await page
+                        .getByRole('heading', {
+                            name: 'WCAG Violations',
+                            level: 2,
+                        })
+                        .count(),
+                    1,
+                );
+                assert.equal(
+                    await page
+                        .getByRole('heading', {
+                            name: 'Experience Score',
+                            level: 2,
+                        })
+                        .count(),
+                    1,
+                );
+                assert.equal(
+                    await page
+                        .getByRole('heading', {
+                            name: 'Lighthouse Averages',
+                            level: 2,
+                        })
+                        .count(),
+                    1,
+                );
+                assert.match(
+                    await page.locator('main').innerText(),
+                    /Changes vs. previous scan/,
+                );
+                assert.match(await page.locator('main').innerText(), /83/);
+                assert.match(
+                    await page.locator('main').innerText(),
+                    /PDF violations:\s+4/,
+                );
+                await page
+                    .getByRole('button', { name: 'Accessibility Audit' })
+                    .click();
+                assert.deepEqual(
+                    (await page.evaluate(() => window.calls)).at(-1).data,
+                    { property_id: 1, scan_ids: [2] },
+                );
+                assert.deepEqual(errors, []);
+            },
+        );
 
-        await t.test('focus falls back to heading when completed page is absent and does not steal focus otherwise', async () => {
-            await page.evaluate(() => window.mount('review'));
-            await page.getByRole('button', { name: 'Revoke' }).waitFor();
-            await page.evaluate(() => window.mount('details'));
-            await page.getByRole('link', { name: 'https://example.test/page' }).focus();
-            await page.evaluate(() => window.finishScan(true));
-            const heading = page.getByRole('heading', { name: 'Example', level: 1 });
-            await page.getByRole('button', { name: 'Accessibility Audit' }).waitFor();
-            assert.equal(await heading.evaluate((element) => element === document.activeElement), true);
-            await page.evaluate(() => window.mount('review'));
-            await page.getByRole('button', { name: 'Revoke' }).waitFor();
-            await page.evaluate(() => window.mount('details'));
-            const back = page.getByRole('link', { name: '← Back to scans' });
-            await back.focus();
-            await page.evaluate(() => window.finishScan());
-            await page.getByRole('button', { name: 'Accessibility Audit' }).waitFor();
-            assert.equal(await back.evaluate((element) => element === document.activeElement), true);
-        });
+        await t.test(
+            'focus falls back to heading when completed page is absent and does not steal focus otherwise',
+            async () => {
+                await page.evaluate(() => window.mount('review'));
+                await page.getByRole('button', { name: 'Revoke' }).waitFor();
+                await page.evaluate(() => window.mount('details'));
+                await page
+                    .getByRole('link', { name: 'https://example.test/page' })
+                    .focus();
+                await page.evaluate(() => window.finishScan(true));
+                const heading = page.getByRole('heading', {
+                    name: 'Example',
+                    level: 1,
+                });
+                await page
+                    .getByRole('button', { name: 'Accessibility Audit' })
+                    .waitFor();
+                assert.equal(
+                    await heading.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+                await page.evaluate(() => window.mount('review'));
+                await page.getByRole('button', { name: 'Revoke' }).waitFor();
+                await page.evaluate(() => window.mount('details'));
+                const back = page.getByRole('link', {
+                    name: '← Back to scans',
+                });
+                await back.focus();
+                await page.evaluate(() => window.finishScan());
+                await page
+                    .getByRole('button', { name: 'Accessibility Audit' })
+                    .waitFor();
+                assert.equal(
+                    await back.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+            },
+        );
 
         await t.test('failed scan restores focus to the heading', async () => {
             await page.evaluate(() => window.mount('review'));
             await page.getByRole('button', { name: 'Revoke' }).waitFor();
             await page.evaluate(() => window.mount('details'));
-            await page.getByRole('link', { name: 'https://example.test/page' }).focus();
+            await page
+                .getByRole('link', { name: 'https://example.test/page' })
+                .focus();
             await page.evaluate(() => window.finishScan(false, 'failed'));
             await page.getByText('failed', { exact: true }).waitFor();
-            assert.equal(await page.getByRole('heading', { name: 'Example', level: 1 }).evaluate((element) => element === document.activeElement), true);
+            assert.equal(
+                await page
+                    .getByRole('heading', { name: 'Example', level: 1 })
+                    .evaluate((element) => element === document.activeElement),
+                true,
+            );
         });
 
-        await t.test('scan form transforms payload for each scan mode', async () => {
-            await page.evaluate(() => { window.calls = []; window.mount('index'); });
-            await page.getByRole('combobox', { name: 'Property' }).click();
-            await page.getByRole('option', { name: 'Example' }).click();
-            await page.getByRole('button', { name: 'Start scan' }).click();
-            await page.getByLabel('Single page').check();
-            await page.getByLabel('Page URL').fill('https://example.test/page');
-            await page.getByRole('button', { name: 'Start scan' }).click();
-            await page.getByLabel('User journey').check();
-            await page.getByRole('combobox', { name: 'Journey' }).click();
-            await page.getByRole('option', { name: /Checkout/ }).click();
-            await page.getByRole('button', { name: 'Start scan' }).click();
-            await page.getByLabel('Full site').check();
-            await page.getByRole('button', { name: 'Start scan' }).click();
-            assert.deepEqual((await page.evaluate(() => window.calls)).map((call) => call.data), [
-                {property_id: '1'},
-                {property_id: '1', target_url: 'https://example.test/page'},
-                {property_id: '1', scan_journey_id: '7'},
-                {property_id: '1'},
-            ]);
-            assert.deepEqual((await page.evaluate(() => window.polls.index)).request.only, ['scans']);
-            assert.ok((await page.evaluate(() => window.pollEvents)).includes('index:start'));
-        });
+        await t.test(
+            'scan form transforms payload for each scan mode',
+            async () => {
+                await page.evaluate(() => {
+                    window.calls = [];
+                    window.mount('index');
+                });
+                await page.getByRole('combobox', { name: 'Property' }).click();
+                await page.getByRole('option', { name: 'Example' }).click();
+                await page.getByRole('button', { name: 'Start scan' }).click();
+                await page.getByLabel('Single page').check();
+                await page
+                    .getByLabel('Page URL')
+                    .fill('https://example.test/page');
+                await page.getByRole('button', { name: 'Start scan' }).click();
+                await page.getByLabel('User journey').check();
+                await page.getByRole('combobox', { name: 'Journey' }).click();
+                await page.getByRole('option', { name: /Checkout/ }).click();
+                await page.getByRole('button', { name: 'Start scan' }).click();
+                await page.getByLabel('Full site').check();
+                await page.getByRole('button', { name: 'Start scan' }).click();
+                assert.deepEqual(
+                    (await page.evaluate(() => window.calls)).map(
+                        (call) => call.data,
+                    ),
+                    [
+                        { property_id: '1' },
+                        {
+                            property_id: '1',
+                            target_url: 'https://example.test/page',
+                        },
+                        {
+                            property_id: '1',
+                            scan_journey_id: '7',
+                            journey_fingerprint: 'reviewed-fingerprint',
+                            actions_acknowledged: false,
+                        },
+                        { property_id: '1' },
+                    ],
+                );
+                assert.deepEqual(
+                    (await page.evaluate(() => window.polls.index)).request
+                        .only,
+                    ['scans'],
+                );
+                assert.ok(
+                    (await page.evaluate(() => window.pollEvents)).includes(
+                        'index:start',
+                    ),
+                );
+            },
+        );
 
         await t.test('property poll refreshes its scan summaries', async () => {
             await page.evaluate(() => window.mount('property'));
-            await page.getByRole('heading', { name: 'Example', level: 1 }).waitFor();
+            await page
+                .getByRole('heading', { name: 'Example', level: 1 })
+                .waitFor();
             const poll = await page.evaluate(() => window.polls.property);
             assert.deepEqual(poll.options, { autoStart: false });
-            assert.deepEqual(poll.request.only, ['recentScans', 'lighthouseAverages', 'severityBreakdown', 'topRules', 'latestExperienceScore', 'experienceScoreDelta']);
-            assert.ok((await page.evaluate(() => window.pollEvents)).includes('property:start'));
-        });
-
-        await t.test('all scan badges retain their variants and details-only running indicator', async () => {
-            const variants = {
-                pending: 'text-foreground',
-                running: 'bg-secondary',
-                completed: 'bg-primary',
-                failed: 'bg-destructive',
-            };
-            for (const [status, variant] of Object.entries(variants)) {
-                await page.evaluate((value) => window.mount('details', value), status);
-                const badge = page.locator('[data-slot="badge"].capitalize').first();
-                await badge.waitFor();
-                await page.waitForFunction((value) => document.querySelector('[data-slot="badge"].capitalize')?.textContent.trim() === value, status);
-                assert.equal(await badge.evaluate((element, expected) => element.classList.contains(expected), variant), true);
-                assert.equal(await badge.locator('.animate-pulse').count(), status === 'running' ? 1 : 0);
-            }
-            for (const name of ['index', 'property']) {
-                await page.evaluate((value) => window.mount(value), name);
-                await page.getByRole('heading', { name: name === 'index' ? 'Scans' : 'Example', level: 1 }).waitFor();
-                for (const [status, variant] of Object.entries(variants)) {
-                    const badge = page.locator('[data-slot="badge"]').filter({hasText: new RegExp('^' + status + '$')});
-                    assert.equal(await badge.count(), 1);
-                    assert.equal(await badge.evaluate((element, expected) => element.classList.contains(expected), variant), true);
-                    assert.equal(await badge.locator('.animate-pulse').count(), 0);
-                    assert.equal(await badge.evaluate((element) => element.classList.contains('capitalize')), false);
-                }
-            }
-        });
-
-        await t.test('severity colours remain consistent across scan and property views', async () => {
-            const colours = {critical: 'bg-red-500', serious: 'bg-orange-500', moderate: 'bg-yellow-500', minor: 'bg-blue-400', info: 'bg-slate-400'};
-            async function assertColours(container) {
-                for (const [severity, colour] of Object.entries(colours)) {
-                    const row = container.getByText(severity, {exact: true}).locator('..').locator('..');
-                    assert.equal(await row.locator('.' + colour).count(), 1);
-                }
-            }
-            await page.evaluate(() => window.mount('details', 'completed'));
-            await page.getByRole('heading', {name: 'WCAG Violations', level: 2}).waitFor();
-            await assertColours(page.locator('main'));
-            await page.evaluate(() => window.mount('property'));
-            await page.getByRole('heading', {name: 'Violations by Severity (Avg)'}).waitFor();
-            await assertColours(page.locator('main'));
-            await page.evaluate(() => window.mount('index'));
-            const completedRow = page.getByRole('row').filter({hasText: 'completed'});
-            await completedRow.getByRole('button', {name: 'Overview'}).click();
-            const dialog = page.getByRole('dialog');
-            await dialog.getByRole('heading', {name: 'WCAG Violations by Severity'}).waitFor();
-            await assertColours(dialog);
-            await page.keyboard.press('Escape');
-        });
-
-        await t.test('revoke requires native confirmation and never calls confirm action', async () => {
-            await page.evaluate(() => { window.calls = []; window.mount('review'); window.confirm = () => false; });
-            await page.getByRole('button', { name: 'Revoke' }).click();
-            assert.deepEqual(await page.evaluate(() => window.calls), []);
-            await page.evaluate(() => { window.confirm = () => true; });
-            await page.getByRole('button', { name: 'Revoke' }).click();
-            await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-            assert.deepEqual((await page.evaluate(() => window.calls)).map((call) => call.url), [
-                '/settings/access-reviews/4/users/8/revoke',
-                '/settings/access-reviews/4/users/8/confirm',
+            assert.deepEqual(poll.request.only, [
+                'recentScans',
+                'lighthouseAverages',
+                'severityBreakdown',
+                'topRules',
+                'latestExperienceScore',
+                'experienceScoreDelta',
             ]);
+            assert.ok(
+                (await page.evaluate(() => window.pollEvents)).includes(
+                    'property:start',
+                ),
+            );
         });
+
+        await t.test(
+            'all scan badges retain their variants and details-only running indicator',
+            async () => {
+                const variants = {
+                    pending: 'text-foreground',
+                    running: 'bg-secondary',
+                    completed: 'bg-primary',
+                    failed: 'bg-destructive',
+                };
+                for (const [status, variant] of Object.entries(variants)) {
+                    await page.evaluate(
+                        (value) => window.mount('details', value),
+                        status,
+                    );
+                    const badge = page
+                        .locator('[data-slot="badge"].capitalize')
+                        .first();
+                    await badge.waitFor();
+                    await page.waitForFunction(
+                        (value) =>
+                            document
+                                .querySelector('[data-slot="badge"].capitalize')
+                                ?.textContent.trim() === value,
+                        status,
+                    );
+                    assert.equal(
+                        await badge.evaluate(
+                            (element, expected) =>
+                                element.classList.contains(expected),
+                            variant,
+                        ),
+                        true,
+                    );
+                    assert.equal(
+                        await badge.locator('.animate-pulse').count(),
+                        status === 'running' ? 1 : 0,
+                    );
+                }
+                for (const name of ['index', 'property']) {
+                    await page.evaluate((value) => window.mount(value), name);
+                    await page
+                        .getByRole('heading', {
+                            name: name === 'index' ? 'Scans' : 'Example',
+                            level: 1,
+                        })
+                        .waitFor();
+                    for (const [status, variant] of Object.entries(variants)) {
+                        const badge = page
+                            .locator('[data-slot="badge"]')
+                            .filter({
+                                hasText: new RegExp('^' + status + '$'),
+                            });
+                        assert.equal(await badge.count(), 1);
+                        assert.equal(
+                            await badge.evaluate(
+                                (element, expected) =>
+                                    element.classList.contains(expected),
+                                variant,
+                            ),
+                            true,
+                        );
+                        assert.equal(
+                            await badge.locator('.animate-pulse').count(),
+                            0,
+                        );
+                        assert.equal(
+                            await badge.evaluate((element) =>
+                                element.classList.contains('capitalize'),
+                            ),
+                            false,
+                        );
+                    }
+                }
+            },
+        );
+
+        await t.test(
+            'severity colours remain consistent across scan and property views',
+            async () => {
+                const colours = {
+                    critical: 'bg-red-500',
+                    serious: 'bg-orange-500',
+                    moderate: 'bg-yellow-500',
+                    minor: 'bg-blue-400',
+                    info: 'bg-slate-400',
+                };
+                async function assertColours(container) {
+                    for (const [severity, colour] of Object.entries(colours)) {
+                        const row = container
+                            .getByText(severity, { exact: true })
+                            .locator('..')
+                            .locator('..');
+                        assert.equal(
+                            await row.locator('.' + colour).count(),
+                            1,
+                        );
+                    }
+                }
+                await page.evaluate(() => window.mount('details', 'completed'));
+                await page
+                    .getByRole('heading', { name: 'WCAG Violations', level: 2 })
+                    .waitFor();
+                await assertColours(page.locator('main'));
+                await page.evaluate(() => window.mount('property'));
+                await page
+                    .getByRole('heading', {
+                        name: 'Violations by Severity (Avg)',
+                    })
+                    .waitFor();
+                await assertColours(page.locator('main'));
+                await page.evaluate(() => window.mount('index'));
+                const completedRow = page
+                    .getByRole('row')
+                    .filter({ hasText: 'completed' });
+                await completedRow
+                    .getByRole('button', { name: 'Overview' })
+                    .click();
+                const dialog = page.getByRole('dialog');
+                await dialog
+                    .getByRole('heading', {
+                        name: 'WCAG Violations by Severity',
+                    })
+                    .waitFor();
+                await assertColours(dialog);
+                await page.keyboard.press('Escape');
+            },
+        );
+
+        await t.test(
+            'revoke requires native confirmation and never calls confirm action',
+            async () => {
+                await page.evaluate(() => {
+                    window.calls = [];
+                    window.mount('review');
+                    window.confirm = () => false;
+                });
+                await page.getByRole('button', { name: 'Revoke' }).click();
+                assert.deepEqual(await page.evaluate(() => window.calls), []);
+                await page.evaluate(() => {
+                    window.confirm = () => true;
+                });
+                await page.getByRole('button', { name: 'Revoke' }).click();
+                await page
+                    .getByRole('button', { name: 'Confirm', exact: true })
+                    .click();
+                assert.deepEqual(
+                    (await page.evaluate(() => window.calls)).map(
+                        (call) => call.url,
+                    ),
+                    [
+                        '/settings/access-reviews/4/users/8/revoke',
+                        '/settings/access-reviews/4/users/8/confirm',
+                    ],
+                );
+            },
+        );
     } finally {
         if (browser) await browser.close();
-        await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+        await new Promise((resolve, reject) =>
+            server.close((error) => (error ? reject(error) : resolve())),
+        );
     }
 });

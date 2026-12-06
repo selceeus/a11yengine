@@ -65,10 +65,10 @@ it('Monday: updates the status column to Done via GraphQL', function (): void {
 
 // ── verifyWebhook ─────────────────────────────────────────────────────────────
 
-it('Monday: always returns true for webhook verification', function (): void {
+it('Monday: rejects webhooks without a configured secret', function (): void {
     $request = Request::create('/webhook', 'POST', [], [], [], [], '{}');
 
-    expect($this->provider->verifyWebhook($this->integration, $request))->toBeTrue();
+    expect($this->provider->verifyWebhook($this->integration, $request))->toBeFalse();
 });
 
 // ── parseWebhookStatus ────────────────────────────────────────────────────────

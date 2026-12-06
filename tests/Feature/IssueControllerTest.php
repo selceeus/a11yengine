@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\IssueSeverity;
 use App\Models\Agency;
 use App\Models\Issue;
 use App\Models\Organization;
@@ -174,7 +175,9 @@ it('falls back to 25 per page for invalid per_page param', function (): void {
         );
 });
 
-it('scopes summary counts to the selected property', function (): void {
+it('scopes summary counts to the selected property', function (IssueSeverity $severity): void {
+    $this->issue->update(['severity' => $severity]);
+
     $otherProperty = Property::factory()->create([
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
@@ -192,9 +195,10 @@ it('scopes summary counts to the selected property', function (): void {
     $this->actingAs($this->actor)
         ->get(route('issues.index', ['property_id' => $this->property->id]))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('summary.critical', 0)
+            ->where('summary.critical', $severity === IssueSeverity::Critical ? 1 : 0)
+            ->where('summary.total', 1)
         );
-});
+})->with([IssueSeverity::Low, IssueSeverity::Critical]);
 
 it('redirects unauthenticated users to login on index', function (): void {
     $this->get(route('issues.index'))

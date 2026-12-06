@@ -2,6 +2,7 @@
 
 use App\Enums\ActivityLogEvent;
 use App\Enums\NotificationEmailCategory;
+use App\Enums\UserRole as UserRoleEnum;
 use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\NotificationEmailRoute;
@@ -11,7 +12,8 @@ uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->user = User::factory()->withRole(UserRoleEnum::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
     $this->actingAs($this->user);
 });
 

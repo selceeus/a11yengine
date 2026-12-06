@@ -2,6 +2,7 @@
 
 use App\Domain\Integrations\Providers\ClickUpProvider;
 use App\Enums\IntegrationProvider;
+use App\Enums\IssueSeverity;
 use App\Models\Integration;
 use App\Models\Issue;
 use Illuminate\Http\Request;
@@ -52,6 +53,22 @@ it('ClickUp: throws when the createTask API call fails', function (): void {
         ->toThrow(\Illuminate\Http\Client\RequestException::class);
 });
 
+it('ClickUp: maps issue severity to the remote task priority', function (IssueSeverity $severity, int $priority): void {
+    Http::fake([
+        'api.clickup.com/*' => Http::response(['id' => 'abc123', 'url' => 'https://app.clickup.com/t/abc123'], 200),
+    ]);
+    $this->issue->severity = $severity;
+
+    $this->provider->createTask($this->integration, $this->issue);
+
+    Http::assertSent(fn (\Illuminate\Http\Client\Request $request): bool => $request['priority'] === $priority);
+})->with([
+    'critical' => [IssueSeverity::Critical, 1],
+    'high' => [IssueSeverity::High, 2],
+    'medium' => [IssueSeverity::Medium, 3],
+    'low' => [IssueSeverity::Low, 4],
+]);
+
 // ── closeTask ─────────────────────────────────────────────────────────────────
 
 it('ClickUp: sets task status to complete', function (): void {
@@ -66,10 +83,10 @@ it('ClickUp: sets task status to complete', function (): void {
 
 // ── verifyWebhook ─────────────────────────────────────────────────────────────
 
-it('ClickUp: always returns true for webhook verification', function (): void {
+it('ClickUp: rejects webhooks without a configured secret', function (): void {
     $request = new Request;
 
-    expect($this->provider->verifyWebhook($this->integration, $request))->toBeTrue();
+    expect($this->provider->verifyWebhook($this->integration, $request))->toBeFalse();
 });
 
 // ── parseWebhookStatus ────────────────────────────────────────────────────────

@@ -87,7 +87,7 @@ it('auto-generates a title when none is provided', function (): void {
     ])->assertRedirect();
 
     $audit = Audit::withoutGlobalScopes()->where('property_id', $this->property->id)->first();
-    expect($audit->title)->toStartWith('AI Audit');
+    expect($audit->title)->toBe('Audit — '.$this->property->name.' — '.now()->format('M j, Y'));
 });
 
 it('returns a validation error when property_id is missing', function (): void {

@@ -2,6 +2,7 @@
 
 use App\Domain\Risk\RecordRiskSnapshot;
 use App\Enums\IssueStatus;
+use App\Enums\UserRole as UserRoleEnum;
 use App\Models\Agency;
 use App\Models\Issue;
 use App\Models\Organization;
@@ -14,7 +15,8 @@ beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
     $this->organization = Organization::factory()->create(['agency_id' => $this->agency->id]);
 
-    $user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $user = User::factory()->withRole(UserRoleEnum::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
     $this->actingAs($user);
 
     $this->service = app(RecordRiskSnapshot::class);
@@ -94,8 +96,7 @@ it('can record multiple snapshots over time for the same organization', function
 });
 
 it('is triggered after scan normalization via the risk snapshot endpoint', function (): void {
-    $this->withoutMiddleware()
-        ->postJson("/api/organizations/{$this->organization->id}/risk-snapshot")
+    $this->postJson("/api/organizations/{$this->organization->id}/risk-snapshot")
         ->assertOk();
 
     expect(RiskSnapshot::query()->where('organization_id', $this->organization->id)->count())->toBe(1);

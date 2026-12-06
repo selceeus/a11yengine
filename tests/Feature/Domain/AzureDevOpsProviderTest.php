@@ -83,10 +83,10 @@ it('AzureDevOps: sets work item state to Closed', function (): void {
 
 // ── verifyWebhook ─────────────────────────────────────────────────────────────
 
-it('AzureDevOps: always returns true for webhook verification', function (): void {
+it('AzureDevOps: rejects webhooks without a configured secret', function (): void {
     $request = new Request;
 
-    expect($this->provider->verifyWebhook($this->integration, $request))->toBeTrue();
+    expect($this->provider->verifyWebhook($this->integration, $request))->toBeFalse();
 });
 
 // ── parseWebhookStatus ────────────────────────────────────────────────────────

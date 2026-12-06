@@ -5,7 +5,7 @@ const test = require('node:test');
 const esbuild = require('esbuild');
 const { chromium } = require('../crawler/node_modules/playwright');
 
-test('settings validation errors are linked to fields and focus the first password error', async () => {
+test('settings and property forms preserve validation focus and save announcements', async () => {
     const root = path.resolve(__dirname, '..');
     const bundle = await esbuild.build({
         stdin: {
@@ -14,7 +14,13 @@ test('settings validation errors are linked to fields and focus the first passwo
                 import { createRoot } from 'react-dom/client';
                 import Profile from './resources/js/pages/settings/profile';
                 import Password from './resources/js/pages/settings/password';
-                createRoot(document.getElementById('root')).render(<><Profile mustVerifyEmail={false} /><Password /></>);
+                import PropertyEdit from './resources/js/pages/properties/edit';
+                const root = createRoot(document.getElementById('root'));
+                root.render(<><Profile mustVerifyEmail={false} /><Password /></>);
+                window.showProperty = () => root.render(<PropertyEdit
+                    property={{id: 1, name: 'Demo', base_url: 'https://example.com', industry: null, status: 'active', organization: null, scan_config: null}}
+                    organizations={[]} industries={[]} authProfiles={[]}
+                />);
             `,
             resolveDir: root,
             loader: 'tsx',
@@ -29,15 +35,20 @@ test('settings validation errors are linked to fields and focus the first passwo
                     }));
                     build.onResolve(
                         {
-                            filter: /^@\/(layouts\/|components\/avatar-uploader|components\/delete-user)/,
+                            filter: /^@\/(layouts\/|components\/avatar-uploader|components\/delete-user|components\/properties\/authentication-settings)/,
                         },
                         () => ({ path: 'wrapper', namespace: 'test' }),
                     );
                     build.onResolve(
                         {
-                            filter: /^@\/actions\/.*(ProfileController|PasswordController)$/,
+                            filter: /^@\/actions\/.*(ProfileController|PasswordController|PropertyController)$/,
                         },
-                        () => ({ path: 'controller', namespace: 'test' }),
+                        (args) => ({
+                            path: args.path.endsWith('PropertyController')
+                                ? 'property-controller'
+                                : 'controller',
+                            namespace: 'test',
+                        }),
                     );
                     build.onResolve(
                         {
@@ -54,19 +65,37 @@ test('settings validation errors are linked to fields and focus the first passwo
                                     resolveDir: root,
                                     contents: `
                             import React, { useState } from 'react';
+                            import { flushSync } from 'react-dom';
                             export const Head = () => null;
                             export const Link = ({children}) => <>{children}</>;
                             export const usePage = () => ({props: {auth: {user: {name: 'User', email: 'user@example.test'}}}});
-                            export function Form({children, onError}) {
+                            export function Form({children, action, onStart, onSuccess, onError}) {
                                 const [errors, setErrors] = useState({});
+                                const [processing, setProcessing] = useState(false);
                                 return <form noValidate onSubmit={(event) => {
                                     event.preventDefault();
+                                    if (action === '/properties/1') {
+                                        setProcessing(true);
+                                        onStart?.();
+                                        window.completePropertySubmit = (outcome) => {
+                                            setProcessing(false);
+                                            if (outcome === 'success') {
+                                                setErrors({});
+                                                onSuccess?.();
+                                            } else {
+                                                const next = {name: 'Property name is invalid', base_url: 'Base URL is invalid'};
+                                                flushSync(() => setErrors(next));
+                                                onError?.(next);
+                                            }
+                                        };
+                                        return;
+                                    }
                                     const next = onError
                                         ? {current_password: 'Current password is incorrect', password: 'Password is too short', password_confirmation: 'Passwords do not match'}
                                         : {name: 'Name is invalid', email: 'Email is invalid'};
                                     setErrors(next);
                                     onError?.(next);
-                                }}>{children({errors, processing: false, recentlySuccessful: false})}</form>;
+                                }}>{children({errors, processing, recentlySuccessful: false})}</form>;
                             }
                         `,
                                 };
@@ -81,6 +110,12 @@ test('settings validation errors are linked to fields and focus the first passwo
                                 return {
                                     contents:
                                         'export default {update: {form: () => ({})}};',
+                                    loader: 'js',
+                                };
+                            if (args.path === 'property-controller')
+                                return {
+                                    contents:
+                                        'export const index = () => ({url: "/properties"}); export const show = index; export const edit = index; export const update = {form: () => ({action: "/properties/1"})};',
                                     loader: 'js',
                                 };
                             return {
@@ -146,6 +181,35 @@ test('settings validation errors are linked to fields and focus the first passwo
                 error,
             );
         }
+        await page.evaluate(() => window.showProperty());
+        await page.getByRole('button', { name: 'Save changes' }).click();
+        assert.equal(
+            await page.getByRole('status').textContent(),
+            'Saving property settings.',
+        );
+        assert.equal(
+            await page.getByRole('button', { name: 'Saving…' }).isDisabled(),
+            true,
+        );
+        await page.evaluate(() => window.completePropertySubmit('success'));
+        await page
+            .getByRole('status')
+            .filter({ hasText: 'Property settings saved.' })
+            .waitFor();
+        await page.getByRole('button', { name: 'Save changes' }).click();
+        await page.evaluate(() => window.completePropertySubmit('error'));
+        await page.waitForFunction(() => document.activeElement?.id === 'name');
+        assert.equal(await page.getByRole('status').textContent(), '');
+        const propertyName = page.getByLabel(/^Property name/);
+        assert.equal(await propertyName.getAttribute('aria-invalid'), 'true');
+        assert.equal(
+            await page
+                .locator(
+                    `#${await propertyName.getAttribute('aria-describedby')}`,
+                )
+                .textContent(),
+            'Property name is invalid',
+        );
     } finally {
         if (browser) await browser.close();
         await new Promise((resolve, reject) =>

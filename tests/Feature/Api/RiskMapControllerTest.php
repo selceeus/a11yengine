@@ -12,6 +12,7 @@ use App\Models\Property;
 use App\Models\Scan;
 use App\Models\ScanPage;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
@@ -169,10 +170,12 @@ it('clamps riskScore to a minimum of 0', function (): void {
     ]);
 
     // 21 critical findings × 5 = 105 weight → score would be -5, clamped to 0
-    Finding::factory()->for($this->agency)->for($this->property)->for($scan)->count(21)->create([
-        'severity' => FindingSeverity::CRITICAL,
-        'page_url' => 'https://example.com/bad',
-    ]);
+    Finding::factory()->for($this->agency)->for($this->property)->for($scan)->count(21)
+        ->sequence(fn (Sequence $sequence): array => ['element_identifier' => '#risk-element-'.$sequence->index])
+        ->create([
+            'severity' => FindingSeverity::CRITICAL,
+            'page_url' => 'https://example.com/bad',
+        ]);
 
     $this->actingAs($this->user)
         ->getJson(route('api.sites.risk-map', $this->property->id))

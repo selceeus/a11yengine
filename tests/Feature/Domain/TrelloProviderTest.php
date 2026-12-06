@@ -81,10 +81,10 @@ it('Trello: archives the card to close it', function (): void {
 
 // ── verifyWebhook ─────────────────────────────────────────────────────────────
 
-it('Trello: always returns true for webhook verification', function (): void {
+it('Trello: rejects webhooks without a configured secret', function (): void {
     $request = new Request;
 
-    expect($this->provider->verifyWebhook($this->integration, $request))->toBeTrue();
+    expect($this->provider->verifyWebhook($this->integration, $request))->toBeFalse();
 });
 
 // ── parseWebhookStatus ────────────────────────────────────────────────────────

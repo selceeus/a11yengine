@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Issues\NormalizeScanFindings;
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
 use App\Models\Agency;
@@ -254,7 +255,7 @@ it('markResolved works without resolution notes', function (): void {
         ->and($issue->resolution_notes)->toBeNull();
 });
 
-it('increments occurrence_count when a matching finding is created', function (): void {
+it('increments occurrence_count once when a matching finding is normalized', function (): void {
     $agency = Agency::factory()->create();
     $organization = Organization::factory()->create(['agency_id' => $agency->id]);
     $property = Property::factory()->for($agency)->for($organization)->create();
@@ -285,6 +286,9 @@ it('increments occurrence_count when a matching finding is created', function ()
         'message' => 'Missing alt text.',
         'detected_at' => now(),
     ]);
+
+    app(NormalizeScanFindings::class)->handle($scan);
+    app(NormalizeScanFindings::class)->handle($scan);
 
     expect($issue->fresh()->occurrence_count)->toBe(2);
 });

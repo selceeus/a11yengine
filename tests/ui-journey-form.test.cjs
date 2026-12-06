@@ -5,6 +5,17 @@ const test = require('node:test');
 const esbuild = require('esbuild');
 const { chromium } = require('../crawler/node_modules/playwright');
 
+const visitStep = (fields) => ({
+    ...fields,
+    action: 'visit',
+    selector: '',
+    value: '',
+    clear_value: false,
+    is_sensitive: false,
+    audit_after: true,
+    timeout_ms: 10000,
+});
+
 test('journey forms preserve data, accessible step controls and submissions', async (t) => {
     const root = path.resolve(__dirname, '..');
     const bundle = await esbuild.build({
@@ -14,17 +25,19 @@ test('journey forms preserve data, accessible step controls and submissions', as
                 import { createRoot } from 'react-dom/client';
                 import Create from './resources/js/pages/journeys/create';
                 import Edit from './resources/js/pages/journeys/edit';
-                const properties = [{id: 4, name: 'Example'}];
+                const properties = [{id: 4, name: 'Example', can_manage_actions: true}];
                 const journey = {id: 7, name: 'Existing', property_id: 4, description: null, steps: [
                     {id: 21, position: 2, label: 'Second', url: 'https://example.test/second'},
                     {id: 20, position: 1, label: 'First', url: 'https://example.test/first'}
-                ]};
+                ].map(step => ({...step, action: 'visit', is_sensitive: false, audit_after: true, timeout_ms: 10000, has_value: false}))};
+                const journeySummary = {id: 7, name: 'Existing', steps_count: 2, fingerprint: 'reviewed-fingerprint', has_actions: false,
+                    actions_approved: false, steps: [{label: 'First', action: 'visit'}, {label: 'Second', action: 'visit'}]};
                 const app = createRoot(document.getElementById('root'));
                 window.mount = (mode) => {
                     window.calls = [];
                     window.nextErrors = null;
                     window.deferErrors = false;
-                    app.render(mode === 'create' ? <Create key="create" properties={properties} /> : <Edit key="edit" journey={journey} properties={properties} />);
+                    app.render(mode === 'create' ? <Create key="create" properties={properties} /> : <Edit key="edit" journey={journey} journeySummary={journeySummary} properties={properties} />);
                 };
             `,
             resolveDir: root,
@@ -54,16 +67,17 @@ test('journey forms preserve data, accessible step controls and submissions', as
                                 };
                             return {
                                 contents: `
-                            import React, {useState} from 'react';
+                            import React, {useRef, useState} from 'react';
                             export const Head = () => null;
                             export const Link = ({children, href, ...props}) => <a href={href} {...props}>{children}</a>;
                             export function useForm(initial) {
                                 const [data, update] = useState(initial);
                                 const [errors, setErrors] = useState({});
                                 const [processing, setProcessing] = useState(false);
-                                const setData = (key, value) => update((old) => ({...old, [key]: value}));
+                                const transformRef = useRef((value) => value);
+                                const setData = (key, value) => update((old) => typeof key === 'object' ? key : {...old, [key]: value});
                                 const submit = (method, url, options) => {
-                                    window.calls.push({method, url, data});
+                                    window.calls.push({method, url, data: transformRef.current(data)});
                                     if (window.nextErrors) {
                                         const next = window.nextErrors;
                                         const respond = () => { setErrors(next); options.onError(next); };
@@ -73,7 +87,7 @@ test('journey forms preserve data, accessible step controls and submissions', as
                                         setProcessing(true);
                                     }
                                 };
-                                return {data, setData, errors, processing,
+                                return {data, setData, errors, processing, transform: (callback) => {transformRef.current = callback;},
                                     clearErrors: (...fields) => setErrors((old) => Object.fromEntries(Object.entries(old).filter(([key]) => !fields.includes(key)))),
                                     post: (url, options) => submit('post', url, options),
                                     patch: (url, options) => submit('patch', url, options)};
@@ -179,7 +193,7 @@ test('journey forms preserve data, accessible step controls and submissions', as
                 );
                 assert.equal(
                     await moved
-                        .getByLabel('Step label')
+                        .getByRole('button', { name: 'Move step 1 down' })
                         .evaluate(
                             (element) => element === document.activeElement,
                         ),
@@ -252,11 +266,12 @@ test('journey forms preserve data, accessible step controls and submissions', as
                             name: 'Checkout',
                             property_id: '4',
                             description: 'A flow',
+                            actions_acknowledged: false,
                             steps: [
-                                {
+                                visitStep({
                                     label: 'Cart',
                                     url: 'https://example.test/cart',
-                                },
+                                }),
                             ],
                         },
                     },
@@ -345,7 +360,7 @@ test('journey forms preserve data, accessible step controls and submissions', as
                 );
                 assert.equal(
                     await step(2)
-                        .getByLabel('Step label')
+                        .getByRole('button', { name: 'Move step 2 up' })
                         .evaluate(
                             (element) => element === document.activeElement,
                         ),
@@ -389,16 +404,17 @@ test('journey forms preserve data, accessible step controls and submissions', as
                             name: 'Existing',
                             property_id: '4',
                             description: '',
+                            actions_acknowledged: false,
                             steps: [
-                                {
+                                visitStep({
                                     id: 21,
                                     label: 'Second',
                                     url: 'https://example.test/second',
-                                },
-                                {
+                                }),
+                                visitStep({
                                     label: 'Third',
                                     url: 'https://example.test/third',
-                                },
+                                }),
                             ],
                         },
                     },
@@ -427,16 +443,16 @@ test('journey forms preserve data, accessible step controls and submissions', as
 
                 const calls = await page.evaluate(() => window.calls);
                 assert.deepEqual(calls[0].data.steps, [
-                    {
+                    visitStep({
                         id: 21,
                         label: 'Renamed',
                         url: 'https://example.test/second',
-                    },
-                    {
+                    }),
+                    visitStep({
                         id: 20,
                         label: 'First',
                         url: 'https://example.test/first',
-                    },
+                    }),
                 ]);
             },
         );
@@ -448,6 +464,9 @@ test('journey forms preserve data, accessible step controls and submissions', as
                 await page
                     .getByRole('heading', { name: 'New Journey' })
                     .waitFor();
+                await page.locator('form').evaluate((form) => {
+                    form.noValidate = true;
+                });
                 await page.evaluate(() => {
                     window.nextErrors = {
                         property_id: 'Choose a property',

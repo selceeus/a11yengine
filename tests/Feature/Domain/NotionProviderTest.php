@@ -78,10 +78,10 @@ it('Notion: archives the page to close it', function (): void {
 
 // ── verifyWebhook ─────────────────────────────────────────────────────────────
 
-it('Notion: returns true when no webhook_secret is configured', function (): void {
+it('Notion: rejects webhooks when no webhook_secret is configured', function (): void {
     $request = Request::create('/webhook', 'POST');
 
-    expect($this->provider->verifyWebhook($this->integration, $request))->toBeTrue();
+    expect($this->provider->verifyWebhook($this->integration, $request))->toBeFalse();
 });
 
 it('Notion: returns true when signature matches HMAC-SHA256 of the body', function (): void {

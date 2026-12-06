@@ -228,16 +228,11 @@ describe('runInteractive', () => {
     });
 
     test('detects int-reflow-horizontal-scroll when evaluate returns a scroll violation', async () => {
-        let evaluateCallCount = 0;
+        let viewportWidth = 1280;
 
         const page = buildPageMock({
             evaluate: jest.fn().mockImplementation(() => {
-                evaluateCallCount++;
-
-                // Reflow phase evaluate returns a violation (called after focus phases)
-                // We return the scroll violation on the evaluate that checks scrollWidth
-                // Return [] for all others, violation for the reflow check.
-                if (evaluateCallCount === 3) {
+                if (viewportWidth === 320) {
                     return Promise.resolve([{
                         html: '<html>',
                         target: ['html'],
@@ -247,6 +242,9 @@ describe('runInteractive', () => {
 
                 return Promise.resolve([]);
             }),
+            setViewportSize: jest.fn().mockImplementation(async ({ width }) => {
+                viewportWidth = width;
+            }),
         });
 
         const result = await runInteractive(page, { maxTabSteps: 0, originalViewport: { width: 1280, height: 720 } });
@@ -255,5 +253,6 @@ describe('runInteractive', () => {
 
         expect(reflow).toBeDefined();
         expect(reflow.impact).toBe('serious');
+        expect(page.setViewportSize).toHaveBeenLastCalledWith({ width: 1280, height: 720 });
     });
 });

@@ -86,26 +86,22 @@ export default function Edit({
                         <div className="max-w-lg rounded border bg-card p-6">
                             <Form
                                 {...PropertyController.update.form(property.id)}
-                                options={{
-                                    preserveScroll: true,
-                                    onStart: () =>
-                                        setSaveStatus(
-                                            'Saving property settings.',
-                                        ),
-                                    onSuccess: () =>
-                                        setSaveStatus(
-                                            'Property settings saved.',
-                                        ),
-                                    onError: () => {
-                                        setSaveStatus('');
-                                        requestAnimationFrame(() => {
-                                            document
-                                                .querySelector<HTMLElement>(
-                                                    '#name[aria-invalid="true"], #base_url[aria-invalid="true"], #industry[aria-invalid="true"], #scan_config\\.wcag_version[aria-invalid="true"]',
-                                                )
-                                                ?.focus();
-                                        });
-                                    },
+                                options={{ preserveScroll: true }}
+                                onStart={() =>
+                                    setSaveStatus('Saving property settings.')
+                                }
+                                onSuccess={() =>
+                                    setSaveStatus('Property settings saved.')
+                                }
+                                onError={() => {
+                                    setSaveStatus('');
+                                    requestAnimationFrame(() => {
+                                        document
+                                            .querySelector<HTMLElement>(
+                                                '#name[aria-invalid="true"], #base_url[aria-invalid="true"], #industry[aria-invalid="true"], #scan_config\\.wcag_version[aria-invalid="true"]',
+                                            )
+                                            ?.focus();
+                                    });
                                 }}
                                 className="space-y-5"
                             >

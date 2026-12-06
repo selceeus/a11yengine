@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\Property;
 use App\Models\ScheduledScan;
 use App\Models\User;
+use App\Services\IpSafetyChecker;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
@@ -22,6 +23,17 @@ beforeEach(function (): void {
 
     $this->user = User::factory()->withRole(UserRoleEnum::AgencyAdmin, agencyId: $this->agency->id)->create(['agency_id' => $this->agency->id]);
     $this->actingAs($this->user);
+
+    $this->partialMock(IpSafetyChecker::class, function ($mock): void {
+        $mock->shouldReceive('isSafe')
+            ->withArgs(fn (string $url): bool => in_array($url, [
+                'https://test.example.com',
+                'https://redirect.example.com',
+                'https://retail.example.com',
+                'https://noindustry.example.com',
+            ], true))
+            ->andReturnTrue();
+    });
 });
 
 // ─── index ──────────────────────────────────────────────────────────────────

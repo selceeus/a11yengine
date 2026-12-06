@@ -16,6 +16,7 @@ beforeEach(function (): void {
             'access_token' => 'basecamp-bearer-token',
             'account_id' => '1234567',
             'project_id' => '9876543',
+            'todolist_id' => '555',
         ],
     ]);
 
@@ -32,9 +33,6 @@ beforeEach(function (): void {
 
 it('Basecamp: creates a todo and returns id and url', function (): void {
     Http::fake([
-        '3.basecampapi.com/*/todolists.json' => Http::response([
-            ['id' => 555, 'name' => 'Backlog'],
-        ], 200),
         '3.basecampapi.com/*/todos.json' => Http::response([
             'id' => 999,
             'app_url' => 'https://3.basecamp.com/1234567/buckets/9876543/todos/999',
@@ -45,11 +43,12 @@ it('Basecamp: creates a todo and returns id and url', function (): void {
 
     expect($result['id'])->toBe('999')
         ->and($result['url'])->toContain('999');
+    Http::assertSent(fn (\Illuminate\Http\Client\Request $request): bool => $request->url() === 'https://3.basecampapi.com/1234567/buckets/9876543/todolists/555/todos.json');
+    Http::assertSentCount(1);
 });
 
 it('Basecamp: sends the required User-Agent header', function (): void {
     Http::fake([
-        '3.basecampapi.com/*/todolists.json' => Http::response([['id' => 555]], 200),
         '3.basecampapi.com/*/todos.json' => Http::response(['id' => 1, 'app_url' => null], 200),
     ]);
 
@@ -60,16 +59,16 @@ it('Basecamp: sends the required User-Agent header', function (): void {
     });
 });
 
-it('Basecamp: throws when no todolists are found in the project', function (): void {
+it('Basecamp: throws when the configured todolist is not found', function (): void {
     Http::fake([
-        '3.basecampapi.com/*' => Http::response([], 200),
+        '3.basecampapi.com/*' => Http::response([], 404),
     ]);
 
     expect(fn () => $this->provider->createTask($this->integration, $this->issue))
-        ->toThrow(\RuntimeException::class);
+        ->toThrow(\Illuminate\Http\Client\RequestException::class);
 });
 
-it('Basecamp: throws when the todolists API call fails', function (): void {
+it('Basecamp: throws when the todo creation API call fails', function (): void {
     Http::fake([
         '3.basecampapi.com/*' => Http::response('Forbidden', 403),
     ]);
@@ -92,10 +91,10 @@ it('Basecamp: posts to the completion endpoint to close the todo', function (): 
 
 // ── verifyWebhook ─────────────────────────────────────────────────────────────
 
-it('Basecamp: always returns true for webhook verification', function (): void {
+it('Basecamp: rejects webhooks without a configured secret', function (): void {
     $request = new Request;
 
-    expect($this->provider->verifyWebhook($this->integration, $request))->toBeTrue();
+    expect($this->provider->verifyWebhook($this->integration, $request))->toBeFalse();
 });
 
 // ── parseWebhookStatus ────────────────────────────────────────────────────────
