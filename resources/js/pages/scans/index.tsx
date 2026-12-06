@@ -166,8 +166,14 @@ export default function Index({
         setScheduleOpen(true);
     }
 
-    const hasActiveScans = scans.some((s) => s.status === 'pending' || s.status === 'running');
-    const { start, stop } = usePoll(3000, { only: ['scans'] }, { autoStart: false });
+    const hasActiveScans = scans.some(
+        (s) => s.status === 'pending' || s.status === 'running',
+    );
+    const { start, stop } = usePoll(
+        3000,
+        { only: ['scans'] },
+        { autoStart: false },
+    );
     useEffect(() => {
         if (hasActiveScans) {
             start();
@@ -265,30 +271,43 @@ export default function Index({
     }
 
     function deleteScan(scan: Scan) {
-        if (!confirm(`Delete the scan for "${scan.property?.name ?? `Scan #${scan.id}`}"? This cannot be undone.`)) {
+        if (
+            !confirm(
+                `Delete the scan for "${scan.property?.name ?? `Scan #${scan.id}`}"? This cannot be undone.`,
+            )
+        ) {
             return;
         }
         router.delete(ScanController.destroy(scan.id).url);
     }
 
     async function openOverview(scan: Scan) {
-        setOverview({ open: true, scanId: scan.id, scanName: scan.property?.name ?? `Scan #${scan.id}`, loading: true });
+        setOverview({
+            open: true,
+            scanId: scan.id,
+            scanName: scan.property?.name ?? `Scan #${scan.id}`,
+            loading: true,
+        });
 
         const res = await fetch(`/api/scans/${scan.id}/overview`, {
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
         });
         const json = await res.json();
 
-        setOverview((current) => current.open && current.scanId === scan.id ? {
-            open: true,
-            scanId: scan.id,
-            scanName: scan.property?.name ?? `Scan #${scan.id}`,
-            loading: false,
-            severityBreakdown: json.severityBreakdown,
-            lighthouseAverages: json.lighthouseAverages,
-            pdfStats: json.pdfStats,
-            screenReaderViolations: json.screenReaderViolations,
-        } : current);
+        setOverview((current) =>
+            current.open && current.scanId === scan.id
+                ? {
+                      open: true,
+                      scanId: scan.id,
+                      scanName: scan.property?.name ?? `Scan #${scan.id}`,
+                      loading: false,
+                      severityBreakdown: json.severityBreakdown,
+                      lighthouseAverages: json.lighthouseAverages,
+                      pdfStats: json.pdfStats,
+                      screenReaderViolations: json.screenReaderViolations,
+                  }
+                : current,
+        );
     }
 
     return (
@@ -303,7 +322,17 @@ export default function Index({
                         <Button variant="outline" size="sm" asChild>
                             <Link href="/journeys">Manage Journeys</Link>
                         </Button>
-                        <Button className="cursor-pointer" variant="outline" size="sm" onClick={(event) => { rememberOpener(event.currentTarget); openScheduleDialog(); }}>Schedule Scan</Button>
+                        <Button
+                            className="cursor-pointer"
+                            variant="outline"
+                            size="sm"
+                            onClick={(event) => {
+                                rememberOpener(event.currentTarget);
+                                openScheduleDialog();
+                            }}
+                        >
+                            Schedule Scan
+                        </Button>
                     </div>
                 </div>
 
@@ -528,111 +557,213 @@ export default function Index({
                         No scans yet. Run one above.
                     </div>
                 ) : (
-                    <Accordion type="multiple" defaultValue={firstGroupId !== undefined ? [String(firstGroupId)] : []} className="rounded border divide-y">
+                    <Accordion
+                        type="multiple"
+                        defaultValue={
+                            firstGroupId !== undefined
+                                ? [String(firstGroupId)]
+                                : []
+                        }
+                        className="divide-y rounded border"
+                    >
                         {propertyGroups.map((group) => (
-                            <AccordionItem key={String(group.propertyId)} value={String(group.propertyId)} className="py-2 px-4">
+                            <AccordionItem
+                                key={String(group.propertyId)}
+                                value={String(group.propertyId)}
+                                className="px-4 py-2"
+                            >
                                 <div className="flex items-center gap-3">
-                                <div className="min-w-0 flex-1">
-                                <AccordionTrigger className="hover:no-underline cursor-pointer">
-                                    <div className="flex items-center gap-3 w-full">
-                                        <span className="font-medium">{group.propertyName}</span>
-                                        <Badge variant="secondary" className="ml-auto mr-2">
-                                            {group.scans.length} {group.scans.length === 1 ? 'scan' : 'scans'}
-                                        </Badge>
+                                    <div className="min-w-0 flex-1">
+                                        <AccordionTrigger className="cursor-pointer hover:no-underline">
+                                            <div className="flex w-full items-center gap-3">
+                                                <span className="font-medium">
+                                                    {group.propertyName}
+                                                </span>
+                                                <Badge
+                                                    variant="secondary"
+                                                    className="mr-2 ml-auto"
+                                                >
+                                                    {group.scans.length}{' '}
+                                                    {group.scans.length === 1
+                                                        ? 'scan'
+                                                        : 'scans'}
+                                                </Badge>
+                                            </div>
+                                        </AccordionTrigger>
                                     </div>
-                                </AccordionTrigger>
-                                </div>
-                                {group.propertyId !== null && (
-                                    <a
-                                        href={PropertyController.show(group.propertyId).url}
-                                        className="text-muted-foreground hover:text-primary"
-                                        aria-label={`View ${group.propertyName} property`}
-                                    >
-                                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </a>
-                                )}
+                                    {group.propertyId !== null && (
+                                        <a
+                                            href={
+                                                PropertyController.show(
+                                                    group.propertyId,
+                                                ).url
+                                            }
+                                            className="text-muted-foreground hover:text-primary"
+                                            aria-label={`View ${group.propertyName} property`}
+                                        >
+                                            <ExternalLink
+                                                className="h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                            />
+                                        </a>
+                                    )}
                                 </div>
                                 <AccordionContent className="px-4 pb-4">
                                     <div className="rounded border">
-                                    <table className="w-full text-sm data-table">
-                                        <thead className="border-b bg-muted/50">
-                                            <tr className="text-xs text-muted-foreground">
-                                                <th className="px-4 py-3 text-left font-medium">Status</th>
-                                                <th className="px-4 py-3 text-right font-medium">Pages</th>
-                                                <th className="px-4 py-3 text-right font-medium">Violations</th>
-                                                <th className="px-4 py-3 text-left font-medium">Started</th>
-                                                <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y">
-                                            {group.scans.map((scan) => (
-                                                <tr key={scan.id} className="transition-colors hover:bg-muted/30">
-                                                    <td className="px-4 py-3">
-                                                        <div className="flex items-center gap-2">
-                                                            <ScanStatusBadge status={scan.status} />
-                                                            {scan.target_url && (
-                                                                <Badge variant="outline" className="text-xs">Single page</Badge>
-                                                            )}
-                                                            {scan.scan_journey_id && (
-                                                                <Badge variant="outline" className="text-xs">Journey</Badge>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
-                                                        {(scan.status === 'running' || scan.status === 'pending') && scan.pages_discovered != null && scan.pages_scanned != null ? (
-                                                            <div className="space-y-1">
-                                                                <div className="text-xs">
-                                                                    {scan.pages_scanned}/{scan.pages_discovered}
-                                                                    <span className="ml-1 font-medium text-primary">
-                                                                        {Math.round((scan.pages_scanned / scan.pages_discovered) * 100)}%
-                                                                    </span>
-                                                                </div>
-                                                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                                                                    <div
-                                                                        className="h-full rounded-full bg-primary transition-all"
-                                                                        style={{ width: `${Math.round((scan.pages_scanned / scan.pages_discovered) * 100)}%` }}
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                        ) : (
-                                                            scan.pages_scanned ?? '—'
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
-                                                        {scan.total_violations ?? '—'}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-muted-foreground">
-                                                        {new Date(scan.created_at).toLocaleString()}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-right">
-                                                        <div className="flex items-center justify-end gap-3">
-                                                            <button
-                                                                onClick={(event) => { rememberOpener(event.currentTarget); openOverview(scan); }}
-                                                                className="text-sm text-primary hover:underline cursor-pointer"
-                                                            >
-                                                                Overview
-                                                            </button>
-                                                            <Link
-                                                                href={ScanController.show(scan.id).url}
-                                                                className="text-sm text-primary hover:underline cursor-pointer"
-                                                            >
-                                                                View
-                                                            </Link>
-                                                            {scan.canDelete && scan.status !== 'pending' && scan.status !== 'running' && (
-                                                                <button
-                                                                    onClick={() => deleteScan(scan)}
-                                                                    className="text-muted-foreground hover:text-destructive cursor-pointer"
-                                                                    aria-label="Delete Scan"
-                                                                >
-                                                                    <Trash2 className="h-4 w-4" />
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
+                                        <table className="data-table w-full text-sm">
+                                            <thead className="border-b bg-muted/50">
+                                                <tr className="text-xs text-muted-foreground">
+                                                    <th className="px-4 py-3 text-left font-medium">
+                                                        Status
+                                                    </th>
+                                                    <th className="px-4 py-3 text-right font-medium">
+                                                        Pages
+                                                    </th>
+                                                    <th className="px-4 py-3 text-right font-medium">
+                                                        Violations
+                                                    </th>
+                                                    <th className="px-4 py-3 text-left font-medium">
+                                                        Started
+                                                    </th>
+                                                    <th className="px-4 py-3">
+                                                        <span className="sr-only">
+                                                            Actions
+                                                        </span>
+                                                    </th>
                                                 </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                                            </thead>
+                                            <tbody className="divide-y">
+                                                {group.scans.map((scan) => (
+                                                    <tr
+                                                        key={scan.id}
+                                                        className="transition-colors hover:bg-muted/30"
+                                                    >
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex items-center gap-2">
+                                                                <ScanStatusBadge
+                                                                    status={
+                                                                        scan.status
+                                                                    }
+                                                                />
+                                                                {scan.target_url && (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="text-xs"
+                                                                    >
+                                                                        Single
+                                                                        page
+                                                                    </Badge>
+                                                                )}
+                                                                {scan.scan_journey_id && (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="text-xs"
+                                                                    >
+                                                                        Journey
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
+                                                            {(scan.status ===
+                                                                'running' ||
+                                                                scan.status ===
+                                                                    'pending') &&
+                                                            scan.pages_discovered !=
+                                                                null &&
+                                                            scan.pages_scanned !=
+                                                                null ? (
+                                                                <div className="space-y-1">
+                                                                    <div className="text-xs">
+                                                                        {
+                                                                            scan.pages_scanned
+                                                                        }
+                                                                        /
+                                                                        {
+                                                                            scan.pages_discovered
+                                                                        }
+                                                                        <span className="ml-1 font-medium text-primary">
+                                                                            {Math.round(
+                                                                                (scan.pages_scanned /
+                                                                                    scan.pages_discovered) *
+                                                                                    100,
+                                                                            )}
+                                                                            %
+                                                                        </span>
+                                                                    </div>
+                                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                                                        <div
+                                                                            className="h-full rounded-full bg-primary transition-all"
+                                                                            style={{
+                                                                                width: `${Math.round((scan.pages_scanned / scan.pages_discovered) * 100)}%`,
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                (scan.pages_scanned ??
+                                                                '—')
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
+                                                            {scan.total_violations ??
+                                                                '—'}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-muted-foreground">
+                                                            {new Date(
+                                                                scan.created_at,
+                                                            ).toLocaleString()}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right">
+                                                            <div className="flex items-center justify-end gap-3">
+                                                                <button
+                                                                    onClick={(
+                                                                        event,
+                                                                    ) => {
+                                                                        rememberOpener(
+                                                                            event.currentTarget,
+                                                                        );
+                                                                        openOverview(
+                                                                            scan,
+                                                                        );
+                                                                    }}
+                                                                    className="cursor-pointer text-sm text-primary hover:underline"
+                                                                >
+                                                                    Overview
+                                                                </button>
+                                                                <Link
+                                                                    href={
+                                                                        ScanController.show(
+                                                                            scan.id,
+                                                                        ).url
+                                                                    }
+                                                                    className="cursor-pointer text-sm text-primary hover:underline"
+                                                                >
+                                                                    View
+                                                                </Link>
+                                                                {scan.canDelete &&
+                                                                    scan.status !==
+                                                                        'pending' &&
+                                                                    scan.status !==
+                                                                        'running' && (
+                                                                        <button
+                                                                            onClick={() =>
+                                                                                deleteScan(
+                                                                                    scan,
+                                                                                )
+                                                                            }
+                                                                            className="cursor-pointer text-muted-foreground hover:text-destructive"
+                                                                            aria-label="Delete Scan"
+                                                                        >
+                                                                            <Trash2 className="h-4 w-4" />
+                                                                        </button>
+                                                                    )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
                                     </div>
                                 </AccordionContent>
                             </AccordionItem>
@@ -642,8 +773,16 @@ export default function Index({
             </div>
 
             {/* Overview Dialog */}
-            <Dialog open={overview.open} onOpenChange={(open) => { if (!open) setOverview({ open: false }); }}>
-                <DialogContent className="max-w-2xl sm:max-w-2xl" onCloseAutoFocus={restoreFocus}>
+            <Dialog
+                open={overview.open}
+                onOpenChange={(open) => {
+                    if (!open) setOverview({ open: false });
+                }}
+            >
+                <DialogContent
+                    className="max-w-2xl sm:max-w-2xl"
+                    onCloseAutoFocus={restoreFocus}
+                >
                     <DialogHeader>
                         <DialogTitle>
                             Overview — {overview.open ? overview.scanName : ''}
@@ -660,65 +799,128 @@ export default function Index({
                         <div className="flex flex-col gap-6">
                             {/* Lighthouse Averages */}
                             <div>
-                                <h3 className="mb-3 text-sm font-semibold">Lighthouse Averages</h3>
+                                <h3 className="mb-3 text-sm font-semibold">
+                                    Lighthouse Averages
+                                </h3>
                                 {overview.lighthouseAverages ? (
                                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                                        <OverviewBarCard label="Performance" score={overview.lighthouseAverages.performance} />
-                                        <OverviewBarCard label="Accessibility" score={overview.lighthouseAverages.accessibility} />
-                                        <OverviewBarCard label="Best Practices" score={overview.lighthouseAverages.best_practices} />
-                                        <OverviewBarCard label="SEO" score={overview.lighthouseAverages.seo} />
+                                        <OverviewBarCard
+                                            label="Performance"
+                                            score={
+                                                overview.lighthouseAverages
+                                                    .performance
+                                            }
+                                        />
+                                        <OverviewBarCard
+                                            label="Accessibility"
+                                            score={
+                                                overview.lighthouseAverages
+                                                    .accessibility
+                                            }
+                                        />
+                                        <OverviewBarCard
+                                            label="Best Practices"
+                                            score={
+                                                overview.lighthouseAverages
+                                                    .best_practices
+                                            }
+                                        />
+                                        <OverviewBarCard
+                                            label="SEO"
+                                            score={
+                                                overview.lighthouseAverages.seo
+                                            }
+                                        />
                                     </div>
                                 ) : (
-                                    <p className="text-sm ">No Lighthouse data available.</p>
+                                    <p className="text-sm">
+                                        No Lighthouse data available.
+                                    </p>
                                 )}
                             </div>
 
                             {/* WCAG Violations by Severity */}
                             <div>
-                                <h3 className="mb-3 text-sm font-semibold">WCAG Violations by Severity</h3>
+                                <h3 className="mb-3 text-sm font-semibold">
+                                    WCAG Violations by Severity
+                                </h3>
                                 {overview.severityBreakdown.length > 0 ? (
                                     <div className="space-y-2">
-                                        {overview.severityBreakdown.map((row) => {
-                                            const total = overview.severityBreakdown.reduce((s, r) => s + r.count, 0);
-                                            const pct = total > 0 ? Math.round((row.count / total) * 100) : 0;
-                                            return (
-                                                <div key={row.severity}>
-                                                    <div className="mb-1 flex justify-between text-xs">
-                                                        <span className="capitalize">{row.severity}</span>
-                                                        <span className="tabular-nums text-muted-foreground">
-                                                            {row.count} ({pct}%)
-                                                        </span>
+                                        {overview.severityBreakdown.map(
+                                            (row) => {
+                                                const total =
+                                                    overview.severityBreakdown.reduce(
+                                                        (s, r) => s + r.count,
+                                                        0,
+                                                    );
+                                                const pct =
+                                                    total > 0
+                                                        ? Math.round(
+                                                              (row.count /
+                                                                  total) *
+                                                                  100,
+                                                          )
+                                                        : 0;
+                                                return (
+                                                    <div key={row.severity}>
+                                                        <div className="mb-1 flex justify-between text-xs">
+                                                            <span className="capitalize">
+                                                                {row.severity}
+                                                            </span>
+                                                            <span className="text-muted-foreground tabular-nums">
+                                                                {row.count} (
+                                                                {pct}%)
+                                                            </span>
+                                                        </div>
+                                                        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                                                            <div
+                                                                className={`h-2 rounded-full ${SEVERITY_COLOURS[row.severity]}`}
+                                                                style={{
+                                                                    width: `${pct}%`,
+                                                                }}
+                                                            />
+                                                        </div>
                                                     </div>
-                                                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                                                        <div
-                                                            className={`h-2 rounded-full ${SEVERITY_COLOURS[row.severity]}`}
-                                                            style={{ width: `${pct}%` }}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
+                                                );
+                                            },
+                                        )}
                                     </div>
                                 ) : (
-                                    <p className="text-sm ">No violation data available.</p>
+                                    <p className="text-sm">
+                                        No violation data available.
+                                    </p>
                                 )}
                             </div>
 
                             {/* PDF & Screen Reader Stats */}
                             <div>
-                                <h3 className="mb-3 text-sm font-semibold">Additional checks</h3>
+                                <h3 className="mb-3 text-sm font-semibold">
+                                    Additional checks
+                                </h3>
                                 <div className="grid grid-cols-3 gap-3">
                                     <div className="rounded border bg-card p-4">
-                                        <p className="text-xs text-muted-foreground">PDFs found</p>
-                                        <p className="mt-1 text-2xl font-semibold tabular-nums">{overview.pdfStats.total}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            PDFs found
+                                        </p>
+                                        <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                            {overview.pdfStats.total}
+                                        </p>
                                     </div>
                                     <div className="rounded border bg-card p-4">
-                                        <p className="text-xs text-muted-foreground">PDF violations</p>
-                                        <p className="mt-1 text-2xl font-semibold tabular-nums">{overview.pdfStats.violations}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            PDF violations
+                                        </p>
+                                        <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                            {overview.pdfStats.violations}
+                                        </p>
                                     </div>
                                     <div className="rounded border bg-card p-4">
-                                        <p className="text-xs text-muted-foreground">Screen reader violations</p>
-                                        <p className="mt-1 text-2xl font-semibold tabular-nums">{overview.screenReaderViolations}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            Screen reader violations
+                                        </p>
+                                        <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                            {overview.screenReaderViolations}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
@@ -728,17 +930,33 @@ export default function Index({
             </Dialog>
 
             {/* Schedule scan dialog */}
-            <Dialog open={scheduleOpen} onOpenChange={(open) => { if (!open) setScheduleOpen(false); }}>
-                <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto" onCloseAutoFocus={restoreFocus}>
+            <Dialog
+                open={scheduleOpen}
+                onOpenChange={(open) => {
+                    if (!open) setScheduleOpen(false);
+                }}
+            >
+                <DialogContent
+                    className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto"
+                    onCloseAutoFocus={restoreFocus}
+                >
                     <DialogHeader>
                         <DialogTitle>Schedule a scan</DialogTitle>
                     </DialogHeader>
 
-                    <p role="status" className="text-sm">{scheduleSaved ? 'Schedule saved successfully.' : ''}</p>
+                    <p role="status" className="text-sm">
+                        {scheduleSaved ? 'Schedule saved successfully.' : ''}
+                    </p>
                     {scheduleSaved ? (
                         <div className="flex flex-col gap-4 pt-1">
                             <div className="flex justify-end">
-                                <Button variant="outline" className="cursor-pointer" onClick={() => setScheduleOpen(false)}>Close</Button>
+                                <Button
+                                    variant="outline"
+                                    className="cursor-pointer"
+                                    onClick={() => setScheduleOpen(false)}
+                                >
+                                    Close
+                                </Button>
                             </div>
                         </div>
                     ) : (
@@ -754,25 +972,39 @@ export default function Index({
     );
 }
 
-function OverviewBarCard({ label, score }: { label: string; score: number | null }) {
+function OverviewBarCard({
+    label,
+    score,
+}: {
+    label: string;
+    score: number | null;
+}) {
     const pct = score !== null ? Math.max(0, Math.min(100, score)) : 0;
 
     const barColour =
-        score === null ? 'bg-slate-300' :
-        score >= 90 ? 'bg-green-500' :
-        score >= 50 ? 'bg-orange-500' :
-        'bg-red-500';
+        score === null
+            ? 'bg-slate-300'
+            : score >= 90
+              ? 'bg-green-500'
+              : score >= 50
+                ? 'bg-orange-500'
+                : 'bg-red-500';
 
     const textColour =
-        score === null ? 'text-muted-foreground' :
-        score >= 90 ? 'text-green-600' :
-        score >= 50 ? 'text-orange-500' :
-        'text-red-600';
+        score === null
+            ? 'text-muted-foreground'
+            : score >= 90
+              ? 'text-green-600'
+              : score >= 50
+                ? 'text-orange-500'
+                : 'text-red-600';
 
     return (
-        <div className="rounded border bg-card p-4 flex flex-col gap-2">
+        <div className="flex flex-col gap-2 rounded border bg-card p-4">
             <p className="text-xs text-muted-foreground">{label}</p>
-            <p className={`text-2xl font-bold tabular-nums leading-none ${textColour}`}>
+            <p
+                className={`text-2xl leading-none font-bold tabular-nums ${textColour}`}
+            >
                 {score ?? '—'}
             </p>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">

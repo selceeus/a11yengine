@@ -43,7 +43,6 @@
         background-color: var(--primary-foreground);
     }
 
-    [data-slot="card"] {
-
+    [data-slot='card'] {
     }
 }

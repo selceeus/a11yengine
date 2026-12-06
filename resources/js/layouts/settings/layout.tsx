@@ -71,7 +71,14 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                     'bg-muted': isCurrentUrl(item.href),
                                 })}
                             >
-                                <Link href={item.href} aria-current={isCurrentUrl(item.href) ? 'page' : undefined}>
+                                <Link
+                                    href={item.href}
+                                    aria-current={
+                                        isCurrentUrl(item.href)
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                >
                                     {item.icon && (
                                         <item.icon className="h-4 w-4" />
                                     )}
@@ -85,9 +92,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 <Separator className="my-6 lg:hidden" />
 
                 <div className="flex-1">
-                    <section className="space-y-12 rounded">
-                        {children}
-                    </section>
+                    <section className="space-y-12 rounded">{children}</section>
                 </div>
             </div>
         </div>

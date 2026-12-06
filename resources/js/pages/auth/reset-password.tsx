@@ -38,7 +38,9 @@ export default function ResetPassword({ token, email }: Props) {
                                 className="mt-1 block w-full"
                                 readOnly
                                 aria-invalid={!!errors.email}
-                                aria-describedby={errors.email ? 'email-error' : undefined}
+                                aria-describedby={
+                                    errors.email ? 'email-error' : undefined
+                                }
                             />
                             <InputError
                                 id="email-error"
@@ -58,10 +60,17 @@ export default function ResetPassword({ token, email }: Props) {
                                 autoFocus
                                 required
                                 aria-invalid={!!errors.password}
-                                aria-describedby={errors.password ? 'password-error' : undefined}
+                                aria-describedby={
+                                    errors.password
+                                        ? 'password-error'
+                                        : undefined
+                                }
                                 placeholder="Password"
                             />
-                            <InputError id="password-error" message={errors.password} />
+                            <InputError
+                                id="password-error"
+                                message={errors.password}
+                            />
                         </div>
 
                         <div className="grid gap-2">
@@ -77,7 +86,11 @@ export default function ResetPassword({ token, email }: Props) {
                                 placeholder="Confirm password"
                                 required
                                 aria-invalid={!!errors.password_confirmation}
-                                aria-describedby={errors.password_confirmation ? 'password-confirmation-error' : undefined}
+                                aria-describedby={
+                                    errors.password_confirmation
+                                        ? 'password-confirmation-error'
+                                        : undefined
+                                }
                             />
                             <InputError
                                 id="password-confirmation-error"

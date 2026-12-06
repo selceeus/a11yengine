@@ -33,7 +33,9 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Details', href: '#' },
 ];
 
-function severityVariant(sev: string): 'default' | 'secondary' | 'destructive' | 'outline' {
+function severityVariant(
+    sev: string,
+): 'default' | 'secondary' | 'destructive' | 'outline' {
     switch (sev.toLowerCase()) {
         case 'critical':
             return 'destructive';
@@ -59,33 +61,52 @@ export default function Show({ advisory }: PageProps) {
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4 print:hidden">
                     <div className="flex items-center gap-3">
-                        <Link href="/risk-advisory" className="text-muted-foreground hover:text-foreground">
+                        <Link
+                            href="/risk-advisory"
+                            className="text-muted-foreground hover:text-foreground"
+                        >
                             <ArrowLeft className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="mb-4 text-2xl font-bold">Risk Advisory — {propertyName}</h1>
-                            <p className="text-sm ">
+                            <h1 className="mb-4 text-2xl font-bold">
+                                Risk Advisory — {propertyName}
+                            </h1>
+                            <p className="text-sm">
                                 {advisory.property?.base_url}
                                 {advisory.generated_at && (
-                                    <> &middot; Generated {new Date(advisory.generated_at).toLocaleDateString()}</>
+                                    <>
+                                        {' '}
+                                        &middot; Generated{' '}
+                                        {new Date(
+                                            advisory.generated_at,
+                                        ).toLocaleDateString()}
+                                    </>
                                 )}
                             </p>
                         </div>
                     </div>
 
                     <div className="flex items-center gap-2">
-                        <Button size="sm" variant="outline" onClick={() => window.print()}>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => window.print()}
+                        >
                             <Printer className="mr-1.5 h-4 w-4" />
                             Print
                         </Button>
                         <Button size="sm" variant="outline" asChild>
-                            <a href={`/risk-advisory/${advisory.id}/export/csv`}>
+                            <a
+                                href={`/risk-advisory/${advisory.id}/export/csv`}
+                            >
                                 <Download className="mr-1.5 h-4 w-4" />
                                 CSV
                             </a>
                         </Button>
                         <Button size="sm" variant="outline" asChild>
-                            <a href={`/risk-advisory/${advisory.id}/export/json`}>
+                            <a
+                                href={`/risk-advisory/${advisory.id}/export/json`}
+                            >
                                 <Download className="mr-1.5 h-4 w-4" />
                                 JSON
                             </a>
@@ -95,18 +116,29 @@ export default function Show({ advisory }: PageProps) {
 
                 {/* Print header */}
                 <div className="hidden print:block">
-                    <h1 className="mb-4 text-2xl font-bold">Risk Advisory — {propertyName}</h1>
+                    <h1 className="mb-4 text-2xl font-bold">
+                        Risk Advisory — {propertyName}
+                    </h1>
                     {advisory.generated_at && (
-                        <p className="text-sm ">Generated: {new Date(advisory.generated_at).toLocaleDateString()}</p>
+                        <p className="text-sm">
+                            Generated:{' '}
+                            {new Date(
+                                advisory.generated_at,
+                            ).toLocaleDateString()}
+                        </p>
                     )}
                 </div>
 
                 {/* Status */}
                 {advisory.status === 'failed' && (
                     <div className="rounded border border-destructive/40 bg-destructive/5 p-4">
-                        <p className="text-sm font-medium text-destructive">Advisory generation failed.</p>
+                        <p className="text-sm font-medium text-destructive">
+                            Advisory generation failed.
+                        </p>
                         {advisory.error_message && (
-                            <p className="mt-1 text-xs text-muted-foreground">{advisory.error_message}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                {advisory.error_message}
+                            </p>
                         )}
                     </div>
                 )}
@@ -114,16 +146,28 @@ export default function Show({ advisory }: PageProps) {
                 {/* Summary stats */}
                 <div className="grid gap-4 sm:grid-cols-3 print:grid-cols-3">
                     <div className="rounded border bg-card p-4">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Recommendations</p>
-                        <p className="mt-1 text-2xl font-bold tabular-nums">{advisory.total_recommendations ?? 0}</p>
+                        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            Recommendations
+                        </p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">
+                            {advisory.total_recommendations ?? 0}
+                        </p>
                     </div>
                     <div className="rounded border bg-card p-4">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Issues Analyzed</p>
-                        <p className="mt-1 text-2xl font-bold tabular-nums">{advisory.issues_analyzed ?? 0}</p>
+                        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            Issues Analyzed
+                        </p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">
+                            {advisory.issues_analyzed ?? 0}
+                        </p>
                     </div>
                     <div className="rounded border bg-card p-4">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Priorities</p>
-                        <p className="mt-1 text-2xl font-bold tabular-nums">{advisory.priorities.length}</p>
+                        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            Priorities
+                        </p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">
+                            {advisory.priorities.length}
+                        </p>
                     </div>
                 </div>
 
@@ -131,32 +175,64 @@ export default function Show({ advisory }: PageProps) {
                 {advisory.priorities.length > 0 && (
                     <div className="rounded border">
                         <div className="border-b bg-muted/30 px-4 py-3">
-                            <h2 className="mb-4 text-sm">Prioritized Recommendations</h2>
+                            <h2 className="mb-4 text-sm">
+                                Prioritized Recommendations
+                            </h2>
                         </div>
-                        <table className="w-full text-sm data-table">
+                        <table className="data-table w-full text-sm">
                             <thead className="border-b bg-muted/50">
                                 <tr className="text-xs text-muted-foreground">
-                                    <th className="px-4 py-3 text-left font-medium w-14">Rank</th>
-                                    <th className="px-4 py-3 text-left font-medium">Rule Key</th>
-                                    <th className="px-4 py-3 text-left font-medium w-24">Severity</th>
-                                    <th className="px-4 py-3 text-right font-medium w-20">Risk Score</th>
-                                    <th className="px-4 py-3 text-left font-medium">Rationale</th>
-                                    <th className="px-4 py-3 text-left font-medium">Recommended Action</th>
+                                    <th className="w-14 px-4 py-3 text-left font-medium">
+                                        Rank
+                                    </th>
+                                    <th className="px-4 py-3 text-left font-medium">
+                                        Rule Key
+                                    </th>
+                                    <th className="w-24 px-4 py-3 text-left font-medium">
+                                        Severity
+                                    </th>
+                                    <th className="w-20 px-4 py-3 text-right font-medium">
+                                        Risk Score
+                                    </th>
+                                    <th className="px-4 py-3 text-left font-medium">
+                                        Rationale
+                                    </th>
+                                    <th className="px-4 py-3 text-left font-medium">
+                                        Recommended Action
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
                                 {advisory.priorities.map((p) => (
-                                    <tr key={p.rank} className="transition-colors hover:bg-muted/30">
-                                        <td className="px-4 py-3 tabular-nums font-medium">{p.rank}</td>
-                                        <td className="px-4 py-3 font-mono text-xs">{p.rule_key}</td>
+                                    <tr
+                                        key={p.rank}
+                                        className="transition-colors hover:bg-muted/30"
+                                    >
+                                        <td className="px-4 py-3 font-medium tabular-nums">
+                                            {p.rank}
+                                        </td>
+                                        <td className="px-4 py-3 font-mono text-xs">
+                                            {p.rule_key}
+                                        </td>
                                         <td className="px-4 py-3">
-                                            <Badge variant={severityVariant(p.severity)} className="capitalize">
+                                            <Badge
+                                                variant={severityVariant(
+                                                    p.severity,
+                                                )}
+                                                className="capitalize"
+                                            >
                                                 {p.severity}
                                             </Badge>
                                         </td>
-                                        <td className="px-4 py-3 text-right tabular-nums">{p.risk_reduction_score}</td>
-                                        <td className="px-4 py-3 text-muted-foreground text-xs">{p.rationale}</td>
-                                        <td className="px-4 py-3 text-xs">{p.recommended_action}</td>
+                                        <td className="px-4 py-3 text-right tabular-nums">
+                                            {p.risk_reduction_score}
+                                        </td>
+                                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                                            {p.rationale}
+                                        </td>
+                                        <td className="px-4 py-3 text-xs">
+                                            {p.recommended_action}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -164,11 +240,14 @@ export default function Show({ advisory }: PageProps) {
                     </div>
                 )}
 
-                {advisory.priorities.length === 0 && advisory.status === 'completed' && (
-                    <div className="rounded border p-8 text-center">
-                        <p className="text-sm ">No priorities generated for this advisory.</p>
-                    </div>
-                )}
+                {advisory.priorities.length === 0 &&
+                    advisory.status === 'completed' && (
+                        <div className="rounded border p-8 text-center">
+                            <p className="text-sm">
+                                No priorities generated for this advisory.
+                            </p>
+                        </div>
+                    )}
             </div>
         </AppLayout>
     );

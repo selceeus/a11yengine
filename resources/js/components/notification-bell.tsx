@@ -59,7 +59,10 @@ function notificationDescription(n: Notification): string {
         return `${n.data.total_violations ?? 0} violations found`;
     }
     if (n.type.includes('ScanFailed')) {
-        return n.data.error_message as string ?? 'An error occurred during the scan.';
+        return (
+            (n.data.error_message as string) ??
+            'An error occurred during the scan.'
+        );
     }
     if (n.type.includes('IssueAssigned')) {
         return `${n.data.severity ?? ''} severity — assigned by ${n.data.assigner_name ?? 'someone'}`;
@@ -71,7 +74,9 @@ function notificationDescription(n: Notification): string {
 }
 
 function timeAgo(dateString: string): string {
-    const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
+    const seconds = Math.floor(
+        (Date.now() - new Date(dateString).getTime()) / 1000,
+    );
     if (seconds < 60) return 'just now';
     const minutes = Math.floor(seconds / 60);
     if (minutes < 60) return `${minutes}m ago`;
@@ -90,7 +95,10 @@ export function NotificationBell() {
     const fetchNotifications = useCallback(async () => {
         try {
             const res = await fetch('/api/notifications', {
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
             });
             if (!res.ok) return;
             const data: PaginatedResponse = await res.json();
@@ -117,18 +125,41 @@ export function NotificationBell() {
     const markAsRead = async (id: string) => {
         await fetch(`/api/notifications/${id}/read`, {
             method: 'PATCH',
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN':
+                    document.querySelector<HTMLMetaElement>(
+                        'meta[name="csrf-token"]',
+                    )?.content ?? '',
+            },
         });
-        setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read_at: new Date().toISOString() } : n)));
+        setNotifications((prev) =>
+            prev.map((n) =>
+                n.id === id ? { ...n, read_at: new Date().toISOString() } : n,
+            ),
+        );
         setUnreadCount((c) => Math.max(0, c - 1));
     };
 
     const markAllAsRead = async () => {
         await fetch('/api/notifications/read-all', {
             method: 'POST',
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN':
+                    document.querySelector<HTMLMetaElement>(
+                        'meta[name="csrf-token"]',
+                    )?.content ?? '',
+            },
         });
-        setNotifications((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })));
+        setNotifications((prev) =>
+            prev.map((n) => ({
+                ...n,
+                read_at: n.read_at ?? new Date().toISOString(),
+            })),
+        );
         setUnreadCount(0);
     };
 
@@ -162,7 +193,9 @@ export function NotificationBell() {
                 </div>
                 <DropdownMenuSeparator />
                 {notifications.length === 0 ? (
-                    <div className="px-2 py-4 text-center text-sm text-muted-foreground">No notifications</div>
+                    <div className="px-2 py-4 text-center text-sm text-muted-foreground">
+                        No notifications
+                    </div>
                 ) : (
                     notifications.map((n) => (
                         <DropdownMenuItem
@@ -173,13 +206,21 @@ export function NotificationBell() {
                             }}
                         >
                             <div className="flex-1 space-y-0.5">
-                                <p className={`text-sm leading-tight ${!n.read_at ? 'font-semibold' : ''}`}>
+                                <p
+                                    className={`text-sm leading-tight ${!n.read_at ? 'font-semibold' : ''}`}
+                                >
                                     {notificationTitle(n)}
                                 </p>
-                                <p className="text-xs text-muted-foreground">{notificationDescription(n)}</p>
-                                <p className="text-xs text-muted-foreground">{timeAgo(n.created_at)}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {notificationDescription(n)}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {timeAgo(n.created_at)}
+                                </p>
                             </div>
-                            {!n.read_at && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />}
+                            {!n.read_at && (
+                                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                            )}
                         </DropdownMenuItem>
                     ))
                 )}

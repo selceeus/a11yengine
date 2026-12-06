@@ -1,6 +1,9 @@
 import { Head, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ShareLinkManager, type ShareLinkSummary } from '@/components/share-link-manager';
+import {
+    ShareLinkManager,
+    type ShareLinkSummary,
+} from '@/components/share-link-manager';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';

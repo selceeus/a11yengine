@@ -28,7 +28,10 @@ export type AuditScoreTrendChartProps = {
     window?: 7 | 30 | 90;
 };
 
-export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }: AuditScoreTrendChartProps) {
+export function AuditScoreTrendChart({
+    propertyId,
+    window: initialWindow = 30,
+}: AuditScoreTrendChartProps) {
     const [days, setDays] = useState<7 | 30 | 90>(initialWindow);
     const [data, setData] = useState<TrendData | null>(null);
     const [loading, setLoading] = useState(true);
@@ -68,20 +71,28 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
         .filter((d) => d.overall_score !== null)
         .map((d) => ({ ...d, score: d.overall_score as number }));
 
-    const hasEnoughData = parsed.length >= 2 || (data?.all_time && parsed.length === 1);
-    const chartCaption = data?.all_time ? 'Audit scores — all available history' : `Audit scores in the last ${days} days`;
+    const hasEnoughData =
+        parsed.length >= 2 || (data?.all_time && parsed.length === 1);
+    const chartCaption = data?.all_time
+        ? 'Audit scores — all available history'
+        : `Audit scores in the last ${days} days`;
 
     const chartData = {
         labels: parsed.map((p) =>
             new Date(p.generated_at).toLocaleDateString(undefined, {
-                month: 'short', day: 'numeric', ...(data?.all_time && { year: 'numeric' }),
+                month: 'short',
+                day: 'numeric',
+                ...(data?.all_time && { year: 'numeric' }),
             }),
         ),
         datasets: [
             {
                 label: 'Score',
                 data: data?.all_time
-                    ? parsed.map((p) => ({ x: new Date(p.generated_at).getTime(), y: p.score }))
+                    ? parsed.map((p) => ({
+                          x: new Date(p.generated_at).getTime(),
+                          y: p.score,
+                      }))
                     : parsed.map((p) => p.score),
                 borderColor: '#7c3aed',
                 backgroundColor: 'rgba(124,58,237,0.1)',
@@ -106,7 +117,9 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
                     title: (items) => parsed[items[0].dataIndex]?.title ?? '',
                     label: (item) => `Score: ${item.parsed.y}/100`,
                     afterLabel: (item) =>
-                        new Date(parsed[item.dataIndex].generated_at).toLocaleDateString(undefined, {
+                        new Date(
+                            parsed[item.dataIndex].generated_at,
+                        ).toLocaleDateString(undefined, {
                             month: 'short',
                             day: 'numeric',
                             year: 'numeric',
@@ -116,7 +129,13 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
         },
         scales: {
             x: {
-                ...(data?.all_time && parsed.length > 0 && historyDateScale(parsed.map((point) => new Date(point.generated_at).getTime()))),
+                ...(data?.all_time &&
+                    parsed.length > 0 &&
+                    historyDateScale(
+                        parsed.map((point) =>
+                            new Date(point.generated_at).getTime(),
+                        ),
+                    )),
                 grid: { display: false },
             },
             y: {
@@ -149,10 +168,15 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
             </div>
 
             {data?.all_time && (
-                <p className="text-sm">No audits in the last {days} days. Showing all available history.</p>
+                <p className="text-sm">
+                    No audits in the last {days} days. Showing all available
+                    history.
+                </p>
             )}
             {!hasEnoughData ? (
-                <p className="py-10 text-center text-sm text-muted-foreground">Not enough audit history to show a trend.</p>
+                <p className="py-10 text-center text-sm text-muted-foreground">
+                    Not enough audit history to show a trend.
+                </p>
             ) : (
                 <>
                     <Line
@@ -162,26 +186,42 @@ export function AuditScoreTrendChart({ propertyId, window: initialWindow = 30 }:
                         role="img"
                     />
                     <p className="mt-1 text-right text-xs text-muted-foreground">
-                        {data?.audit_count ?? 0} audit{(data?.audit_count ?? 0) !== 1 ? 's' : ''}{!data?.all_time && ` in the last ${days} days`}
+                        {data?.audit_count ?? 0} audit
+                        {(data?.audit_count ?? 0) !== 1 ? 's' : ''}
+                        {!data?.all_time && ` in the last ${days} days`}
                     </p>
                 </>
             )}
             {parsed.length > 0 && (
                 <table className="mt-4 w-full text-sm">
-                    <caption className="text-left font-medium">{chartCaption}</caption>
+                    <caption className="text-left font-medium">
+                        {chartCaption}
+                    </caption>
                     <thead>
                         <tr>
-                            <th scope="col" className="text-left">Audit</th>
-                            <th scope="col" className="text-left">Date</th>
-                            <th scope="col" className="text-right">Score</th>
+                            <th scope="col" className="text-left">
+                                Audit
+                            </th>
+                            <th scope="col" className="text-left">
+                                Date
+                            </th>
+                            <th scope="col" className="text-right">
+                                Score
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         {parsed.map((point) => (
                             <tr key={point.id}>
                                 <td>{point.title}</td>
-                                <td>{new Date(point.generated_at).toLocaleDateString()}</td>
-                                <td className="text-right">{point.score}/100</td>
+                                <td>
+                                    {new Date(
+                                        point.generated_at,
+                                    ).toLocaleDateString()}
+                                </td>
+                                <td className="text-right">
+                                    {point.score}/100
+                                </td>
                             </tr>
                         ))}
                     </tbody>

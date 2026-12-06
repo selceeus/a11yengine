@@ -15,10 +15,7 @@ type Props = {
     canResetPassword: boolean;
 };
 
-export default function Login({
-    status,
-    canResetPassword,
-}: Props) {
+export default function Login({ status, canResetPassword }: Props) {
     return (
         <AuthLayout
             title="Log in to a11yengine"
@@ -46,11 +43,16 @@ export default function Login({
                                     required
                                     autoFocus
                                     aria-invalid={!!errors.email}
-                                    aria-describedby={errors.email ? 'email-error' : undefined}
+                                    aria-describedby={
+                                        errors.email ? 'email-error' : undefined
+                                    }
                                     autoComplete="email"
                                     placeholder="email@example.com"
                                 />
-                                <InputError id="email-error" message={errors.email} />
+                                <InputError
+                                    id="email-error"
+                                    message={errors.email}
+                                />
                             </div>
 
                             <div className="grid gap-2">
@@ -71,18 +73,22 @@ export default function Login({
                                     name="password"
                                     required
                                     aria-invalid={!!errors.password}
-                                    aria-describedby={errors.password ? 'password-error' : undefined}
+                                    aria-describedby={
+                                        errors.password
+                                            ? 'password-error'
+                                            : undefined
+                                    }
                                     autoComplete="current-password"
                                     placeholder="Password"
                                 />
-                                <InputError id="password-error" message={errors.password} />
+                                <InputError
+                                    id="password-error"
+                                    message={errors.password}
+                                />
                             </div>
 
                             <div className="flex items-center space-x-3">
-                                <Checkbox
-                                    id="remember"
-                                    name="remember"
-                                />
+                                <Checkbox id="remember" name="remember" />
                                 <Label htmlFor="remember">Remember me</Label>
                             </div>
 

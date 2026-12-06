@@ -1,7 +1,14 @@
 import { Head, Link } from '@inertiajs/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -45,9 +52,12 @@ export default function Soc2Evidence({
 
             <div className="space-y-6 p-6">
                 <div>
-                    <h1 className="mb-4 text-2xl font-bold">SOC2 Evidence Package</h1>
-                    <p className="text-muted-foreground mt-1 text-sm">
-                        Download audit evidence for SOC2 CC6/CC7/CC8 controls. Share these exports with your auditor.
+                    <h1 className="mb-4 text-2xl font-bold">
+                        SOC2 Evidence Package
+                    </h1>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Download audit evidence for SOC2 CC6/CC7/CC8 controls.
+                        Share these exports with your auditor.
                     </p>
                 </div>
 
@@ -58,7 +68,9 @@ export default function Soc2Evidence({
                             <CardDescription>Team Members</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <p className="text-3xl font-bold">{stats.user_count}</p>
+                            <p className="text-3xl font-bold">
+                                {stats.user_count}
+                            </p>
                         </CardContent>
                     </Card>
                     <Card>
@@ -66,9 +78,12 @@ export default function Soc2Evidence({
                             <CardDescription>2FA Adoption</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <p className="text-3xl font-bold">{stats.two_factor_adoption_pct}%</p>
-                            <p className="text-muted-foreground text-xs">
-                                {stats.two_factor_count} of {stats.user_count} users
+                            <p className="text-3xl font-bold">
+                                {stats.two_factor_adoption_pct}%
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                {stats.two_factor_count} of {stats.user_count}{' '}
+                                users
                             </p>
                         </CardContent>
                     </Card>
@@ -77,24 +92,36 @@ export default function Soc2Evidence({
                             <CardDescription>API Keys</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <p className="text-3xl font-bold">{stats.active_api_key_count}</p>
-                            <p className="text-muted-foreground text-xs">active of {stats.api_key_count} total</p>
+                            <p className="text-3xl font-bold">
+                                {stats.active_api_key_count}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                active of {stats.api_key_count} total
+                            </p>
                         </CardContent>
                     </Card>
                     <Card>
                         <CardHeader className="pb-1">
-                            <CardDescription>Last Access Review</CardDescription>
+                            <CardDescription>
+                                Last Access Review
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
                             {lastReview ? (
                                 <>
-                                    <p className="text-lg font-semibold">{lastReview.period}</p>
-                                    <p className="text-muted-foreground text-xs">
-                                        {new Date(lastReview.completed_at).toLocaleDateString()}
+                                    <p className="text-lg font-semibold">
+                                        {lastReview.period}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {new Date(
+                                            lastReview.completed_at,
+                                        ).toLocaleDateString()}
                                     </p>
                                 </>
                             ) : (
-                                <p className="text-muted-foreground text-sm">None yet</p>
+                                <p className="text-sm text-muted-foreground">
+                                    None yet
+                                </p>
                             )}
                         </CardContent>
                     </Card>
@@ -103,15 +130,26 @@ export default function Soc2Evidence({
                 {pendingReview && (
                     <Card className="border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950">
                         <CardHeader>
-                            <CardTitle className="text-base">Access Review Due</CardTitle>
+                            <CardTitle className="text-base">
+                                Access Review Due
+                            </CardTitle>
                             <CardDescription>
-                                A SOC2 access review for <strong>{pendingReview.period}</strong> is pending. Due{' '}
-                                {new Date(pendingReview.due_at).toLocaleDateString()}.
+                                A SOC2 access review for{' '}
+                                <strong>{pendingReview.period}</strong> is
+                                pending. Due{' '}
+                                {new Date(
+                                    pendingReview.due_at,
+                                ).toLocaleDateString()}
+                                .
                             </CardDescription>
                         </CardHeader>
                         <CardFooter>
                             <Button asChild size="sm">
-                                <Link href={`/settings/access-reviews/${pendingReview.id}`}>Start Review</Link>
+                                <Link
+                                    href={`/settings/access-reviews/${pendingReview.id}`}
+                                >
+                                    Start Review
+                                </Link>
                             </Button>
                         </CardFooter>
                     </Card>

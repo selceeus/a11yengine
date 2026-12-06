@@ -36,7 +36,10 @@ const SEVERITY_LABELS: Record<Severity, string> = {
     low: 'Low',
 };
 
-export function IssueSeverityChart({ agencyId, organizationId }: IssueSeverityChartProps) {
+export function IssueSeverityChart({
+    agencyId,
+    organizationId,
+}: IssueSeverityChartProps) {
     const [data, setData] = useState<SummaryData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -74,7 +77,8 @@ export function IssueSeverityChart({ agencyId, organizationId }: IssueSeverityCh
 
     if (loading) return <Skeleton className="h-30 w-full rounded" />;
     if (error) return <p className="text-sm text-destructive">{error}</p>;
-    if (!data || data.total === 0) return <p className="text-sm ">No active issues found.</p>;
+    if (!data || data.total === 0)
+        return <p className="text-sm">No active issues found.</p>;
 
     const chartData = {
         labels: ['Issues'],
@@ -124,13 +128,22 @@ export function IssueSeverityChart({ agencyId, organizationId }: IssueSeverityCh
                             className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
                             style={{ backgroundColor: SEVERITY_COLORS[s] }}
                         />
-                        <span className="text-muted-foreground">{SEVERITY_LABELS[s]}</span>
-                        <span className="font-medium tabular-nums">{data[s]}</span>
-                        <span>({Math.round((data[s] / data.total) * 100)}%)</span>
+                        <span className="text-muted-foreground">
+                            {SEVERITY_LABELS[s]}
+                        </span>
+                        <span className="font-medium tabular-nums">
+                            {data[s]}
+                        </span>
+                        <span>
+                            ({Math.round((data[s] / data.total) * 100)}%)
+                        </span>
                     </div>
                 ))}
                 <div className="ml-auto text-xs text-muted-foreground">
-                    Total: <span className="font-medium tabular-nums">{data.total}</span>
+                    Total:{' '}
+                    <span className="font-medium tabular-nums">
+                        {data.total}
+                    </span>
                 </div>
             </div>
         </div>

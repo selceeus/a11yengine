@@ -5,7 +5,13 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 import { index, store, destroy } from '@/routes/notification-email-routes';
@@ -44,9 +50,12 @@ export default function NotificationEmailRoutes({ routes, categories }: Props) {
 
             <div className="space-y-6 p-6">
                 <div>
-                    <h1 className="mb-4 text-2xl font-bold">Notification Emails</h1>
-                    <p className="text-muted-foreground mt-1 text-sm">
-                        Route notifications to team inboxes or client addresses — independent of personal notification preferences.
+                    <h1 className="mb-4 text-2xl font-bold">
+                        Notification Emails
+                    </h1>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Route notifications to team inboxes or client addresses
+                        — independent of personal notification preferences.
                     </p>
                 </div>
 
@@ -58,7 +67,16 @@ export default function NotificationEmailRoutes({ routes, categories }: Props) {
     );
 }
 
-function CategoryCard({ category }: { category: { value: string; label: string; description: string; routes: EmailRoute[] } }) {
+function CategoryCard({
+    category,
+}: {
+    category: {
+        value: string;
+        label: string;
+        description: string;
+        routes: EmailRoute[];
+    };
+}) {
     const [open, setOpen] = useState(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -87,19 +105,31 @@ function CategoryCard({ category }: { category: { value: string; label: string; 
             <div className="flex items-start justify-between border-b px-5 py-4">
                 <div>
                     <h2 className="mb-4 text-sm">{category.label}</h2>
-                    <p className="text-muted-foreground mt-0.5 text-xs">{category.description}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                        {category.description}
+                    </p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setOpen(!open)}>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setOpen(!open)}
+                >
                     <Plus className="mr-1.5 h-3.5 w-3.5" />
                     Add email
                 </Button>
             </div>
 
             {open && (
-                <form onSubmit={submit} className="border-b bg-muted/30 px-5 py-4">
+                <form
+                    onSubmit={submit}
+                    className="border-b bg-muted/30 px-5 py-4"
+                >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                         <div className="flex-1 space-y-1">
-                            <Label htmlFor={`email-${category.value}`} className="text-xs">
+                            <Label
+                                htmlFor={`email-${category.value}`}
+                                className="text-xs"
+                            >
                                 Email address
                             </Label>
                             <Input
@@ -107,27 +137,50 @@ function CategoryCard({ category }: { category: { value: string; label: string; 
                                 type="email"
                                 placeholder="team@example.com"
                                 value={data.email}
-                                onChange={(e) => setData('email', e.target.value)}
+                                onChange={(e) =>
+                                    setData('email', e.target.value)
+                                }
                                 required
                             />
-                            {errors.email && <p className="text-destructive text-xs">{errors.email}</p>}
+                            {errors.email && (
+                                <p className="text-xs text-destructive">
+                                    {errors.email}
+                                </p>
+                            )}
                         </div>
                         <div className="w-full space-y-1 sm:w-40">
-                            <Label htmlFor={`label-${category.value}`} className="text-xs">
+                            <Label
+                                htmlFor={`label-${category.value}`}
+                                className="text-xs"
+                            >
                                 Label (optional)
                             </Label>
                             <Input
                                 id={`label-${category.value}`}
                                 placeholder="e.g. Dev team"
                                 value={data.label}
-                                onChange={(e) => setData('label', e.target.value)}
+                                onChange={(e) =>
+                                    setData('label', e.target.value)
+                                }
                             />
                         </div>
                         <div className="flex gap-2">
-                            <Button type="submit" size="sm" disabled={processing}>
+                            <Button
+                                type="submit"
+                                size="sm"
+                                disabled={processing}
+                            >
                                 Save
                             </Button>
-                            <Button type="button" size="sm" variant="ghost" onClick={() => { setOpen(false); reset('email', 'label'); }}>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                    setOpen(false);
+                                    reset('email', 'label');
+                                }}
+                            >
                                 Cancel
                             </Button>
                         </div>
@@ -136,9 +189,11 @@ function CategoryCard({ category }: { category: { value: string; label: string; 
             )}
 
             {category.routes.length === 0 ? (
-                <p className="text-muted-foreground px-5 py-4 text-sm">No email addresses configured.</p>
+                <p className="px-5 py-4 text-sm text-muted-foreground">
+                    No email addresses configured.
+                </p>
             ) : (
-                <table className="w-full text-sm data-table">
+                <table className="data-table w-full text-sm">
                     <thead className="sr-only">
                         <tr>
                             <th scope="col">Email address</th>
@@ -149,8 +204,12 @@ function CategoryCard({ category }: { category: { value: string; label: string; 
                     <tbody className="divide-y">
                         {category.routes.map((route) => (
                             <tr key={route.id} className="group">
-                                <td className="px-5 py-3 font-mono text-xs">{route.email}</td>
-                                <td className="text-muted-foreground px-5 py-3 text-xs">{route.label ?? '—'}</td>
+                                <td className="px-5 py-3 font-mono text-xs">
+                                    {route.email}
+                                </td>
+                                <td className="px-5 py-3 text-xs text-muted-foreground">
+                                    {route.label ?? '—'}
+                                </td>
                                 <td className="px-5 py-3 text-right">
                                     <Button
                                         size="icon"

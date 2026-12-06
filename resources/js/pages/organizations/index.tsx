@@ -17,9 +17,19 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Organizations', href: OrganizationController.index().url },
 ];
 
-export default function Index({ organizations, filters = {} }: { organizations: Organization[]; filters?: { search?: string } }) {
+export default function Index({
+    organizations,
+    filters = {},
+}: {
+    organizations: Organization[];
+    filters?: { search?: string };
+}) {
     function search(value: string) {
-        router.get(OrganizationController.index().url, value ? { search: value } : {}, { preserveState: true, replace: true });
+        router.get(
+            OrganizationController.index().url,
+            value ? { search: value } : {},
+            { preserveState: true, replace: true },
+        );
     }
 
     return (
@@ -30,7 +40,9 @@ export default function Index({ organizations, filters = {} }: { organizations: 
                 <div className="flex items-center justify-between">
                     <h1 className="mb-4 text-2xl font-bold">Organizations</h1>
                     <Button asChild>
-                        <Link href={OrganizationController.create().url}>Add organization</Link>
+                        <Link href={OrganizationController.create().url}>
+                            Add organization
+                        </Link>
                     </Button>
                 </div>
 
@@ -44,14 +56,24 @@ export default function Index({ organizations, filters = {} }: { organizations: 
                 />
 
                 <div className="rounded border">
-                    <table className="w-full text-sm data-table">
+                    <table className="data-table w-full text-sm">
                         <thead className="border-b bg-muted/50">
                             <tr className="text-xs text-muted-foreground">
-                                <th className="px-4 py-3 text-left font-medium">Name</th>
-                                <th className="px-4 py-3 text-left font-medium">Domain</th>
-                                <th className="px-4 py-3 text-left font-medium">Status</th>
-                                <th className="px-4 py-3 text-left font-medium">Properties</th>
-                                <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
+                                <th className="px-4 py-3 text-left font-medium">
+                                    Name
+                                </th>
+                                <th className="px-4 py-3 text-left font-medium">
+                                    Domain
+                                </th>
+                                <th className="px-4 py-3 text-left font-medium">
+                                    Status
+                                </th>
+                                <th className="px-4 py-3 text-left font-medium">
+                                    Properties
+                                </th>
+                                <th className="px-4 py-3">
+                                    <span className="sr-only">Actions</span>
+                                </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -63,7 +85,10 @@ export default function Index({ organizations, filters = {} }: { organizations: 
                                     >
                                         No organizations yet.{' '}
                                         <Link
-                                            href={OrganizationController.create().url}
+                                            href={
+                                                OrganizationController.create()
+                                                    .url
+                                            }
                                             className="text-primary hover:underline"
                                         >
                                             Add one
@@ -77,11 +102,13 @@ export default function Index({ organizations, filters = {} }: { organizations: 
                                         key={org.id}
                                         className="transition-colors hover:bg-muted/30"
                                     >
-                                        <td className="px-4 py-3 font-medium">{org.name}</td>
+                                        <td className="px-4 py-3 font-medium">
+                                            {org.name}
+                                        </td>
                                         <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                                             {org.domain ?? '—'}
                                         </td>
-                                        <td className="px-4 py-3 capitalize text-muted-foreground">
+                                        <td className="px-4 py-3 text-muted-foreground capitalize">
                                             {org.status}
                                         </td>
                                         <td className="px-4 py-3 text-muted-foreground">
@@ -89,7 +116,11 @@ export default function Index({ organizations, filters = {} }: { organizations: 
                                         </td>
                                         <td className="px-4 py-3 text-right">
                                             <Link
-                                                href={OrganizationController.show(org.id).url}
+                                                href={
+                                                    OrganizationController.show(
+                                                        org.id,
+                                                    ).url
+                                                }
                                                 className="text-sm text-primary hover:underline"
                                             >
                                                 View

@@ -25,6 +25,6 @@ export function useEchoPrivate(
             cleanups.forEach((fn) => fn());
             window.Echo.leave(`private-${channel}`);
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [channel]);
 }

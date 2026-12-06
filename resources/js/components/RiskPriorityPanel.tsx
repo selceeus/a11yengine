@@ -1,5 +1,13 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, RefreshCw, ShieldAlert, Sparkles, Zap } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    RefreshCw,
+    ShieldAlert,
+    Sparkles,
+    Zap,
+} from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,14 +41,29 @@ type AdvisoryReport = {
     error_message: string | null;
 };
 
-type SortKey = keyof Pick<PriorityItem, 'rank' | 'risk_reduction_score' | 'affected_pages' | 'severity' | 'ease_of_remediation'>;
+type SortKey = keyof Pick<
+    PriorityItem,
+    | 'rank'
+    | 'risk_reduction_score'
+    | 'affected_pages'
+    | 'severity'
+    | 'ease_of_remediation'
+>;
 type SortDir = 'asc' | 'desc';
 
 function getCsrfToken(): string {
-    return (document.head.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
+    return (
+        (
+            document.head.querySelector(
+                'meta[name="csrf-token"]',
+            ) as HTMLMetaElement | null
+        )?.content ?? ''
+    );
 }
 
-function severityVariant(s: string): 'default' | 'secondary' | 'destructive' | 'outline' {
+function severityVariant(
+    s: string,
+): 'default' | 'secondary' | 'destructive' | 'outline' {
     switch (s) {
         case 'critical':
             return 'destructive';
@@ -53,7 +76,9 @@ function severityVariant(s: string): 'default' | 'secondary' | 'destructive' | '
     }
 }
 
-function easeVariant(e: string): 'default' | 'secondary' | 'destructive' | 'outline' {
+function easeVariant(
+    e: string,
+): 'default' | 'secondary' | 'destructive' | 'outline' {
     switch (e) {
         case 'easy':
             return 'default';
@@ -81,7 +106,10 @@ function riskBarColor(score: number): string {
     return 'bg-green-500';
 }
 
-const SORT_ORDER: Record<'critical' | 'serious' | 'moderate' | 'minor', number> = {
+const SORT_ORDER: Record<
+    'critical' | 'serious' | 'moderate' | 'minor',
+    number
+> = {
     critical: 4,
     serious: 3,
     moderate: 2,
@@ -94,7 +122,11 @@ const EASE_ORDER: Record<'easy' | 'moderate' | 'complex', number> = {
     complex: 1,
 };
 
-function sortItems(items: PriorityItem[], key: SortKey, dir: SortDir): PriorityItem[] {
+function sortItems(
+    items: PriorityItem[],
+    key: SortKey,
+    dir: SortDir,
+): PriorityItem[] {
     return [...items].sort((a, b) => {
         let aVal: number;
         let bVal: number;
@@ -119,31 +151,42 @@ export type RiskPriorityPanelProps = {
     onPrioritiesChange?: (priorities: PriorityItem[]) => void;
 };
 
-export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriorityPanelProps) {
+export function RiskPriorityPanel({
+    propertyId,
+    onPrioritiesChange,
+}: RiskPriorityPanelProps) {
     const [report, setReport] = useState<AdvisoryReport | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [exportError, setExportError] = useState<string | null>(null);
     const [generating, setGenerating] = useState(false);
-    const [expandedRationale, setExpandedRationale] = useState<number | null>(null);
+    const [expandedRationale, setExpandedRationale] = useState<number | null>(
+        null,
+    );
     const [sortKey, setSortKey] = useState<SortKey>('rank');
     const [sortDir, setSortDir] = useState<SortDir>('asc');
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-    const isInProgress = report?.status === 'pending' || report?.status === 'processing';
+    const isInProgress =
+        report?.status === 'pending' || report?.status === 'processing';
     const hasResult = report?.status === 'completed';
     const hasFailed = report?.status === 'failed';
     const hasNoData = report !== null && report.status === null;
 
     useEffect(() => {
-        onPrioritiesChange?.(report?.status === 'completed' ? report.priorities : []);
+        onPrioritiesChange?.(
+            report?.status === 'completed' ? report.priorities : [],
+        );
     }, [onPrioritiesChange, report]);
 
     const fetchReport = useCallback(
         async (signal?: AbortSignal) => {
-            const res = await fetch(`/api/properties/${propertyId}/risk-advisory`, {
-                headers: { Accept: 'application/json' },
-                signal,
-            });
+            const res = await fetch(
+                `/api/properties/${propertyId}/risk-advisory`,
+                {
+                    headers: { Accept: 'application/json' },
+                    signal,
+                },
+            );
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json() as Promise<AdvisoryReport>;
         },
@@ -193,20 +236,25 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
         setLoadError(null);
 
         try {
-            const res = await fetch(`/api/properties/${propertyId}/risk-advisory/generate`, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
+            const res = await fetch(
+                `/api/properties/${propertyId}/risk-advisory/generate`,
+                {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': getCsrfToken(),
+                    },
                 },
-            });
+            );
 
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
             const pending = (await res.json()) as AdvisoryReport;
             setReport(pending);
         } catch {
-            setLoadError('Failed to start risk advisory generation. Please try again.');
+            setLoadError(
+                'Failed to start risk advisory generation. Please try again.',
+            );
         } finally {
             setGenerating(false);
         }
@@ -222,7 +270,10 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
     }
 
     function SortIcon({ col }: { col: SortKey }) {
-        if (col !== sortKey) return <ArrowUpDown className="ml-1 inline h-3 w-3 text-muted-foreground/50" />;
+        if (col !== sortKey)
+            return (
+                <ArrowUpDown className="ml-1 inline h-3 w-3 text-muted-foreground/50" />
+            );
         return sortDir === 'asc' ? (
             <ArrowUp className="ml-1 inline h-4 w-4 text-primary" />
         ) : (
@@ -230,36 +281,60 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
         );
     }
 
-    const sortedPriorities = hasResult ? sortItems(report.priorities, sortKey, sortDir) : [];
+    const sortedPriorities = hasResult
+        ? sortItems(report.priorities, sortKey, sortDir)
+        : [];
 
     function handleExport() {
         if (!report || !hasResult) return;
 
         setExportError(null);
         try {
-            downloadCsv([
-                ['Rank', 'Issue ID', 'Issue', 'Rule', 'Severity', 'Risk reduction', 'Ease', 'Impact', 'Compliance', 'Pages', 'Affected page URLs', 'Quick win', 'Rationale', 'Generated at', 'Recommendations', 'Issues analysed'],
-                ...sortedPriorities.map((item) => [
-                    item.rank,
-                    item.issue_id,
-                    item.title,
-                    item.rule_key,
-                    item.severity,
-                    item.risk_reduction_score,
-                    item.ease_of_remediation,
-                    item.user_impact,
-                    item.compliance_importance,
-                    item.affected_pages,
-                    item.affected_page_urls.join('\n'),
-                    item.quick_win ? 'Yes' : 'No',
-                    item.rationale,
-                    report.generated_at,
-                    report.total_recommendations,
-                    report.issues_analyzed,
-                ]),
-            ], `risk-advisory-property-${propertyId}-report-${report.id}.csv`);
+            downloadCsv(
+                [
+                    [
+                        'Rank',
+                        'Issue ID',
+                        'Issue',
+                        'Rule',
+                        'Severity',
+                        'Risk reduction',
+                        'Ease',
+                        'Impact',
+                        'Compliance',
+                        'Pages',
+                        'Affected page URLs',
+                        'Quick win',
+                        'Rationale',
+                        'Generated at',
+                        'Recommendations',
+                        'Issues analysed',
+                    ],
+                    ...sortedPriorities.map((item) => [
+                        item.rank,
+                        item.issue_id,
+                        item.title,
+                        item.rule_key,
+                        item.severity,
+                        item.risk_reduction_score,
+                        item.ease_of_remediation,
+                        item.user_impact,
+                        item.compliance_importance,
+                        item.affected_pages,
+                        item.affected_page_urls.join('\n'),
+                        item.quick_win ? 'Yes' : 'No',
+                        item.rationale,
+                        report.generated_at,
+                        report.total_recommendations,
+                        report.issues_analyzed,
+                    ]),
+                ],
+                `risk-advisory-property-${propertyId}-report-${report.id}.csv`,
+            );
         } catch {
-            setExportError('Could not export risk priorities. Please try again.');
+            setExportError(
+                'Could not export risk priorities. Please try again.',
+            );
         }
     }
 
@@ -270,7 +345,9 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
                     <h3 className="mb-4">Risk Priorities</h3>
                     {hasResult && report.generated_at && (
                         <p className="mb-4">
-                            {report.total_recommendations} recommendations &middot; {report.issues_analyzed} issues analysed &middot;{' '}
+                            {report.total_recommendations} recommendations
+                            &middot; {report.issues_analyzed} issues analysed
+                            &middot;{' '}
                             {new Date(report.generated_at).toLocaleDateString()}
                         </p>
                     )}
@@ -278,11 +355,22 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
 
                 <div className="flex flex-wrap gap-2">
                     {hasResult && report.priorities.length > 0 && (
-                        <Button type="button" size="sm" variant="outline" onClick={handleExport} disabled={generating}>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleExport}
+                            disabled={generating}
+                        >
                             Export Risk Priorities CSV
                         </Button>
                     )}
-                    <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generating || isInProgress}>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleGenerate}
+                        disabled={generating || isInProgress}
+                    >
                         {generating || isInProgress ? (
                             <Spinner className="mr-1.5 h-3.5 w-3.5" />
                         ) : hasResult ? (
@@ -296,13 +384,25 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
             </div>
 
             <p role="status" className="sr-only">
-                {generating || isInProgress ? 'Analysing and ranking your open issues.' : hasResult && report.priorities.length > 0 ? 'Risk priorities are ready to export.' : ''}
+                {generating || isInProgress
+                    ? 'Analysing and ranking your open issues.'
+                    : hasResult && report.priorities.length > 0
+                      ? 'Risk priorities are ready to export.'
+                      : ''}
             </p>
-            {loadError && <p className="text-sm text-destructive">{loadError}</p>}
-            {exportError && <p role="alert" className="text-sm text-destructive">{exportError}</p>}
+            {loadError && (
+                <p className="text-sm text-destructive">{loadError}</p>
+            )}
+            {exportError && (
+                <p role="alert" className="text-sm text-destructive">
+                    {exportError}
+                </p>
+            )}
 
             {hasFailed && (
-                <p className="text-sm text-destructive">Analysis failed: {report.error_message ?? 'Unknown error'}</p>
+                <p className="text-sm text-destructive">
+                    Analysis failed: {report.error_message ?? 'Unknown error'}
+                </p>
             )}
 
             {isInProgress && (
@@ -310,21 +410,24 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
                     {Array.from({ length: 5 }).map((_, i) => (
                         <Skeleton key={i} className="h-12 w-full" />
                     ))}
-                    <p className="animate-pulse text-xs text-muted-foreground">Analysing and ranking your open issues&hellip;</p>
+                    <p className="animate-pulse text-xs text-muted-foreground">
+                        Analysing and ranking your open issues&hellip;
+                    </p>
                 </div>
             )}
 
             {hasNoData && !loadError && (
                 <div className="flex flex-col items-center gap-2 py-8 text-center">
                     <ShieldAlert className="h-8 w-8 text-muted-foreground/50" />
-                    <p className="text-sm ">
-                        No risk advisory generated yet. Click &ldquo;Generate Priorities&rdquo; to start.
+                    <p className="text-sm">
+                        No risk advisory generated yet. Click &ldquo;Generate
+                        Priorities&rdquo; to start.
                     </p>
                 </div>
             )}
 
             {hasResult && report.priorities.length === 0 && (
-                <p className="text-sm ">No open issues found to prioritise.</p>
+                <p className="text-sm">No open issues found to prioritise.</p>
             )}
 
             {hasResult && report.priorities.length > 0 && (
@@ -334,38 +437,109 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
                             <tr className="text-muted-foreground">
                                 <th
                                     className="px-3 py-2.5 text-center font-medium"
-                                    aria-sort={sortKey === 'rank' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    aria-sort={
+                                        sortKey === 'rank'
+                                            ? sortDir === 'asc'
+                                                ? 'ascending'
+                                                : 'descending'
+                                            : undefined
+                                    }
                                 >
-                                    <button type="button" onClick={() => handleSort('rank')}>Rank <SortIcon col="rank" /></button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSort('rank')}
+                                    >
+                                        Rank <SortIcon col="rank" />
+                                    </button>
                                 </th>
-                                <th className="px-3 py-2.5 text-left font-medium">Issue</th>
+                                <th className="px-3 py-2.5 text-left font-medium">
+                                    Issue
+                                </th>
                                 <th
                                     className="px-3 py-2.5 text-center font-medium"
-                                    aria-sort={sortKey === 'severity' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    aria-sort={
+                                        sortKey === 'severity'
+                                            ? sortDir === 'asc'
+                                                ? 'ascending'
+                                                : 'descending'
+                                            : undefined
+                                    }
                                 >
-                                    <button type="button" onClick={() => handleSort('severity')}>Severity <SortIcon col="severity" /></button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSort('severity')}
+                                    >
+                                        Severity <SortIcon col="severity" />
+                                    </button>
                                 </th>
                                 <th
                                     className="px-3 py-2.5 text-center font-medium"
-                                    aria-sort={sortKey === 'risk_reduction_score' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    aria-sort={
+                                        sortKey === 'risk_reduction_score'
+                                            ? sortDir === 'asc'
+                                                ? 'ascending'
+                                                : 'descending'
+                                            : undefined
+                                    }
                                 >
-                                    <button type="button" onClick={() => handleSort('risk_reduction_score')}>Risk Reduction <SortIcon col="risk_reduction_score" /></button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            handleSort('risk_reduction_score')
+                                        }
+                                    >
+                                        Risk Reduction{' '}
+                                        <SortIcon col="risk_reduction_score" />
+                                    </button>
                                 </th>
                                 <th
                                     className="px-3 py-2.5 text-center font-medium"
-                                    aria-sort={sortKey === 'ease_of_remediation' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    aria-sort={
+                                        sortKey === 'ease_of_remediation'
+                                            ? sortDir === 'asc'
+                                                ? 'ascending'
+                                                : 'descending'
+                                            : undefined
+                                    }
                                 >
-                                    <button type="button" onClick={() => handleSort('ease_of_remediation')}>Ease <SortIcon col="ease_of_remediation" /></button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            handleSort('ease_of_remediation')
+                                        }
+                                    >
+                                        Ease{' '}
+                                        <SortIcon col="ease_of_remediation" />
+                                    </button>
                                 </th>
-                                <th className="px-3 py-2.5 text-center font-medium">Impact</th>
-                                <th className="px-3 py-2.5 text-center font-medium">Compliance</th>
+                                <th className="px-3 py-2.5 text-center font-medium">
+                                    Impact
+                                </th>
+                                <th className="px-3 py-2.5 text-center font-medium">
+                                    Compliance
+                                </th>
                                 <th
                                     className="px-3 py-2.5 text-center font-medium"
-                                    aria-sort={sortKey === 'affected_pages' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    aria-sort={
+                                        sortKey === 'affected_pages'
+                                            ? sortDir === 'asc'
+                                                ? 'ascending'
+                                                : 'descending'
+                                            : undefined
+                                    }
                                 >
-                                    <button type="button" onClick={() => handleSort('affected_pages')}>Pages <SortIcon col="affected_pages" /></button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            handleSort('affected_pages')
+                                        }
+                                    >
+                                        Pages <SortIcon col="affected_pages" />
+                                    </button>
                                 </th>
-                                <th className="px-3 py-2.5 text-center font-medium">Quick Win</th>
+                                <th className="px-3 py-2.5 text-center font-medium">
+                                    Quick Win
+                                </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -374,56 +548,94 @@ export function RiskPriorityPanel({ propertyId, onPrioritiesChange }: RiskPriori
                                     <tr
                                         className="cursor-pointer transition-colors hover:bg-muted/30"
                                         onClick={() =>
-                                            setExpandedRationale((prev) => (prev === item.issue_id ? null : item.issue_id))
+                                            setExpandedRationale((prev) =>
+                                                prev === item.issue_id
+                                                    ? null
+                                                    : item.issue_id,
+                                            )
                                         }
                                     >
-                                        <td className="px-3 py-2.5 tabular-nums text-center text-muted-foreground">
+                                        <td className="px-3 py-2.5 text-center text-muted-foreground tabular-nums">
                                             {item.rank}
                                         </td>
                                         <td className="px-4 py-4">
-                                            <p className="text-foreground font-bold">{item.title}</p>
-                                            <code className="text-[14px]">{item.rule_key}</code>
-                                            <div id={`rationale-${item.issue_id}`} className="my-2 italic">
+                                            <p className="font-bold text-foreground">
+                                                {item.title}
+                                            </p>
+                                            <code className="text-[14px]">
+                                                {item.rule_key}
+                                            </code>
+                                            <div
+                                                id={`rationale-${item.issue_id}`}
+                                                className="my-2 italic"
+                                            >
                                                 {item.rationale}
                                             </div>
                                         </td>
-                                        <td className="px-3 text-center py-2.5">
-                                            <Badge variant={severityVariant(item.severity)} className="capitalize text-[14px]">
+                                        <td className="px-3 py-2.5 text-center">
+                                            <Badge
+                                                variant={severityVariant(
+                                                    item.severity,
+                                                )}
+                                                className="text-[14px] capitalize"
+                                            >
                                                 {item.severity}
                                             </Badge>
                                         </td>
-                                        <td className="px-3 text-center py-2.5">
+                                        <td className="px-3 py-2.5 text-center">
                                             <div className="flex items-center justify-center gap-2">
                                                 <div className="h-2 w-20 overflow-hidden bg-muted">
                                                     <div
                                                         className={`h-full rounded-full ${riskBarColor(item.risk_reduction_score)}`}
-                                                        style={{ width: `${item.risk_reduction_score}%` }}
+                                                        style={{
+                                                            width: `${item.risk_reduction_score}%`,
+                                                        }}
                                                     />
                                                 </div>
-                                                <span className="w-6 tabular-nums text-right">{item.risk_reduction_score}</span>
+                                                <span className="w-6 text-right tabular-nums">
+                                                    {item.risk_reduction_score}
+                                                </span>
                                             </div>
                                         </td>
-                                        <td className="px-3 text-center py-2.5">
-                                            <Badge variant={easeVariant(item.ease_of_remediation)} className="capitalize text-[10px]">
+                                        <td className="px-3 py-2.5 text-center">
+                                            <Badge
+                                                variant={easeVariant(
+                                                    item.ease_of_remediation,
+                                                )}
+                                                className="text-[10px] capitalize"
+                                            >
                                                 {item.ease_of_remediation}
                                             </Badge>
                                         </td>
-                                        <td className="px-3 text-center py-2.5">
-                                            <Badge variant={impactVariant(item.user_impact)} className="capitalize text-[10px]">
+                                        <td className="px-3 py-2.5 text-center">
+                                            <Badge
+                                                variant={impactVariant(
+                                                    item.user_impact,
+                                                )}
+                                                className="text-[10px] capitalize"
+                                            >
                                                 {item.user_impact}
                                             </Badge>
                                         </td>
-                                        <td className="px-3 text-center py-2.5">
-                                            <Badge variant={impactVariant(item.compliance_importance)} className="capitalize text-[10px]">
+                                        <td className="px-3 py-2.5 text-center">
+                                            <Badge
+                                                variant={impactVariant(
+                                                    item.compliance_importance,
+                                                )}
+                                                className="text-[10px] capitalize"
+                                            >
                                                 {item.compliance_importance}
                                             </Badge>
                                         </td>
-                                        <td className="px-3 text-center py-2.5 tabular-nums text-muted-foreground">
+                                        <td className="px-3 py-2.5 text-center text-muted-foreground tabular-nums">
                                             {item.affected_pages}
                                         </td>
                                         <td className="px-3 py-2.5 text-center">
                                             {item.quick_win && (
-                                                <Zap className="mx-auto h-3.5 w-3.5 text-amber-500" aria-label="Quick win" />
+                                                <Zap
+                                                    className="mx-auto h-3.5 w-3.5 text-amber-500"
+                                                    aria-label="Quick win"
+                                                />
                                             )}
                                         </td>
                                     </tr>

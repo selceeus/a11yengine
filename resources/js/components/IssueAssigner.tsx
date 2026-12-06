@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import AssignIssueController from '@/actions/App/Http/Controllers/Api/AssignIssueController';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 
 export type AssignableUser = {
@@ -33,11 +39,25 @@ interface IssueAssignerProps {
 type AlertState = { type: 'success' | 'error'; message: string } | null;
 
 function getCsrfToken(): string {
-    return (document.head.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
+    return (
+        (
+            document.head.querySelector(
+                'meta[name="csrf-token"]',
+            ) as HTMLMetaElement | null
+        )?.content ?? ''
+    );
 }
 
-export default function IssueAssigner({ issue, users, canAssign, label = 'Assignee', onAssigned }: IssueAssignerProps) {
-    const [assignedUserId, setAssignedUserId] = useState<number | null>(issue.assigned_user_id);
+export default function IssueAssigner({
+    issue,
+    users,
+    canAssign,
+    label = 'Assignee',
+    onAssigned,
+}: IssueAssignerProps) {
+    const [assignedUserId, setAssignedUserId] = useState<number | null>(
+        issue.assigned_user_id,
+    );
     const [submitting, setSubmitting] = useState(false);
     const [alert, setAlert] = useState<AlertState>(null);
     const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -94,15 +114,29 @@ export default function IssueAssigner({ issue, users, canAssign, label = 'Assign
             });
 
             if (!response.ok) {
-                const body = (await response.json().catch(() => ({}))) as { message?: string };
+                const body = (await response.json().catch(() => ({}))) as {
+                    message?: string;
+                };
                 showAlert('error', body.message ?? 'Failed to assign issue.');
                 return;
             }
 
-            const updated = (await response.json()) as { assigned_user: AssignedUser | null; assigned_user_id: number | null; status: string };
+            const updated = (await response.json()) as {
+                assigned_user: AssignedUser | null;
+                assigned_user_id: number | null;
+                status: string;
+            };
             setAssignedUserId(updated.assigned_user_id);
-            const assignee = userId !== null ? (users.find((u) => u.id === userId) ?? null) : null;
-            showAlert('success', assignee ? `Assigned to ${assignee.name}.` : 'Issue unassigned.');
+            const assignee =
+                userId !== null
+                    ? (users.find((u) => u.id === userId) ?? null)
+                    : null;
+            showAlert(
+                'success',
+                assignee
+                    ? `Assigned to ${assignee.name}.`
+                    : 'Issue unassigned.',
+            );
             onAssigned?.(updated.assigned_user, updated.status);
         } catch {
             showAlert('error', 'An unexpected error occurred.');
@@ -111,14 +145,19 @@ export default function IssueAssigner({ issue, users, canAssign, label = 'Assign
         }
     }
 
-    const selectValue = assignedUserId !== null ? String(assignedUserId) : 'unassigned';
+    const selectValue =
+        assignedUserId !== null ? String(assignedUserId) : 'unassigned';
 
     return (
         <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
                 {submitting && <Spinner className="h-4 w-4 shrink-0" />}
 
-                <Select value={selectValue} onValueChange={handleAssign} disabled={submitting}>
+                <Select
+                    value={selectValue}
+                    onValueChange={handleAssign}
+                    disabled={submitting}
+                >
                     <SelectTrigger className="w-44" aria-label={label}>
                         <SelectValue placeholder="Unassigned" />
                     </SelectTrigger>
@@ -134,7 +173,10 @@ export default function IssueAssigner({ issue, users, canAssign, label = 'Assign
             </div>
 
             {alert && (
-                <Alert variant={alert.type === 'error' ? 'destructive' : 'default'} className="py-2 text-sm">
+                <Alert
+                    variant={alert.type === 'error' ? 'destructive' : 'default'}
+                    className="py-2 text-sm"
+                >
                     <AlertDescription>{alert.message}</AlertDescription>
                 </Alert>
             )}

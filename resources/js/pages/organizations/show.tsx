@@ -39,17 +39,29 @@ type Organization = {
     properties: Property[];
 };
 
-export default function Show({ organization, stats, recentScans }: { organization: Organization; stats: OrgStats; recentScans: RecentScan[] }) {
+export default function Show({
+    organization,
+    stats,
+    recentScans,
+}: {
+    organization: Organization;
+    stats: OrgStats;
+    recentScans: RecentScan[];
+}) {
     const { delete: destroy, processing } = useForm();
     const { auth } = usePage().props as { auth: Auth };
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Organizations', href: OrganizationController.index().url },
-        { title: organization.name, href: OrganizationController.show(organization.id).url },
+        {
+            title: organization.name,
+            href: OrganizationController.show(organization.id).url,
+        },
     ];
 
     function handleDelete() {
-        if (!confirm(`Delete "${organization.name}"? This cannot be undone.`)) return;
+        if (!confirm(`Delete "${organization.name}"? This cannot be undone.`))
+            return;
         destroy(OrganizationController.destroy(organization.id).url);
     }
 
@@ -61,15 +73,24 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                 {/* Header */}
                 <div className="flex items-start justify-between">
                     <div className="space-y-1">
-                        <h1 className="mb-4 text-2xl font-bold">{organization.name}</h1>
+                        <h1 className="mb-4 text-2xl font-bold">
+                            {organization.name}
+                        </h1>
                         {organization.domain && (
-                            <p className="text-sm ">{organization.domain}</p>
+                            <p className="text-sm">{organization.domain}</p>
                         )}
                     </div>
 
                     <div className="flex items-center gap-2">
                         <Button variant="outline" asChild>
-                            <Link href={OrganizationController.edit(organization.id).url}>Edit</Link>
+                            <Link
+                                href={
+                                    OrganizationController.edit(organization.id)
+                                        .url
+                                }
+                            >
+                                Edit
+                            </Link>
                         </Button>
                         <Button
                             variant="destructive"
@@ -83,37 +104,78 @@ export default function Show({ organization, stats, recentScans }: { organizatio
 
                 {/* Meta stats */}
                 <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    <StatCard label="Status" value={organization.status} capitalize />
-                    <StatCard label="Properties" value={String(organization.properties.length)} />
-                    <StatCard label="Open Issues" value={String(stats.open_issue_count)} />
-                    <StatCard label="Risk Score" value={stats.risk_score !== null ? String(stats.risk_score) : '—'} />
+                    <StatCard
+                        label="Status"
+                        value={organization.status}
+                        capitalize
+                    />
+                    <StatCard
+                        label="Properties"
+                        value={String(organization.properties.length)}
+                    />
+                    <StatCard
+                        label="Open Issues"
+                        value={String(stats.open_issue_count)}
+                    />
+                    <StatCard
+                        label="Risk Score"
+                        value={
+                            stats.risk_score !== null
+                                ? String(stats.risk_score)
+                                : '—'
+                        }
+                    />
                 </dl>
 
                 {/* Charts grid */}
                 {auth.agencyId && (
                     <div className="grid gap-4 md:grid-cols-2">
                         <Card>
-                            <CardHeader><CardTitle as="h2">Issues by Severity</CardTitle></CardHeader>
+                            <CardHeader>
+                                <CardTitle as="h2">
+                                    Issues by Severity
+                                </CardTitle>
+                            </CardHeader>
                             <CardContent>
-                                <IssueSeverityChart agencyId={auth.agencyId} organizationId={organization.id} />
+                                <IssueSeverityChart
+                                    agencyId={auth.agencyId}
+                                    organizationId={organization.id}
+                                />
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader><CardTitle as="h2">Scan Activity</CardTitle></CardHeader>
+                            <CardHeader>
+                                <CardTitle as="h2">Scan Activity</CardTitle>
+                            </CardHeader>
                             <CardContent>
-                                <ScanActivityChart agencyId={auth.agencyId} organizationId={organization.id} />
+                                <ScanActivityChart
+                                    agencyId={auth.agencyId}
+                                    organizationId={organization.id}
+                                />
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader><CardTitle as="h2">Risk Trends</CardTitle></CardHeader>
+                            <CardHeader>
+                                <CardTitle as="h2">Risk Trends</CardTitle>
+                            </CardHeader>
                             <CardContent>
-                                <OrgRiskTrendsChart agencyId={auth.agencyId} organizationId={organization.id} />
+                                <OrgRiskTrendsChart
+                                    agencyId={auth.agencyId}
+                                    organizationId={organization.id}
+                                />
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader><CardTitle as="h2">Top At-Risk Properties</CardTitle></CardHeader>
+                            <CardHeader>
+                                <CardTitle as="h2">
+                                    Top At-Risk Properties
+                                </CardTitle>
+                            </CardHeader>
                             <CardContent>
-                                <TopAtRiskPropertiesBarChart agencyId={auth.agencyId} organizationId={organization.id} />
+                                <TopAtRiskPropertiesBarChart
+                                    agencyId={auth.agencyId}
+                                    organizationId={organization.id}
+                                />
                             </CardContent>
                         </Card>
                     </div>
@@ -124,23 +186,45 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                     <div>
                         <h2 className="mb-4 text-sm">Recent Scans</h2>
                         <div className="rounded border">
-                            <table className="w-full text-sm data-table">
+                            <table className="data-table w-full text-sm">
                                 <thead className="border-b bg-muted/50">
                                     <tr className="text-xs text-muted-foreground">
-                                        <th className="px-4 py-3 text-left font-medium">Property</th>
-                                        <th className="px-4 py-3 text-left font-medium">Status</th>
-                                        <th className="px-4 py-3 text-left font-medium">Date</th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Property
+                                        </th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Status
+                                        </th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Date
+                                        </th>
                                         <th className="px-4 py-3"></th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y">
                                     {recentScans.map((scan) => (
-                                        <tr key={scan.id} className="transition-colors hover:bg-muted/30">
-                                            <td className="px-4 py-3 font-medium">{scan.property_name}</td>
-                                            <td className="px-4 py-3 capitalize text-muted-foreground">{scan.status}</td>
-                                            <td className="px-4 py-3 text-muted-foreground">{new Date(scan.created_at).toLocaleDateString()}</td>
+                                        <tr
+                                            key={scan.id}
+                                            className="transition-colors hover:bg-muted/30"
+                                        >
+                                            <td className="px-4 py-3 font-medium">
+                                                {scan.property_name}
+                                            </td>
+                                            <td className="px-4 py-3 text-muted-foreground capitalize">
+                                                {scan.status}
+                                            </td>
+                                            <td className="px-4 py-3 text-muted-foreground">
+                                                {new Date(
+                                                    scan.created_at,
+                                                ).toLocaleDateString()}
+                                            </td>
                                             <td className="px-4 py-3 text-right">
-                                                <Link href={`/scans/${scan.id}`} className="text-sm text-primary hover:underline">View</Link>
+                                                <Link
+                                                    href={`/scans/${scan.id}`}
+                                                    className="text-sm text-primary hover:underline"
+                                                >
+                                                    View
+                                                </Link>
                                             </td>
                                         </tr>
                                     ))}
@@ -155,17 +239,25 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                     <div className="mb-3 flex items-center justify-between">
                         <h2 className="mb-4 text-sm">Properties</h2>
                         <Button variant="outline" size="sm" asChild>
-                            <Link href={PropertyController.create().url}>Add property</Link>
+                            <Link href={PropertyController.create().url}>
+                                Add property
+                            </Link>
                         </Button>
                     </div>
 
                     <div className="rounded border">
-                        <table className="w-full text-sm data-table">
+                        <table className="data-table w-full text-sm">
                             <thead className="border-b bg-muted/50">
                                 <tr className="text-xs text-muted-foreground">
-                                    <th className="px-4 py-3 text-left font-medium">Name</th>
-                                    <th className="px-4 py-3 text-left font-medium">URL</th>
-                                    <th className="px-4 py-3 text-left font-medium">Status</th>
+                                    <th className="px-4 py-3 text-left font-medium">
+                                        Name
+                                    </th>
+                                    <th className="px-4 py-3 text-left font-medium">
+                                        URL
+                                    </th>
+                                    <th className="px-4 py-3 text-left font-medium">
+                                        Status
+                                    </th>
                                     <th className="px-4 py-3"></th>
                                 </tr>
                             </thead>
@@ -185,7 +277,9 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                                             key={property.id}
                                             className="transition-colors hover:bg-muted/30"
                                         >
-                                            <td className="px-4 py-3 font-medium">{property.name}</td>
+                                            <td className="px-4 py-3 font-medium">
+                                                {property.name}
+                                            </td>
                                             <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                                                 <a
                                                     href={property.base_url}
@@ -196,12 +290,16 @@ export default function Show({ organization, stats, recentScans }: { organizatio
                                                     {property.base_url}
                                                 </a>
                                             </td>
-                                            <td className="px-4 py-3 capitalize text-muted-foreground">
+                                            <td className="px-4 py-3 text-muted-foreground capitalize">
                                                 {property.status}
                                             </td>
                                             <td className="px-4 py-3 text-right">
                                                 <Link
-                                                    href={PropertyController.show(property.id).url}
+                                                    href={
+                                                        PropertyController.show(
+                                                            property.id,
+                                                        ).url
+                                                    }
                                                     className="text-sm text-primary hover:underline"
                                                 >
                                                     View

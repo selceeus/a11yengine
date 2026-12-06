@@ -29,7 +29,11 @@ export type GlobeMarker = RiskPage & {
 
 // ── D3 Scales ──────────────────────────────────────────────────────────────────
 
-export const heightScale = d3.scaleLinear<number>().domain([0, 100]).range([0.1, 1.8]).clamp(true);
+export const heightScale = d3
+    .scaleLinear<number>()
+    .domain([0, 100])
+    .range([0.1, 1.8])
+    .clamp(true);
 
 export const colorScale = d3
     .scaleSequential(d3.interpolateRgbBasis(['#22c55e', '#eab308', '#ef4444']))
@@ -46,7 +50,9 @@ export const colorScale = d3
 export function extractSection(url: string): string {
     try {
         // Handle relative paths (no scheme)
-        const pathname = url.startsWith('http') ? new URL(url).pathname : url.split('?')[0] ?? url;
+        const pathname = url.startsWith('http')
+            ? new URL(url).pathname
+            : (url.split('?')[0] ?? url);
         const parts = pathname.split('/').filter(Boolean);
         return parts[0] ?? 'root';
     } catch {
@@ -55,9 +61,17 @@ export function extractSection(url: string): string {
 }
 
 /** Convert spherical (lat, lon) at radius r to Cartesian (x, y, z). */
-function sphericalToCartesian(lat: number, lon: number, r: number): [number, number, number] {
+function sphericalToCartesian(
+    lat: number,
+    lon: number,
+    r: number,
+): [number, number, number] {
     const cosLat = Math.cos(lat);
-    return [r * cosLat * Math.sin(lon), r * Math.sin(lat), r * cosLat * Math.cos(lon)];
+    return [
+        r * cosLat * Math.sin(lon),
+        r * Math.sin(lat),
+        r * cosLat * Math.cos(lon),
+    ];
 }
 
 // ── Main Transform ─────────────────────────────────────────────────────────────
@@ -73,7 +87,9 @@ function sphericalToCartesian(lat: number, lon: number, r: number): [number, num
  */
 export function buildGlobeMarkers(pages: RiskPage[]): GlobeMarker[] {
     // Cap and sort
-    const top = [...pages].sort((a, b) => b.riskScore - a.riskScore).slice(0, MAX_MARKERS);
+    const top = [...pages]
+        .sort((a, b) => b.riskScore - a.riskScore)
+        .slice(0, MAX_MARKERS);
 
     // Group by section
     const groups = new Map<string, RiskPage[]>();
@@ -95,18 +111,25 @@ export function buildGlobeMarkers(pages: RiskPage[]): GlobeMarker[] {
         const sectionTotal = pagesInSection.length;
 
         // Longitude: spread evenly from -π to +π
-        const lon = totalSections > 1 ? ((sectionIdx / totalSections) * 2 * Math.PI) - Math.PI : 0;
+        const lon =
+            totalSections > 1
+                ? (sectionIdx / totalSections) * 2 * Math.PI - Math.PI
+                : 0;
 
         pagesInSection.forEach((page, pageIdx) => {
             // Latitude: spread ±(π * 0.35) within each section; single page → equator
             const lat =
                 sectionTotal > 1
-                    ? ((pageIdx / (sectionTotal - 1)) - 0.5) * Math.PI * 0.7
+                    ? (pageIdx / (sectionTotal - 1) - 0.5) * Math.PI * 0.7
                     : 0;
 
             const height = heightScale(page.riskScore);
             const midR = GLOBE_RADIUS + height / 2;
-            const [worldX, worldY, worldZ] = sphericalToCartesian(lat, lon, midR);
+            const [worldX, worldY, worldZ] = sphericalToCartesian(
+                lat,
+                lon,
+                midR,
+            );
 
             markers.push({
                 ...page,

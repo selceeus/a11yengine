@@ -67,7 +67,11 @@ export default function Profile({
                                         autoComplete="name"
                                         placeholder="Full name"
                                         aria-invalid={!!errors.name}
-                                        aria-describedby={errors.name ? 'profile-name-error' : undefined}
+                                        aria-describedby={
+                                            errors.name
+                                                ? 'profile-name-error'
+                                                : undefined
+                                        }
                                     />
 
                                     <InputError
@@ -91,7 +95,11 @@ export default function Profile({
                                         autoComplete="username"
                                         placeholder="Email address"
                                         aria-invalid={!!errors.email}
-                                        aria-describedby={errors.email ? 'profile-email-error' : undefined}
+                                        aria-describedby={
+                                            errors.email
+                                                ? 'profile-email-error'
+                                                : undefined
+                                        }
                                     />
 
                                     <InputError
@@ -138,17 +146,17 @@ export default function Profile({
                                     </Button>
 
                                     <div role="status">
-                                    <Transition
-                                        show={recentlySuccessful}
-                                        enter="transition ease-in-out"
-                                        enterFrom="opacity-0"
-                                        leave="transition ease-in-out"
-                                        leaveTo="opacity-0"
-                                    >
-                                        <p className="text-sm text-neutral-600">
-                                            Saved
-                                        </p>
-                                    </Transition>
+                                        <Transition
+                                            show={recentlySuccessful}
+                                            enter="transition ease-in-out"
+                                            enterFrom="opacity-0"
+                                            leave="transition ease-in-out"
+                                            leaveTo="opacity-0"
+                                        >
+                                            <p className="text-sm text-neutral-600">
+                                                Saved
+                                            </p>
+                                        </Transition>
                                     </div>
                                 </div>
                             </>

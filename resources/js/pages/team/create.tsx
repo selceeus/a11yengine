@@ -5,7 +5,13 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -25,7 +31,11 @@ export default function Create({ availableRoles }: { availableRoles: Role[] }) {
             <Head title="Add Team Member" />
 
             <div className="flex flex-col gap-8 p-6">
-                <Heading level={1} title="Add team member" description="Create a new user and add them directly to your team." />
+                <Heading
+                    level={1}
+                    title="Add team member"
+                    description="Create a new user and add them directly to your team."
+                />
 
                 <div className="max-w-md rounded border bg-card p-6">
                     <Form
@@ -36,27 +46,50 @@ export default function Create({ availableRoles }: { availableRoles: Role[] }) {
                             <>
                                 <div className="grid gap-2">
                                     <Label htmlFor="name">Name</Label>
-                                    <Input id="name" name="name" type="text" autoComplete="off" required />
+                                    <Input
+                                        id="name"
+                                        name="name"
+                                        type="text"
+                                        autoComplete="off"
+                                        required
+                                    />
                                     <InputError message={errors.name} />
                                 </div>
 
                                 <div className="grid gap-2">
                                     <Label htmlFor="email">Email address</Label>
-                                    <Input id="email" name="email" type="email" autoComplete="off" required />
+                                    <Input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        autoComplete="off"
+                                        required
+                                    />
                                     <InputError message={errors.email} />
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="password">Temporary password</Label>
-                                    <Input id="password" name="password" type="password" autoComplete="new-password" required />
+                                    <Label htmlFor="password">
+                                        Temporary password
+                                    </Label>
+                                    <Input
+                                        id="password"
+                                        name="password"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        required
+                                    />
                                     <p className="text-xs text-muted-foreground">
-                                        The user will be required to change this on first login.
+                                        The user will be required to change this
+                                        on first login.
                                     </p>
                                     <InputError message={errors.password} />
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="password_confirmation">Confirm password</Label>
+                                    <Label htmlFor="password_confirmation">
+                                        Confirm password
+                                    </Label>
                                     <Input
                                         id="password_confirmation"
                                         name="password_confirmation"
@@ -67,14 +100,19 @@ export default function Create({ availableRoles }: { availableRoles: Role[] }) {
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="role">Role (optional)</Label>
+                                    <Label htmlFor="role">
+                                        Role (optional)
+                                    </Label>
                                     <Select name="role">
                                         <SelectTrigger id="role">
                                             <SelectValue placeholder="No role assigned" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {availableRoles.map((role) => (
-                                                <SelectItem key={role.value} value={role.value}>
+                                                <SelectItem
+                                                    key={role.value}
+                                                    value={role.value}
+                                                >
                                                     {role.label}
                                                 </SelectItem>
                                             ))}
@@ -88,7 +126,9 @@ export default function Create({ availableRoles }: { availableRoles: Role[] }) {
                                         {processing ? 'Adding…' : 'Add member'}
                                     </Button>
                                     <Button variant="outline" asChild>
-                                        <Link href={TeamController.index().url}>Cancel</Link>
+                                        <Link href={TeamController.index().url}>
+                                            Cancel
+                                        </Link>
                                     </Button>
                                 </div>
                             </>

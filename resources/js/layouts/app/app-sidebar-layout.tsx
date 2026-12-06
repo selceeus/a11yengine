@@ -12,12 +12,16 @@ export default function AppSidebarLayout({
         <AppShell variant="sidebar">
             <a
                 href="#main-content"
-                className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:ring-2 focus:ring-ring"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:rounded focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:ring-2 focus:ring-ring"
             >
                 Skip to main content
             </a>
             <AppSidebar />
-            <AppContent variant="sidebar" id="main-content" className="overflow-x-hidden">
+            <AppContent
+                variant="sidebar"
+                id="main-content"
+                className="overflow-x-hidden"
+            >
                 <div className="w-full">
                     <AppSidebarHeader breadcrumbs={breadcrumbs} />
                     {children}

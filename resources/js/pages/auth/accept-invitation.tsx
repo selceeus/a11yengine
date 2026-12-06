@@ -53,9 +53,18 @@ export default function AcceptInvitation({ email, token }: Props) {
                                     name="name"
                                     placeholder="Full name"
                                     aria-invalid={!!errors.name}
-                                    aria-describedby={errors.name ? 'invitation-name-error' : undefined}
+                                    aria-describedby={
+                                        errors.name
+                                            ? 'invitation-name-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError id="invitation-name-error" role="alert" message={errors.name} className="mt-2" />
+                                <InputError
+                                    id="invitation-name-error"
+                                    role="alert"
+                                    message={errors.name}
+                                    className="mt-2"
+                                />
                             </div>
 
                             <div className="grid gap-2">
@@ -68,9 +77,17 @@ export default function AcceptInvitation({ email, token }: Props) {
                                     name="password"
                                     placeholder="Password"
                                     aria-invalid={!!errors.password}
-                                    aria-describedby={errors.password ? 'invitation-password-error' : undefined}
+                                    aria-describedby={
+                                        errors.password
+                                            ? 'invitation-password-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError id="invitation-password-error" role="alert" message={errors.password} />
+                                <InputError
+                                    id="invitation-password-error"
+                                    role="alert"
+                                    message={errors.password}
+                                />
                             </div>
 
                             <div className="grid gap-2">
@@ -84,10 +101,20 @@ export default function AcceptInvitation({ email, token }: Props) {
                                     autoComplete="new-password"
                                     name="password_confirmation"
                                     placeholder="Confirm password"
-                                    aria-invalid={!!errors.password_confirmation}
-                                    aria-describedby={errors.password_confirmation ? 'invitation-confirmation-error' : undefined}
+                                    aria-invalid={
+                                        !!errors.password_confirmation
+                                    }
+                                    aria-describedby={
+                                        errors.password_confirmation
+                                            ? 'invitation-confirmation-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError id="invitation-confirmation-error" role="alert" message={errors.password_confirmation} />
+                                <InputError
+                                    id="invitation-confirmation-error"
+                                    role="alert"
+                                    message={errors.password_confirmation}
+                                />
                             </div>
 
                             <Button

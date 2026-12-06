@@ -33,7 +33,10 @@ export type TopAtRiskPropertiesBarChartProps = {
     organizationId?: number;
 };
 
-export function TopAtRiskPropertiesBarChart({ agencyId, organizationId }: TopAtRiskPropertiesBarChartProps) {
+export function TopAtRiskPropertiesBarChart({
+    agencyId,
+    organizationId,
+}: TopAtRiskPropertiesBarChartProps) {
     const [data, setData] = useState<TopRiskData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -69,23 +72,30 @@ export function TopAtRiskPropertiesBarChart({ agencyId, organizationId }: TopAtR
         return () => controller.abort();
     }, [agencyId, organizationId]);
 
-    const noData = !loading && !error && (!data || data.properties.length === 0);
+    const noData =
+        !loading && !error && (!data || data.properties.length === 0);
 
     if (loading) return <Skeleton className="h-64 w-full rounded" />;
     if (error) return <p className="text-sm text-destructive">{error}</p>;
-    if (noData) return <p className="text-sm ">No at-risk properties found.</p>;
+    if (noData) return <p className="text-sm">No at-risk properties found.</p>;
 
-    const items = [...(data?.properties ?? [])].sort((a, b) => b.risk_score - a.risk_score);
+    const items = [...(data?.properties ?? [])].sort(
+        (a, b) => b.risk_score - a.risk_score,
+    );
     const chartHeight = Math.min(280, Math.max(200, items.length * 40));
 
     const chartData = {
-        labels: items.map((p) => (p.name.length > 22 ? p.name.slice(0, 20) + '\u2026' : p.name)),
+        labels: items.map((p) =>
+            p.name.length > 22 ? p.name.slice(0, 20) + '\u2026' : p.name,
+        ),
         datasets: [
             {
                 label: 'Risk score',
                 data: items.map((p) => p.risk_score),
                 backgroundColor: items.map((p) =>
-                    p.highest_severity ? SEVERITY_COLORS[p.highest_severity] : '#6b7280',
+                    p.highest_severity
+                        ? SEVERITY_COLORS[p.highest_severity]
+                        : '#6b7280',
                 ),
                 borderRadius: 4,
             },
@@ -121,30 +131,49 @@ export function TopAtRiskPropertiesBarChart({ agencyId, organizationId }: TopAtR
     return (
         <div className="w-full">
             <div style={{ height: chartHeight }}>
-            <Bar
-                data={chartData}
-                options={options}
-                aria-label="Top at-risk properties – horizontal bar chart"
-                role="img"
-                style={{ cursor: 'pointer' }}
-            />
+                <Bar
+                    data={chartData}
+                    options={options}
+                    aria-label="Top at-risk properties – horizontal bar chart"
+                    role="img"
+                    style={{ cursor: 'pointer' }}
+                />
             </div>
             <table className="mt-4 w-full text-sm">
-                <caption className="text-left font-medium">Top at-risk properties</caption>
+                <caption className="text-left font-medium">
+                    Top at-risk properties
+                </caption>
                 <thead>
                     <tr>
-                        <th scope="col" className="text-left">Property</th>
-                        <th scope="col" className="text-right">Risk score</th>
-                        <th scope="col" className="text-right">Open issues</th>
-                        <th scope="col" className="text-left">Highest severity</th>
+                        <th scope="col" className="text-left">
+                            Property
+                        </th>
+                        <th scope="col" className="text-right">
+                            Risk score
+                        </th>
+                        <th scope="col" className="text-right">
+                            Open issues
+                        </th>
+                        <th scope="col" className="text-left">
+                            Highest severity
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
                     {items.map((item) => (
                         <tr key={item.id}>
-                            <td><Link className="underline" href={`/properties/${item.id}`}>{item.name}</Link></td>
+                            <td>
+                                <Link
+                                    className="underline"
+                                    href={`/properties/${item.id}`}
+                                >
+                                    {item.name}
+                                </Link>
+                            </td>
                             <td className="text-right">{item.risk_score}</td>
-                            <td className="text-right">{item.open_issue_count}</td>
+                            <td className="text-right">
+                                {item.open_issue_count}
+                            </td>
                             <td>{item.highest_severity ?? 'None'}</td>
                         </tr>
                     ))}

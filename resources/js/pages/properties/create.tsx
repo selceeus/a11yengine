@@ -4,7 +4,13 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -24,7 +30,13 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Add property', href: PropertyController.create().url },
 ];
 
-export default function Create({ organizations, industries }: { organizations: Organization[]; industries: Industry[] }) {
+export default function Create({
+    organizations,
+    industries,
+}: {
+    organizations: Organization[];
+    industries: Industry[];
+}) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Add property" />
@@ -40,20 +52,27 @@ export default function Create({ organizations, industries }: { organizations: O
                         {({ errors, processing }) => (
                             <>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="organization_id">Organization</Label>
+                                    <Label htmlFor="organization_id">
+                                        Organization
+                                    </Label>
                                     <Select name="organization_id">
                                         <SelectTrigger id="organization_id">
                                             <SelectValue placeholder="Select an organization…" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {organizations.map((org) => (
-                                                <SelectItem key={org.id} value={String(org.id)}>
+                                                <SelectItem
+                                                    key={org.id}
+                                                    value={String(org.id)}
+                                                >
                                                     {org.name}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
-                                    <InputError message={errors.organization_id} />
+                                    <InputError
+                                        message={errors.organization_id}
+                                    />
                                 </div>
 
                                 <div className="grid gap-2">
@@ -86,21 +105,27 @@ export default function Create({ organizations, industries }: { organizations: O
                                         </SelectTrigger>
                                         <SelectContent>
                                             {industries.map((ind) => (
-                                                <SelectItem key={ind.value} value={ind.value}>
+                                                <SelectItem
+                                                    key={ind.value}
+                                                    value={ind.value}
+                                                >
                                                     {ind.label}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
                                     <p className="text-xs text-muted-foreground">
-                                        Used to assess legal risk based on ADA lawsuit data for your sector.
+                                        Used to assess legal risk based on ADA
+                                        lawsuit data for your sector.
                                     </p>
                                     <InputError message={errors.industry} />
                                 </div>
 
                                 <div className="flex items-center gap-3">
                                     <Button type="submit" disabled={processing}>
-                                        {processing ? 'Saving…' : 'Add property'}
+                                        {processing
+                                            ? 'Saving…'
+                                            : 'Add property'}
                                     </Button>
                                     <Link
                                         href={PropertyController.index().url}

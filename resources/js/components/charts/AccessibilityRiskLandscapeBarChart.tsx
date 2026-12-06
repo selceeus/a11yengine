@@ -29,7 +29,9 @@ export type AccessibilityRiskLandscapeBarChartProps = {
     siteId: number | null;
 };
 
-export function AccessibilityRiskLandscapeBarChart({ siteId }: AccessibilityRiskLandscapeBarChartProps) {
+export function AccessibilityRiskLandscapeBarChart({
+    siteId,
+}: AccessibilityRiskLandscapeBarChartProps) {
     const [data, setData] = useState<RiskPage[] | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -66,12 +68,19 @@ export function AccessibilityRiskLandscapeBarChart({ siteId }: AccessibilityRisk
         return () => ctrl.abort();
     }, [siteId]);
 
-    if (!siteId) return <p className="text-sm ">No property selected.</p>;
+    if (!siteId) return <p className="text-sm">No property selected.</p>;
     if (loading) return <Skeleton className="h-64 w-full rounded" />;
     if (error) return <p className="text-sm text-destructive">{error}</p>;
-    if (!data || data.length === 0) return <p className="text-sm ">No page risk data available for this property.</p>;
+    if (!data || data.length === 0)
+        return (
+            <p className="text-sm">
+                No page risk data available for this property.
+            </p>
+        );
 
-    const items = [...data].sort((a, b) => b.riskScore - a.riskScore).slice(0, MAX_PAGES);
+    const items = [...data]
+        .sort((a, b) => b.riskScore - a.riskScore)
+        .slice(0, MAX_PAGES);
     const chartHeight = Math.min(280, Math.max(200, items.length * 34));
 
     const chartData = {
@@ -119,10 +128,20 @@ export function AccessibilityRiskLandscapeBarChart({ siteId }: AccessibilityRisk
             </div>
             <ChartDataTable
                 caption="Accessibility risk landscape"
-                columns={['Page', 'Risk score', 'Issues', 'Lighthouse accessibility']}
+                columns={[
+                    'Page',
+                    'Risk score',
+                    'Issues',
+                    'Lighthouse accessibility',
+                ]}
                 rows={items.map((item) => ({
                     key: item.url,
-                    cells: [item.url, item.riskScore, item.issueCount, item.lighthouseAccessibility],
+                    cells: [
+                        item.url,
+                        item.riskScore,
+                        item.issueCount,
+                        item.lighthouseAccessibility,
+                    ],
                 }))}
             />
         </div>

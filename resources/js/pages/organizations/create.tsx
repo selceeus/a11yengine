@@ -39,7 +39,12 @@ export default function Create() {
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="domain">Domain <span className="text-muted-foreground">(optional)</span></Label>
+                                    <Label htmlFor="domain">
+                                        Domain{' '}
+                                        <span className="text-muted-foreground">
+                                            (optional)
+                                        </span>
+                                    </Label>
                                     <Input
                                         id="domain"
                                         name="domain"
@@ -50,10 +55,14 @@ export default function Create() {
 
                                 <div className="flex items-center gap-3">
                                     <Button type="submit" disabled={processing}>
-                                        {processing ? 'Saving…' : 'Add organization'}
+                                        {processing
+                                            ? 'Saving…'
+                                            : 'Add organization'}
                                     </Button>
                                     <Link
-                                        href={OrganizationController.index().url}
+                                        href={
+                                            OrganizationController.index().url
+                                        }
                                         className="text-sm text-muted-foreground hover:text-foreground"
                                     >
                                         Cancel

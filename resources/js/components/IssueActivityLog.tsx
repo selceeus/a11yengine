@@ -3,14 +3,25 @@ import { useForm } from '@inertiajs/react';
 import { MessageSquare, Send } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from '@/components/ui/sheet';
 import MentionTextarea from '@/components/MentionTextarea';
 
 type TeamMember = { id: number; name: string };
 
 type Activity = {
     id: number;
-    type: 'comment' | 'status_change' | 'assignment' | 'due_date_change' | 'bulk_action';
+    type:
+        | 'comment'
+        | 'status_change'
+        | 'assignment'
+        | 'due_date_change'
+        | 'bulk_action';
     body: string | null;
     metadata: Record<string, string | number | null> | null;
     created_at: string;
@@ -76,17 +87,21 @@ function ActivityItem({ activity }: { activity: Activity }) {
 
     return (
         <div className="flex gap-3">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold uppercase text-muted-foreground">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground uppercase">
                 {activity.user?.name?.charAt(0) ?? '?'}
             </div>
             <div className="flex-1 space-y-0.5">
                 {isComment ? (
                     <>
-                        <p className="text-sm font-medium">{activity.user?.name ?? 'Unknown'}</p>
-                        <p className="text-sm text-foreground">{highlightMentions(activity.body ?? '')}</p>
+                        <p className="text-sm font-medium">
+                            {activity.user?.name ?? 'Unknown'}
+                        </p>
+                        <p className="text-sm text-foreground">
+                            {highlightMentions(activity.body ?? '')}
+                        </p>
                     </>
                 ) : (
-                    <p className="text-sm ">{systemText(activity)}</p>
+                    <p className="text-sm">{systemText(activity)}</p>
                 )}
                 <p className="text-xs text-muted-foreground">{time}</p>
             </div>
@@ -94,7 +109,11 @@ function ActivityItem({ activity }: { activity: Activity }) {
     );
 }
 
-export default function IssueActivityLog({ issue, activities, teamMembers }: IssueActivityLogProps) {
+export default function IssueActivityLog({
+    issue,
+    activities,
+    teamMembers,
+}: IssueActivityLogProps) {
     const [open, setOpen] = useState(false);
 
     const form = useForm({ body: '' });
@@ -114,14 +133,20 @@ export default function IssueActivityLog({ issue, activities, teamMembers }: Iss
                     <MessageSquare className="h-4 w-4" />
                     Activity
                     {activities.length > 0 && (
-                        <Badge variant="secondary" className="ml-0.5 h-4 min-w-4 px-1 text-[10px]">
+                        <Badge
+                            variant="secondary"
+                            className="ml-0.5 h-4 min-w-4 px-1 text-[10px]"
+                        >
                             {activities.length}
                         </Badge>
                     )}
                 </Button>
             </SheetTrigger>
 
-            <SheetContent side="right" className="flex w-full flex-col sm:max-w-md">
+            <SheetContent
+                side="right"
+                className="flex w-full flex-col sm:max-w-md"
+            >
                 <SheetHeader>
                     <SheetTitle>Activity log</SheetTitle>
                 </SheetHeader>
@@ -129,11 +154,16 @@ export default function IssueActivityLog({ issue, activities, teamMembers }: Iss
                 {/* Timeline */}
                 <div className="flex-1 overflow-y-auto px-4 py-2">
                     {activities.length === 0 ? (
-                        <div className="py-12 text-center text-sm text-muted-foreground">No activity yet.</div>
+                        <div className="py-12 text-center text-sm text-muted-foreground">
+                            No activity yet.
+                        </div>
                     ) : (
                         <div className="space-y-5">
                             {[...activities].reverse().map((activity) => (
-                                <ActivityItem key={activity.id} activity={activity} />
+                                <ActivityItem
+                                    key={activity.id}
+                                    activity={activity}
+                                />
                             ))}
                         </div>
                     )}
@@ -142,7 +172,12 @@ export default function IssueActivityLog({ issue, activities, teamMembers }: Iss
                 {/* Compose */}
                 <div className="border-t px-4 py-4">
                     <form onSubmit={submit} className="space-y-2">
-                        <label htmlFor="issue-comment" className="text-sm font-medium">Comment</label>
+                        <label
+                            htmlFor="issue-comment"
+                            className="text-sm font-medium"
+                        >
+                            Comment
+                        </label>
                         <MentionTextarea
                             id="issue-comment"
                             value={form.data.body}
@@ -151,9 +186,20 @@ export default function IssueActivityLog({ issue, activities, teamMembers }: Iss
                             placeholder="Add a comment… use @ to mention a team member"
                             rows={3}
                         />
-                        {form.errors.body && <p className="text-xs text-destructive">{form.errors.body}</p>}
+                        {form.errors.body && (
+                            <p className="text-xs text-destructive">
+                                {form.errors.body}
+                            </p>
+                        )}
                         <div className="flex justify-end">
-                            <Button type="submit" size="sm" disabled={form.processing || !form.data.body.trim()} className="gap-1.5">
+                            <Button
+                                type="submit"
+                                size="sm"
+                                disabled={
+                                    form.processing || !form.data.body.trim()
+                                }
+                                className="gap-1.5"
+                            >
                                 <Send className="h-3.5 w-3.5" />
                                 Comment
                             </Button>

@@ -22,9 +22,7 @@ export default function Heading({
             >
                 {title}
             </HeadingTag>
-            {description && (
-                <p className="text-sm ">{description}</p>
-            )}
+            {description && <p className="text-sm">{description}</p>}
         </header>
     );
 }

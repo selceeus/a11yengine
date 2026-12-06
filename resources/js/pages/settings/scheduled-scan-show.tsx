@@ -2,11 +2,18 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Globe } from 'lucide-react';
 import { useState } from 'react';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
-import ScheduledScanForm, { type ScheduledScanDetails } from '@/components/scheduled-scan-form';
+import ScheduledScanForm, {
+    type ScheduledScanDetails,
+} from '@/components/scheduled-scan-form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
@@ -30,13 +37,23 @@ type RecentScan = {
     completed_at: string | null;
 };
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_NAMES = [
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+];
 
 function frequencyLabel(scan: ScheduledScan): string {
     if (scan.type === 'once') {
         return 'One-time';
     }
-    return scan.frequency ? scan.frequency.charAt(0).toUpperCase() + scan.frequency.slice(1) : '—';
+    return scan.frequency
+        ? scan.frequency.charAt(0).toUpperCase() + scan.frequency.slice(1)
+        : '—';
 }
 
 function scheduleDetail(scan: ScheduledScan): string {
@@ -44,7 +61,9 @@ function scheduleDetail(scan: ScheduledScan): string {
     const tz = scan.timezone ?? 'UTC';
 
     if (scan.type === 'once') {
-        return scan.scheduled_at ? `Runs once at ${new Date(scan.scheduled_at).toLocaleString()}` : 'One-time (no date set)';
+        return scan.scheduled_at
+            ? `Runs once at ${new Date(scan.scheduled_at).toLocaleString()}`
+            : 'One-time (no date set)';
     }
 
     if (scan.frequency === 'daily') {
@@ -52,7 +71,10 @@ function scheduleDetail(scan: ScheduledScan): string {
     }
 
     if (scan.frequency === 'weekly') {
-        const day = scan.run_day_of_week !== null ? DAY_NAMES[scan.run_day_of_week] ?? 'unknown day' : 'unknown day';
+        const day =
+            scan.run_day_of_week !== null
+                ? (DAY_NAMES[scan.run_day_of_week] ?? 'unknown day')
+                : 'unknown day';
         return `Every ${day} at ${time} (${tz})`;
     }
 
@@ -69,12 +91,18 @@ function scheduleDetail(scan: ScheduledScan): string {
     return '—';
 }
 
-function scanStatusVariant(status: RecentScan['status']): 'default' | 'secondary' | 'destructive' | 'outline' {
+function scanStatusVariant(
+    status: RecentScan['status'],
+): 'default' | 'secondary' | 'destructive' | 'outline' {
     switch (status) {
-        case 'completed': return 'default';
-        case 'running': return 'secondary';
-        case 'failed': return 'destructive';
-        default: return 'outline';
+        case 'completed':
+            return 'default';
+        case 'running':
+            return 'secondary';
+        case 'failed':
+            return 'destructive';
+        default:
+            return 'outline';
     }
 }
 
@@ -92,50 +120,81 @@ export default function ScheduledScanShow({
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Scheduled Scans', href: scheduledScansIndex().url },
-        { title: scheduledScan.property?.name ?? `Scan #${scheduledScan.id}`, href: '#' },
+        {
+            title: scheduledScan.property?.name ?? `Scan #${scheduledScan.id}`,
+            href: '#',
+        },
     ];
 
     async function deleteScheduledScan() {
-        if (!confirm(`Delete the schedule for "${scheduledScan.property?.name ?? `Schedule #${scheduledScan.id}`}"? This cannot be undone.`)) {
+        if (
+            !confirm(
+                `Delete the schedule for "${scheduledScan.property?.name ?? `Schedule #${scheduledScan.id}`}"? This cannot be undone.`,
+            )
+        ) {
             return;
         }
 
         if (!scheduledScan.property) {
-            setDeleteError('This schedule has no property and cannot be deleted here.');
+            setDeleteError(
+                'This schedule has no property and cannot be deleted here.',
+            );
             return;
         }
         setDeleting(true);
         setDeleteError(null);
 
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+        const csrfToken =
+            document
+                .querySelector('meta[name="csrf-token"]')
+                ?.getAttribute('content') ?? '';
 
         try {
-            const res = await fetch(`/api/properties/${scheduledScan.property.id}/scheduled-scan/${scheduledScan.id}`, {
-                method: 'DELETE',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': csrfToken,
+            const res = await fetch(
+                `/api/properties/${scheduledScan.property.id}/scheduled-scan/${scheduledScan.id}`,
+                {
+                    method: 'DELETE',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
                 },
-            });
+            );
             if (!res.ok) {
-                throw new Error(`Could not delete schedule (HTTP ${res.status}).`);
+                throw new Error(
+                    `Could not delete schedule (HTTP ${res.status}).`,
+                );
             }
             router.visit(scheduledScansIndex().url);
         } catch (failure) {
-            setDeleteError(failure instanceof Error ? failure.message : 'Could not delete schedule.');
+            setDeleteError(
+                failure instanceof Error
+                    ? failure.message
+                    : 'Could not delete schedule.',
+            );
             setDeleting(false);
         }
     }
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={scheduledScan.property?.name ?? `Scheduled Scan #${scheduledScan.id}`} />
+            <Head
+                title={
+                    scheduledScan.property?.name ??
+                    `Scheduled Scan #${scheduledScan.id}`
+                }
+            />
 
             <div className="flex flex-col gap-6 p-6">
                 {/* Header */}
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex items-start gap-4">
-                        <Button variant="ghost" size="sm" asChild className="mt-0.5">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            asChild
+                            className="mt-0.5"
+                        >
                             <Link href={scheduledScansIndex().url}>
                                 <ArrowLeft className="mr-1.5 h-4 w-4" />
                                 Back
@@ -145,10 +204,19 @@ export default function ScheduledScanShow({
                         <div>
                             <div className="flex items-center gap-3">
                                 <h1 className="mb-4 text-2xl font-bold">
-                                    {scheduledScan.property?.name ?? `Scheduled Scan #${scheduledScan.id}`}
+                                    {scheduledScan.property?.name ??
+                                        `Scheduled Scan #${scheduledScan.id}`}
                                 </h1>
-                                <Badge variant={scheduledScan.is_active ? 'default' : 'secondary'}>
-                                    {scheduledScan.is_active ? 'Active' : 'Paused'}
+                                <Badge
+                                    variant={
+                                        scheduledScan.is_active
+                                            ? 'default'
+                                            : 'secondary'
+                                    }
+                                >
+                                    {scheduledScan.is_active
+                                        ? 'Active'
+                                        : 'Paused'}
                                 </Badge>
                             </div>
                             {scheduledScan.property && (
@@ -161,62 +229,110 @@ export default function ScheduledScanShow({
 
                     <div className="flex flex-wrap gap-2">
                         {scheduledScan.property && (
-                            <Button size="sm" variant="outline" onClick={(event) => { rememberOpener(event.currentTarget); setEditOpen(true); }}>
-                                {!scheduledScan.is_active && (scheduledScan.pause_reason || scheduledScan.journey_missing) ? 'Review and resume' : 'Edit schedule'}
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(event) => {
+                                    rememberOpener(event.currentTarget);
+                                    setEditOpen(true);
+                                }}
+                            >
+                                {!scheduledScan.is_active &&
+                                (scheduledScan.pause_reason ||
+                                    scheduledScan.journey_missing)
+                                    ? 'Review and resume'
+                                    : 'Edit schedule'}
                             </Button>
                         )}
-                        <Button size="sm" variant="destructive" disabled={deleting} onClick={deleteScheduledScan}>
+                        <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={deleting}
+                            onClick={deleteScheduledScan}
+                        >
                             {deleting ? 'Deleting…' : 'Delete'}
                         </Button>
                     </div>
                 </div>
 
-                <p role="alert" className="text-sm text-destructive-foreground">{deleteError}</p>
-                {scheduledScan.pause_reason && <p className="text-sm">{scheduledScan.pause_reason}</p>}
+                <p role="alert" className="text-sm text-destructive-foreground">
+                    {deleteError}
+                </p>
+                {scheduledScan.pause_reason && (
+                    <p className="text-sm">{scheduledScan.pause_reason}</p>
+                )}
                 <Separator />
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     {/* Schedule details */}
                     <Card className="lg:col-span-2">
                         <CardHeader>
-                            <CardTitle className="text-base">Schedule</CardTitle>
+                            <CardTitle className="text-base">
+                                Schedule
+                            </CardTitle>
                         </CardHeader>
                         <CardContent>
                             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
                                 <div>
-                                    <dt className="text-muted-foreground">Scan target</dt>
+                                    <dt className="text-muted-foreground">
+                                        Scan target
+                                    </dt>
                                     <dd className="mt-0.5 font-medium">
-                                        {scheduledScan.journey ? `Journey: ${scheduledScan.journey.name}` : scheduledScan.journey_missing ? 'Journey unavailable' : 'Full site'}
+                                        {scheduledScan.journey
+                                            ? `Journey: ${scheduledScan.journey.name}`
+                                            : scheduledScan.journey_missing
+                                              ? 'Journey unavailable'
+                                              : 'Full site'}
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-muted-foreground">Type</dt>
-                                    <dd className="mt-0.5 font-medium capitalize">{frequencyLabel(scheduledScan)}</dd>
+                                    <dt className="text-muted-foreground">
+                                        Type
+                                    </dt>
+                                    <dd className="mt-0.5 font-medium capitalize">
+                                        {frequencyLabel(scheduledScan)}
+                                    </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-muted-foreground">Schedule</dt>
-                                    <dd className="mt-0.5 font-medium">{scheduleDetail(scheduledScan)}</dd>
+                                    <dt className="text-muted-foreground">
+                                        Schedule
+                                    </dt>
+                                    <dd className="mt-0.5 font-medium">
+                                        {scheduleDetail(scheduledScan)}
+                                    </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-muted-foreground">Next Run</dt>
+                                    <dt className="text-muted-foreground">
+                                        Next Run
+                                    </dt>
                                     <dd className="mt-0.5 font-medium">
                                         {scheduledScan.next_run_at
-                                            ? new Date(scheduledScan.next_run_at).toLocaleString()
+                                            ? new Date(
+                                                  scheduledScan.next_run_at,
+                                              ).toLocaleString()
                                             : '—'}
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-muted-foreground">Last Run</dt>
+                                    <dt className="text-muted-foreground">
+                                        Last Run
+                                    </dt>
                                     <dd className="mt-0.5 font-medium">
                                         {scheduledScan.last_run_at
-                                            ? new Date(scheduledScan.last_run_at).toLocaleString()
+                                            ? new Date(
+                                                  scheduledScan.last_run_at,
+                                              ).toLocaleString()
                                             : 'Never'}
                                     </dd>
                                 </div>
                                 {scheduledScan.timezone && (
                                     <div>
-                                        <dt className="text-muted-foreground">Timezone</dt>
-                                        <dd className="mt-0.5 font-medium">{scheduledScan.timezone}</dd>
+                                        <dt className="text-muted-foreground">
+                                            Timezone
+                                        </dt>
+                                        <dd className="mt-0.5 font-medium">
+                                            {scheduledScan.timezone}
+                                        </dd>
                                     </div>
                                 )}
                             </dl>
@@ -227,13 +343,19 @@ export default function ScheduledScanShow({
                     <div className="flex flex-col gap-4">
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Property</CardTitle>
+                                <CardTitle className="text-base">
+                                    Property
+                                </CardTitle>
                             </CardHeader>
                             <CardContent className="text-sm">
                                 {scheduledScan.property ? (
                                     <div className="space-y-1">
                                         <Link
-                                            href={PropertyController.show(scheduledScan.property.id).url}
+                                            href={
+                                                PropertyController.show(
+                                                    scheduledScan.property.id,
+                                                ).url
+                                            }
                                             className="flex items-center gap-1.5 font-medium text-primary hover:underline"
                                         >
                                             <Globe className="h-4 w-4 shrink-0" />
@@ -244,18 +366,24 @@ export default function ScheduledScanShow({
                                         </p>
                                     </div>
                                 ) : (
-                                    <p className="text-muted-foreground">No property linked</p>
+                                    <p className="text-muted-foreground">
+                                        No property linked
+                                    </p>
                                 )}
                             </CardContent>
                         </Card>
 
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Organization</CardTitle>
+                                <CardTitle className="text-base">
+                                    Organization
+                                </CardTitle>
                             </CardHeader>
                             <CardContent className="text-sm">
                                 {scheduledScan.organization ? (
-                                    <p className="font-medium">{scheduledScan.organization.name}</p>
+                                    <p className="font-medium">
+                                        {scheduledScan.organization.name}
+                                    </p>
                                 ) : (
                                     <p className="text-muted-foreground">—</p>
                                 )}
@@ -274,31 +402,52 @@ export default function ScheduledScanShow({
                         </div>
                     ) : (
                         <div className="rounded border">
-                            <table className="w-full text-sm data-table">
+                            <table className="data-table w-full text-sm">
                                 <thead className="border-b bg-muted/50">
                                     <tr className="text-xs text-muted-foreground">
-                                        <th className="px-4 py-3 text-left font-medium">Started</th>
-                                        <th className="px-4 py-3 text-left font-medium">Completed</th>
-                                        <th className="px-4 py-3 text-left font-medium">Status</th>
-                                        <th className="px-4 py-3 text-right font-medium">Pages</th>
-                                        <th className="px-4 py-3 text-right font-medium">Violations</th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Started
+                                        </th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Completed
+                                        </th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Status
+                                        </th>
+                                        <th className="px-4 py-3 text-right font-medium">
+                                            Pages
+                                        </th>
+                                        <th className="px-4 py-3 text-right font-medium">
+                                            Violations
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y">
                                     {recentScans.map((scan) => (
-                                        <tr key={scan.id} className="transition-colors hover:bg-muted/30">
+                                        <tr
+                                            key={scan.id}
+                                            className="transition-colors hover:bg-muted/30"
+                                        >
                                             <td className="px-4 py-3 text-muted-foreground">
                                                 {scan.started_at
-                                                    ? new Date(scan.started_at).toLocaleString()
+                                                    ? new Date(
+                                                          scan.started_at,
+                                                      ).toLocaleString()
                                                     : '—'}
                                             </td>
                                             <td className="px-4 py-3 text-muted-foreground">
                                                 {scan.completed_at
-                                                    ? new Date(scan.completed_at).toLocaleString()
+                                                    ? new Date(
+                                                          scan.completed_at,
+                                                      ).toLocaleString()
                                                     : '—'}
                                             </td>
                                             <td className="px-4 py-3">
-                                                <Badge variant={scanStatusVariant(scan.status)}>
+                                                <Badge
+                                                    variant={scanStatusVariant(
+                                                        scan.status,
+                                                    )}
+                                                >
                                                     {scan.status}
                                                 </Badge>
                                             </td>
@@ -317,7 +466,10 @@ export default function ScheduledScanShow({
                 </div>
             </div>
             <Dialog open={editOpen} onOpenChange={setEditOpen}>
-                <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto" onCloseAutoFocus={restoreFocus}>
+                <DialogContent
+                    className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto"
+                    onCloseAutoFocus={restoreFocus}
+                >
                     <DialogHeader>
                         <DialogTitle>Review scheduled scan</DialogTitle>
                     </DialogHeader>

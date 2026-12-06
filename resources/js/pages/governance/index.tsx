@@ -13,7 +13,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
@@ -37,9 +43,13 @@ type PageProps = {
     properties: Property[];
 };
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Governance', href: '/governance' }];
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: 'Governance', href: '/governance' },
+];
 
-function statusVariant(status: ReportSummary['status']): 'default' | 'secondary' | 'destructive' | 'outline' {
+function statusVariant(
+    status: ReportSummary['status'],
+): 'default' | 'secondary' | 'destructive' | 'outline' {
     switch (status) {
         case 'completed':
             return 'default';
@@ -83,7 +93,8 @@ export default function Index({ reports, properties }: PageProps) {
     }
 
     function handleDelete(id: number) {
-        if (!confirm('Delete this governance report? This cannot be undone.')) return;
+        if (!confirm('Delete this governance report? This cannot be undone.'))
+            return;
         setDeletingId(id);
         router.delete(`/governance/${id}`, {
             onFinish: () => setDeletingId(null),
@@ -91,55 +102,90 @@ export default function Index({ reports, properties }: PageProps) {
     }
 
     const agencyReports = reports.filter((r) => r.report_scope === 'agency');
-    const propertyReports = reports.filter((r) => r.report_scope === 'property');
+    const propertyReports = reports.filter(
+        (r) => r.report_scope === 'property',
+    );
 
     function ReportTable({ rows }: { rows: ReportSummary[] }) {
         return (
             <div className="rounded border">
-                <table className="w-full text-sm data-table">
+                <table className="data-table w-full text-sm">
                     <thead className="border-b bg-muted/50">
                         <tr className="text-xs text-muted-foreground">
-                            <th className="px-4 py-3 text-left font-medium">Scope</th>
-                            <th className="px-4 py-3 text-left font-medium">Period</th>
-                            <th className="px-4 py-3 text-left font-medium">Status</th>
-                            <th className="px-4 py-3 text-left font-medium">Generated</th>
-                            <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
+                            <th className="px-4 py-3 text-left font-medium">
+                                Scope
+                            </th>
+                            <th className="px-4 py-3 text-left font-medium">
+                                Period
+                            </th>
+                            <th className="px-4 py-3 text-left font-medium">
+                                Status
+                            </th>
+                            <th className="px-4 py-3 text-left font-medium">
+                                Generated
+                            </th>
+                            <th className="px-4 py-3">
+                                <span className="sr-only">Actions</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody className="divide-y">
                         {rows.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                                    No reports yet. Click &ldquo;Generate Report&rdquo; to create one.
+                                <td
+                                    colSpan={5}
+                                    className="px-4 py-10 text-center text-sm text-muted-foreground"
+                                >
+                                    No reports yet. Click &ldquo;Generate
+                                    Report&rdquo; to create one.
                                 </td>
                             </tr>
                         ) : (
                             rows.map((report) => (
-                                <tr key={report.id} className="hover:bg-muted/30">
+                                <tr
+                                    key={report.id}
+                                    className="hover:bg-muted/30"
+                                >
                                     <td className="px-4 py-3">
                                         {report.property ? (
                                             <div>
-                                                <p className="font-medium">{report.property.name}</p>
-                                                <p className="text-xs text-muted-foreground">{report.property.base_url}</p>
+                                                <p className="font-medium">
+                                                    {report.property.name}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {report.property.base_url}
+                                                </p>
                                             </div>
                                         ) : (
-                                            <span className="font-medium text-muted-foreground">Agency-wide</span>
+                                            <span className="font-medium text-muted-foreground">
+                                                Agency-wide
+                                            </span>
                                         )}
                                     </td>
                                     <td className="px-4 py-3 text-muted-foreground">
-                                        {report.period_from} &rarr; {report.period_to}
+                                        {report.period_from} &rarr;{' '}
+                                        {report.period_to}
                                     </td>
                                     <td className="px-4 py-3">
-                                        <Badge variant={statusVariant(report.status)} className="capitalize">
+                                        <Badge
+                                            variant={statusVariant(
+                                                report.status,
+                                            )}
+                                            className="capitalize"
+                                        >
                                             {report.status}
                                         </Badge>
                                         {report.is_scheduled && (
-                                            <span className="ml-2 text-xs text-muted-foreground">scheduled</span>
+                                            <span className="ml-2 text-xs text-muted-foreground">
+                                                scheduled
+                                            </span>
                                         )}
                                     </td>
                                     <td className="px-4 py-3 text-muted-foreground">
                                         {report.generated_at
-                                            ? new Date(report.generated_at).toLocaleDateString()
+                                            ? new Date(
+                                                  report.generated_at,
+                                              ).toLocaleDateString()
                                             : '—'}
                                     </td>
                                     <td className="px-4 py-3">
@@ -153,8 +199,12 @@ export default function Index({ reports, properties }: PageProps) {
                                                 </Link>
                                             )}
                                             <button
-                                                onClick={() => handleDelete(report.id)}
-                                                disabled={deletingId === report.id}
+                                                onClick={() =>
+                                                    handleDelete(report.id)
+                                                }
+                                                disabled={
+                                                    deletingId === report.id
+                                                }
                                                 className="text-muted-foreground hover:text-destructive disabled:opacity-50"
                                                 aria-label="Delete report"
                                             >
@@ -183,10 +233,13 @@ export default function Index({ reports, properties }: PageProps) {
                 {/* Page header */}
                 <div className="flex items-start justify-between gap-4">
                     <div>
-                        <h1 className="mb-4 text-2xl font-bold">Governance Reports</h1>
-                        <p className="text-sm ">
-                            Executive-ready accessibility governance reports with generated narratives, risk trends,
-                            and traceable recommendations.
+                        <h1 className="mb-4 text-2xl font-bold">
+                            Governance Reports
+                        </h1>
+                        <p className="text-sm">
+                            Executive-ready accessibility governance reports
+                            with generated narratives, risk trends, and
+                            traceable recommendations.
                         </p>
                     </div>
 
@@ -199,63 +252,97 @@ export default function Index({ reports, properties }: PageProps) {
                         </DialogTrigger>
                         <DialogContent className="sm:max-w-md">
                             <DialogHeader>
-                                <DialogTitle>Generate Governance Report</DialogTitle>
+                                <DialogTitle>
+                                    Generate Governance Report
+                                </DialogTitle>
                             </DialogHeader>
-                            <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+                            <form
+                                onSubmit={handleSubmit}
+                                className="space-y-4 pt-2"
+                            >
                                 <div className="space-y-1.5">
                                     <Label htmlFor="report_scope">Scope</Label>
                                     <Select
                                         value={data.report_scope}
-                                        onValueChange={(v) => setData('report_scope', v as 'property' | 'agency')}
+                                        onValueChange={(v) =>
+                                            setData(
+                                                'report_scope',
+                                                v as 'property' | 'agency',
+                                            )
+                                        }
                                     >
                                         <SelectTrigger id="report_scope">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="property">Property</SelectItem>
-                                            <SelectItem value="agency">Agency-wide</SelectItem>
+                                            <SelectItem value="property">
+                                                Property
+                                            </SelectItem>
+                                            <SelectItem value="agency">
+                                                Agency-wide
+                                            </SelectItem>
                                         </SelectContent>
                                     </Select>
                                     {errors.report_scope && (
-                                        <p className="text-xs text-destructive">{errors.report_scope}</p>
+                                        <p className="text-xs text-destructive">
+                                            {errors.report_scope}
+                                        </p>
                                     )}
                                 </div>
 
                                 {data.report_scope === 'property' && (
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="property_id">Property</Label>
+                                        <Label htmlFor="property_id">
+                                            Property
+                                        </Label>
                                         <Select
                                             value={data.property_id}
-                                            onValueChange={(v) => setData('property_id', v)}
+                                            onValueChange={(v) =>
+                                                setData('property_id', v)
+                                            }
                                         >
                                             <SelectTrigger id="property_id">
                                                 <SelectValue placeholder="Select a property…" />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {properties.map((p) => (
-                                                    <SelectItem key={p.id} value={String(p.id)}>
+                                                    <SelectItem
+                                                        key={p.id}
+                                                        value={String(p.id)}
+                                                    >
                                                         {p.name}
                                                     </SelectItem>
                                                 ))}
                                             </SelectContent>
                                         </Select>
                                         {errors.property_id && (
-                                            <p className="text-xs text-destructive">{errors.property_id}</p>
+                                            <p className="text-xs text-destructive">
+                                                {errors.property_id}
+                                            </p>
                                         )}
                                     </div>
                                 )}
 
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="period_from">From</Label>
+                                        <Label htmlFor="period_from">
+                                            From
+                                        </Label>
                                         <Input
                                             id="period_from"
                                             type="date"
                                             value={data.period_from}
-                                            onChange={(e) => setData('period_from', e.target.value)}
+                                            onChange={(e) =>
+                                                setData(
+                                                    'period_from',
+                                                    e.target.value,
+                                                )
+                                            }
                                         />
                                         {errors.period_from && (
-                                            <p className="text-xs text-destructive">{errors.period_from}</p>
+                                            <p className="text-xs text-destructive">
+                                                {errors.period_from}
+                                            </p>
                                         )}
                                     </div>
                                     <div className="space-y-1.5">
@@ -264,16 +351,27 @@ export default function Index({ reports, properties }: PageProps) {
                                             id="period_to"
                                             type="date"
                                             value={data.period_to}
-                                            onChange={(e) => setData('period_to', e.target.value)}
+                                            onChange={(e) =>
+                                                setData(
+                                                    'period_to',
+                                                    e.target.value,
+                                                )
+                                            }
                                         />
                                         {errors.period_to && (
-                                            <p className="text-xs text-destructive">{errors.period_to}</p>
+                                            <p className="text-xs text-destructive">
+                                                {errors.period_to}
+                                            </p>
                                         )}
                                     </div>
                                 </div>
 
                                 <DialogFooter>
-                                    <Button type="submit" disabled={processing} className="w-full">
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full"
+                                    >
                                         {processing ? (
                                             <Spinner className="mr-1.5 h-4 w-4" />
                                         ) : (
@@ -290,17 +388,13 @@ export default function Index({ reports, properties }: PageProps) {
                 {/* Agency reports */}
 
                 <section>
-                    <h2 className="mb-4 text-sm">
-                        Agency-Wide Reports
-                    </h2>
+                    <h2 className="mb-4 text-sm">Agency-Wide Reports</h2>
                     <ReportTable rows={agencyReports} />
                 </section>
 
                 {/* Property reports */}
                 <section>
-                    <h2 className="mb-4 text-sm">
-                        Property Reports
-                    </h2>
+                    <h2 className="mb-4 text-sm">Property Reports</h2>
                     <ReportTable rows={propertyReports} />
                 </section>
             </div>

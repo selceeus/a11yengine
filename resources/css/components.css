@@ -11,11 +11,9 @@
 
 /*App container Global Styles*/
 #app {
-
-    :where([data-slot="button"]){
+    :where([data-slot='button']) {
         padding: 1.25rem;
     }
-
 }
 
 [data-slot='sidebar'] {
@@ -27,7 +25,7 @@
     :where(a) {
         font-size: 1rem;
         font-weight: var(--font-weight-semibold);
-        padding: 1.5rem 0 1.5rem .75rem;
+        padding: 1.5rem 0 1.5rem 0.75rem;
     }
     :where(a:hover) {
         font-weight: var(--font-weight-semibold);
@@ -35,10 +33,10 @@
     :where(a:hover svg) {
         color: var(--color-sidebar-accent-foreground);
     }
-    :where(a[data-active="true"]) {
+    :where(a[data-active='true']) {
         font-weight: var(--font-weight-bold);
     }
-    :where(a[data-active="true"] svg) {
+    :where(a[data-active='true'] svg) {
         color: var(--color-sidebar-accent-foreground);
     }
     :where(a:focus),
@@ -46,31 +44,30 @@
         outline: 2px solid var(--foreground);
         outline-offset: 3px;
     }
-    :where([data-slot="sidebar-header"] a:hover) {
+    :where([data-slot='sidebar-header'] a:hover) {
         background: none;
         background-color: transparent;
     }
-    :where([data-slot="sidebar-header"] svg){
+    :where([data-slot='sidebar-header'] svg) {
         width: unset;
         height: unset;
     }
 }
-[data-slot="accordion"] {
+[data-slot='accordion'] {
     background: var(--color-card);
     background-color: var(--color-card);
 
-    :where([data-state="open"][data-slot="accordion-item"]){
+    :where([data-state='open'][data-slot='accordion-item']) {
         background: color-mix(in srgb, var(--sidebar) 10%, var(--sidebar) 10%);
     }
 }
-[data-slot="sidebar-group-label"] {
+[data-slot='sidebar-group-label'] {
     font-size: 0.875rem;
     font-weight: var(--font-weight-medium);
     color: var(--color-sidebar-foreground);
     border-bottom-color: #bcbcbd;
 }
-[data-slot="sidebar-footer"] {
-
+[data-slot='sidebar-footer'] {
     :where(button) {
         color: var(--color-sidebar-foreground);
         font-size: 0.875rem;
@@ -84,24 +81,24 @@
     :where(button:hover svg) {
         color: var(--color-sidebar-foreground);
     }
-    :where(button[data-state="open"]) {
+    :where(button[data-state='open']) {
         background: var(--color-sidebar-foreground);
         color: var(--sidebar-accent-foreground);
     }
 }
-[data-slot="tabs-list"] {
+[data-slot='tabs-list'] {
     background: var(--primary-foreground);
     font-size: 0.875rem;
-    padding:1.5rem 0;
+    padding: 1.5rem 0;
 
     :where(button) {
         font-size: 0.875rem;
         font-weight: var(--font-weight-medium);
         padding: 1.25rem;
     }
-    :where([data-state="active"]) {
+    :where([data-state='active']) {
         color: var(--primary-foreground);
-        background: #0EA5E9;
+        background: #0ea5e9;
         font-weight: var(--font-weight-bold);
     }
 }

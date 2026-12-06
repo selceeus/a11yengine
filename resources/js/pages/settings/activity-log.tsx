@@ -4,7 +4,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -47,7 +53,8 @@ interface Props {
 }
 
 const categoryVariantMap: Record<string, string> = {
-    authentication: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
+    authentication:
+        'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
     team: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
     api: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
     scan: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300',
@@ -93,9 +100,12 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
             <div className="space-y-6 p-6">
                 <div className="flex items-start justify-between">
                     <div>
-                        <h1 className="mb-4 text-2xl font-bold">Activity Log</h1>
-                        <p className="text-muted-foreground mt-1 text-sm">
-                            Audit trail of all activity in your account over the past year.
+                        <h1 className="mb-4 text-2xl font-bold">
+                            Activity Log
+                        </h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Audit trail of all activity in your account over the
+                            past year.
                         </p>
                     </div>
                     <Button asChild variant="outline" size="sm">
@@ -104,18 +114,27 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
                 </div>
 
                 {/* Filters */}
-                <form onSubmit={applyFilters} className="flex flex-wrap items-end gap-4 rounded border p-4">
+                <form
+                    onSubmit={applyFilters}
+                    className="flex flex-wrap items-end gap-4 rounded border p-4"
+                >
                     <div className="space-y-1.5">
                         <Label htmlFor="category-filter">Category</Label>
                         <Select value={category} onValueChange={setCategory}>
-                            <SelectTrigger id="category-filter" className="w-44">
+                            <SelectTrigger
+                                id="category-filter"
+                                className="w-44"
+                            >
                                 <SelectValue placeholder="All categories" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value={UNSET}>All categories</SelectItem>
+                                <SelectItem value={UNSET}>
+                                    All categories
+                                </SelectItem>
                                 {categories.map((cat) => (
                                     <SelectItem key={cat} value={cat}>
-                                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                                        {cat.charAt(0).toUpperCase() +
+                                            cat.slice(1)}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -149,7 +168,12 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
                             Filter
                         </Button>
                         {hasFilters && (
-                            <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={clearFilters}
+                            >
                                 Clear
                             </Button>
                         )}
@@ -158,32 +182,55 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
 
                 {/* Summary */}
                 {logs.total > 0 && (
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-sm text-muted-foreground">
                         Showing {(logs.current_page - 1) * logs.per_page + 1}–
-                        {Math.min(logs.current_page * logs.per_page, logs.total)} of {logs.total} entries
+                        {Math.min(
+                            logs.current_page * logs.per_page,
+                            logs.total,
+                        )}{' '}
+                        of {logs.total} entries
                     </p>
                 )}
 
                 {logs.data.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">No activity log entries found.</p>
+                    <p className="text-sm text-muted-foreground">
+                        No activity log entries found.
+                    </p>
                 ) : (
                     <>
-                        <div className="overflow-x-auto rounded border" role="region" aria-label="Activity log" tabIndex={0}>
-                            <table className="w-full text-sm data-table">
+                        <div
+                            className="overflow-x-auto rounded border"
+                            role="region"
+                            aria-label="Activity log"
+                            tabIndex={0}
+                        >
+                            <table className="data-table w-full text-sm">
                                 <thead>
                                     <tr>
-                                        <th className="px-4 py-3 text-left font-medium">Date &amp; Time</th>
-                                        <th className="px-4 py-3 text-left font-medium">Event</th>
-                                        <th className="px-4 py-3 text-left font-medium">Actor</th>
-                                        <th className="px-4 py-3 text-left font-medium">Subject</th>
-                                        <th className="px-4 py-3 text-left font-medium">IP Address</th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Date &amp; Time
+                                        </th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Event
+                                        </th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Actor
+                                        </th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            Subject
+                                        </th>
+                                        <th className="px-4 py-3 text-left font-medium">
+                                            IP Address
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y">
                                     {logs.data.map((entry) => (
                                         <tr key={entry.id}>
-                                            <td className="text-muted-foreground whitespace-nowrap px-4 py-3">
-                                                {new Date(entry.created_at).toLocaleString(undefined, {
+                                            <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                                                {new Date(
+                                                    entry.created_at,
+                                                ).toLocaleString(undefined, {
                                                     year: 'numeric',
                                                     month: 'short',
                                                     day: 'numeric',
@@ -193,7 +240,9 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
                                             </td>
                                             <td className="px-4 py-3">
                                                 <div className="flex flex-col gap-1">
-                                                    <span>{entry.event_label}</span>
+                                                    <span>
+                                                        {entry.event_label}
+                                                    </span>
                                                     <Badge
                                                         variant="outline"
                                                         className={`w-fit border-0 text-xs ${categoryVariantMap[entry.event_category] ?? ''}`}
@@ -202,13 +251,13 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
                                                     </Badge>
                                                 </div>
                                             </td>
-                                            <td className="text-muted-foreground px-4 py-3">
+                                            <td className="px-4 py-3 text-muted-foreground">
                                                 {entry.actor_label ?? '—'}
                                             </td>
-                                            <td className="text-muted-foreground px-4 py-3">
+                                            <td className="px-4 py-3 text-muted-foreground">
                                                 {entry.subject_label ?? '—'}
                                             </td>
-                                            <td className="text-muted-foreground px-4 py-3 font-mono text-xs">
+                                            <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                                                 {entry.ip_address ?? '—'}
                                             </td>
                                         </tr>
@@ -225,9 +274,17 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
                                         <Button
                                             key={i}
                                             size="sm"
-                                            variant={link.active ? 'default' : 'outline'}
-                                            onClick={() => router.get(link.url!)}
-                                            dangerouslySetInnerHTML={{ __html: link.label }}
+                                            variant={
+                                                link.active
+                                                    ? 'default'
+                                                    : 'outline'
+                                            }
+                                            onClick={() =>
+                                                router.get(link.url!)
+                                            }
+                                            dangerouslySetInnerHTML={{
+                                                __html: link.label,
+                                            }}
                                         />
                                     ) : (
                                         <Button
@@ -235,7 +292,9 @@ export default function ActivityLogIndex({ logs, categories, filters }: Props) {
                                             size="sm"
                                             variant="outline"
                                             disabled
-                                            dangerouslySetInnerHTML={{ __html: link.label }}
+                                            dangerouslySetInnerHTML={{
+                                                __html: link.label,
+                                            }}
                                         />
                                     ),
                                 )}

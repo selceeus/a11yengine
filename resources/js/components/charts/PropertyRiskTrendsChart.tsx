@@ -29,7 +29,11 @@ const WINDOWS: { label: string; value: Window }[] = [
     { label: '90d', value: 90 },
 ];
 
-export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) {
+export function PropertyRiskTrendsChart({
+    propertyId,
+}: {
+    propertyId: number;
+}) {
     const [window, setWindow] = useState<Window>(30);
     const [data, setData] = useState<TrendsData | null>(null);
     const [loading, setLoading] = useState(true);
@@ -65,19 +69,26 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
     const noData = !loading && !error && (!data || data.has_data === false);
 
     const series = data?.series ?? [];
-    const chartCaption = data?.all_time ? 'Property risk trends — all available history' : 'Property risk trends';
+    const chartCaption = data?.all_time
+        ? 'Property risk trends — all available history'
+        : 'Property risk trends';
 
     const chartData = {
         labels: series.map((p) =>
             new Date(p.date + 'T00:00:00').toLocaleDateString(undefined, {
-                month: 'short', day: 'numeric', ...(data?.all_time && { year: 'numeric' }),
+                month: 'short',
+                day: 'numeric',
+                ...(data?.all_time && { year: 'numeric' }),
             }),
         ),
         datasets: [
             {
                 label: 'Risk score',
                 data: data?.all_time
-                    ? series.map((p) => ({ x: new Date(p.date + 'T00:00:00').getTime(), y: p.risk_score }))
+                    ? series.map((p) => ({
+                          x: new Date(p.date + 'T00:00:00').getTime(),
+                          y: p.risk_score,
+                      }))
                     : series.map((p) => p.risk_score),
                 borderColor: '#7c3aed',
                 backgroundColor: 'rgba(124,58,237,0.08)',
@@ -98,17 +109,28 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
             legend: { display: false },
             tooltip: {
                 callbacks: {
-                    ...(data?.all_time && { title: (items) => series[items[0]?.dataIndex]?.date ?? '' }),
+                    ...(data?.all_time && {
+                        title: (items) =>
+                            series[items[0]?.dataIndex]?.date ?? '',
+                    }),
                     label: (item) => {
                         const pt = series[item.dataIndex];
-                        return [`Risk score: ${pt.risk_score}`, `Open issues: ${pt.open_issues}`];
+                        return [
+                            `Risk score: ${pt.risk_score}`,
+                            `Open issues: ${pt.open_issues}`,
+                        ];
                     },
                 },
             },
         },
         scales: {
             x: {
-                ...(data?.all_time && historyDateScale(series.map((point) => new Date(point.date + 'T00:00:00').getTime()))),
+                ...(data?.all_time &&
+                    historyDateScale(
+                        series.map((point) =>
+                            new Date(point.date + 'T00:00:00').getTime(),
+                        ),
+                    )),
                 grid: { display: false },
             },
             y: {
@@ -132,7 +154,11 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
                     size="sm"
                 >
                     {WINDOWS.map((w) => (
-                        <ToggleGroupItem key={w.value} value={String(w.value)} aria-label={`Last ${w.value} days`}>
+                        <ToggleGroupItem
+                            key={w.value}
+                            value={String(w.value)}
+                            aria-label={`Last ${w.value} days`}
+                        >
                             {w.label}
                         </ToggleGroupItem>
                     ))}
@@ -141,9 +167,12 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
 
             {loading && <Skeleton className="h-full w-full rounded" />}
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {noData && <p className="text-sm ">No risk trend data yet.</p>}
+            {noData && <p className="text-sm">No risk trend data yet.</p>}
             {!loading && !error && data?.all_time && (
-                <p className="text-sm ">No data in the last {window} days. Showing all available history.</p>
+                <p className="text-sm">
+                    No data in the last {window} days. Showing all available
+                    history.
+                </p>
             )}
 
             {!loading && !error && data && !noData && (
@@ -160,7 +189,14 @@ export function PropertyRiskTrendsChart({ propertyId }: { propertyId: number }) 
                     <ChartDataTable
                         caption={chartCaption}
                         columns={['Date', 'Risk score', 'Open issues']}
-                        rows={series.map((point) => ({ key: point.date, cells: [point.date, point.risk_score, point.open_issues] }))}
+                        rows={series.map((point) => ({
+                            key: point.date,
+                            cells: [
+                                point.date,
+                                point.risk_score,
+                                point.open_issues,
+                            ],
+                        }))}
                     />
                 </>
             )}

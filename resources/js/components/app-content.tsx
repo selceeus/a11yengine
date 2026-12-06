@@ -7,14 +7,15 @@ type Props = React.ComponentProps<'main'> & {
 
 export function AppContent({ variant = 'header', children, ...props }: Props) {
     if (variant === 'sidebar') {
-        return <SidebarInset className="overflow-y-auto" {...props}>{children}</SidebarInset>;
+        return (
+            <SidebarInset className="overflow-y-auto" {...props}>
+                {children}
+            </SidebarInset>
+        );
     }
 
     return (
-        <main
-            className="flex w-full flex-1 flex-col gap-4"
-            {...props}
-        >
+        <main className="flex w-full flex-1 flex-col gap-4" {...props}>
             {children}
         </main>
     );

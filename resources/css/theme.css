@@ -64,11 +64,10 @@
 
     --text-fluid-body: clamp(1rem, 0.9375rem + 0.3125vw, 1.125rem);
     --text-fluid-body--line-height: 1.5;
-
 }
 
 :root {
-    --background: #F3F3F3 /*oklch(2 0 0)*/;
+    --background: #f3f3f3 /*oklch(2 0 0)*/;
     --foreground: #0f172a /*oklch(0.145 0 0)*/;
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.145 0 0);
@@ -87,13 +86,13 @@
     --border: oklch(87.925% 0.00437 15.982);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.2 0 0);
-    --chart-1: #CA3A20 /*oklch(0.646 0.222 41.116)*/;
-    --chart-2: #0EA5E9 /*oklch(0.6 0.118 184.704)*/;
-    --chart-3: #0F172A /*oklch(0.398 0.07 227.392)*/;
+    --chart-1: #ca3a20 /*oklch(0.646 0.222 41.116)*/;
+    --chart-2: #0ea5e9 /*oklch(0.6 0.118 184.704)*/;
+    --chart-3: #0f172a /*oklch(0.398 0.07 227.392)*/;
     --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: #F0B339 /*oklch(0.769 0.188 70.08)*/;
+    --chart-5: #f0b339 /*oklch(0.769 0.188 70.08)*/;
     --radius: 0;
-    --sidebar: #DADCDE /*oklch(38.446% 0.01239 17.511)*/;
+    --sidebar: #dadcde /*oklch(38.446% 0.01239 17.511)*/;
     --sidebar-foreground: #0f172a /*oklch(0.145 0 0)*/;
     --sidebar-primary: #0f172a /*oklch(0.205 0 0)*/;
     --sidebar-primary-foreground: oklch(0.985 0 0);

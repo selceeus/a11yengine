@@ -4,7 +4,13 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -18,8 +24,14 @@ type Organization = {
 export default function Edit({ organization }: { organization: Organization }) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Organizations', href: OrganizationController.index().url },
-        { title: organization.name, href: OrganizationController.show(organization.id).url },
-        { title: 'Edit', href: OrganizationController.edit(organization.id).url },
+        {
+            title: organization.name,
+            href: OrganizationController.show(organization.id).url,
+        },
+        {
+            title: 'Edit',
+            href: OrganizationController.edit(organization.id).url,
+        },
     ];
 
     return (
@@ -49,7 +61,12 @@ export default function Edit({ organization }: { organization: Organization }) {
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="domain">Domain <span className="text-muted-foreground">(optional)</span></Label>
+                                    <Label htmlFor="domain">
+                                        Domain{' '}
+                                        <span className="text-muted-foreground">
+                                            (optional)
+                                        </span>
+                                    </Label>
                                     <Input
                                         id="domain"
                                         name="domain"
@@ -61,13 +78,20 @@ export default function Edit({ organization }: { organization: Organization }) {
 
                                 <div className="grid gap-2">
                                     <Label htmlFor="status">Status</Label>
-                                    <Select name="status" defaultValue={organization.status}>
+                                    <Select
+                                        name="status"
+                                        defaultValue={organization.status}
+                                    >
                                         <SelectTrigger id="status">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="active">Active</SelectItem>
-                                            <SelectItem value="inactive">Inactive</SelectItem>
+                                            <SelectItem value="active">
+                                                Active
+                                            </SelectItem>
+                                            <SelectItem value="inactive">
+                                                Inactive
+                                            </SelectItem>
                                         </SelectContent>
                                     </Select>
                                     <InputError message={errors.status} />
@@ -75,10 +99,16 @@ export default function Edit({ organization }: { organization: Organization }) {
 
                                 <div className="flex items-center gap-3">
                                     <Button type="submit" disabled={processing}>
-                                        {processing ? 'Saving…' : 'Save changes'}
+                                        {processing
+                                            ? 'Saving…'
+                                            : 'Save changes'}
                                     </Button>
                                     <Link
-                                        href={OrganizationController.show(organization.id).url}
+                                        href={
+                                            OrganizationController.show(
+                                                organization.id,
+                                            ).url
+                                        }
                                         className="text-sm text-muted-foreground hover:text-foreground"
                                     >
                                         Cancel

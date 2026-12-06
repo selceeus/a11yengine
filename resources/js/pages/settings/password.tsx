@@ -77,7 +77,11 @@ export default function Password() {
                                         placeholder="Current password"
                                         required
                                         aria-invalid={!!errors.current_password}
-                                        aria-describedby={errors.current_password ? 'current-password-error' : undefined}
+                                        aria-describedby={
+                                            errors.current_password
+                                                ? 'current-password-error'
+                                                : undefined
+                                        }
                                     />
 
                                     <InputError
@@ -102,10 +106,18 @@ export default function Password() {
                                         placeholder="New password"
                                         required
                                         aria-invalid={!!errors.password}
-                                        aria-describedby={errors.password ? 'new-password-error' : undefined}
+                                        aria-describedby={
+                                            errors.password
+                                                ? 'new-password-error'
+                                                : undefined
+                                        }
                                     />
 
-                                    <InputError id="new-password-error" role="alert" message={errors.password} />
+                                    <InputError
+                                        id="new-password-error"
+                                        role="alert"
+                                        message={errors.password}
+                                    />
                                 </div>
 
                                 <div className="grid gap-2">
@@ -122,8 +134,14 @@ export default function Password() {
                                         autoComplete="new-password"
                                         placeholder="Confirm password"
                                         required
-                                        aria-invalid={!!errors.password_confirmation}
-                                        aria-describedby={errors.password_confirmation ? 'password-confirmation-error' : undefined}
+                                        aria-invalid={
+                                            !!errors.password_confirmation
+                                        }
+                                        aria-describedby={
+                                            errors.password_confirmation
+                                                ? 'password-confirmation-error'
+                                                : undefined
+                                        }
                                     />
 
                                     <InputError
@@ -142,17 +160,17 @@ export default function Password() {
                                     </Button>
 
                                     <div role="status">
-                                    <Transition
-                                        show={recentlySuccessful}
-                                        enter="transition ease-in-out"
-                                        enterFrom="opacity-0"
-                                        leave="transition ease-in-out"
-                                        leaveTo="opacity-0"
-                                    >
-                                        <p className="text-sm text-neutral-600">
-                                            Saved
-                                        </p>
-                                    </Transition>
+                                        <Transition
+                                            show={recentlySuccessful}
+                                            enter="transition ease-in-out"
+                                            enterFrom="opacity-0"
+                                            leave="transition ease-in-out"
+                                            leaveTo="opacity-0"
+                                        >
+                                            <p className="text-sm text-neutral-600">
+                                                Saved
+                                            </p>
+                                        </Transition>
                                     </div>
                                 </div>
                             </>

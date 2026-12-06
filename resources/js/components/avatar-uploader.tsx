@@ -6,7 +6,13 @@ import type { Area, Size } from 'react-easy-crop';
 import AvatarController from '@/actions/App/Http/Controllers/Settings/AvatarController';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { useInitials } from '@/hooks/use-initials';
 import { getCroppedImg } from '@/lib/crop-image';
 
@@ -22,7 +28,9 @@ export default function AvatarUploader() {
     const [rawSrc, setRawSrc] = useState<string | null>(null);
     const [crop, setCrop] = useState({ x: 0, y: 0 });
     const [zoom, setZoom] = useState(1);
-    const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(
+        null,
+    );
     const [croppedArea, setCroppedArea] = useState<Area | null>(null);
     const [mediaSize, setMediaSize] = useState<Size | null>(null);
     const [cropSize, setCropSize] = useState<Size | null>(null);
@@ -41,8 +49,12 @@ export default function AvatarUploader() {
 
     function movePhoto(x: number, y: number) {
         if (!mediaSize || !cropSize) return;
-        const maxX = Math.abs(mediaSize.width * zoom / 2 - cropSize.width / 2);
-        const maxY = Math.abs(mediaSize.height * zoom / 2 - cropSize.height / 2);
+        const maxX = Math.abs(
+            (mediaSize.width * zoom) / 2 - cropSize.width / 2,
+        );
+        const maxY = Math.abs(
+            (mediaSize.height * zoom) / 2 - cropSize.height / 2,
+        );
         setCrop((previous) => ({
             x: Math.max(-maxX, Math.min(maxX, previous.x + x)),
             y: Math.max(-maxY, Math.min(maxY, previous.y + y)),
@@ -83,7 +95,10 @@ export default function AvatarUploader() {
                     setRawSrc(null);
                     URL.revokeObjectURL(rawSrc);
                 },
-                onError: () => setUploadError('Could not save your photo. Please try again.'),
+                onError: () =>
+                    setUploadError(
+                        'Could not save your photo. Please try again.',
+                    ),
                 onFinish: () => setUploading(false),
             });
         } catch {
@@ -105,7 +120,10 @@ export default function AvatarUploader() {
         <div className="flex items-center gap-4">
             <div className="relative">
                 <Avatar className="h-16 w-16">
-                    <AvatarImage src={user.avatar ?? undefined} alt={user.name} />
+                    <AvatarImage
+                        src={user.avatar ?? undefined}
+                        alt={user.name}
+                    />
                     <AvatarFallback className="bg-neutral-200 text-lg text-black dark:bg-neutral-700 dark:text-white">
                         {getInitials(user.name)}
                     </AvatarFallback>
@@ -113,7 +131,7 @@ export default function AvatarUploader() {
                 <button
                     type="button"
                     onClick={openFilePicker}
-                    className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+                    className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
                     aria-label="Upload profile photo"
                 >
                     <Camera className="h-3 w-3" />
@@ -123,17 +141,31 @@ export default function AvatarUploader() {
             <div className="flex flex-col gap-1">
                 <p className="text-sm font-medium">Profile photo</p>
                 <div className="flex gap-2">
-                    <Button ref={uploadButtonRef} type="button" variant="outline" size="sm" onClick={openFilePicker}>
+                    <Button
+                        ref={uploadButtonRef}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={openFilePicker}
+                    >
                         Upload photo
                     </Button>
                     {user.avatar && (
-                        <Button type="button" variant="ghost" size="sm" onClick={handleRemove} className="text-destructive hover:text-destructive">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleRemove}
+                            className="text-destructive hover:text-destructive"
+                        >
                             <Trash2 className="mr-1 h-3 w-3" />
                             Remove
                         </Button>
                     )}
                 </div>
-                <p className="text-xs text-muted-foreground">JPG, PNG, GIF or WebP. Max 2 MB.</p>
+                <p className="text-xs text-muted-foreground">
+                    JPG, PNG, GIF or WebP. Max 2 MB.
+                </p>
             </div>
 
             <input
@@ -144,11 +176,18 @@ export default function AvatarUploader() {
                 onChange={handleFileChange}
             />
 
-            <Dialog open={!!rawSrc} onOpenChange={(open) => { if (!open) handleCancel(); }}>
+            <Dialog
+                open={!!rawSrc}
+                onOpenChange={(open) => {
+                    if (!open) handleCancel();
+                }}
+            >
                 <DialogContent
                     className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
                     onCloseAutoFocus={(event) => {
-                        const opener = openerRef.current?.isConnected ? openerRef.current : uploadButtonRef.current;
+                        const opener = openerRef.current?.isConnected
+                            ? openerRef.current
+                            : uploadButtonRef.current;
                         if (opener) {
                             event.preventDefault();
                             opener.focus();
@@ -182,22 +221,70 @@ export default function AvatarUploader() {
                         )}
                     </div>
 
-                    <p id={cropInstructionsId} className="text-sm text-muted-foreground">
-                        Use the arrow keys on the crop area or the buttons below to move the photo. Hold Shift with an arrow key for finer movement.
+                    <p
+                        id={cropInstructionsId}
+                        className="text-sm text-muted-foreground"
+                    >
+                        Use the arrow keys on the crop area or the buttons below
+                        to move the photo. Hold Shift with an arrow key for
+                        finer movement.
                     </p>
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Move photo">
-                        <Button type="button" variant="outline" size="sm" disabled={!mediaSize || !cropSize} onClick={() => movePhoto(0, -10)}>Move up</Button>
-                        <Button type="button" variant="outline" size="sm" disabled={!mediaSize || !cropSize} onClick={() => movePhoto(-10, 0)}>Move left</Button>
-                        <Button type="button" variant="outline" size="sm" disabled={!mediaSize || !cropSize} onClick={() => movePhoto(10, 0)}>Move right</Button>
-                        <Button type="button" variant="outline" size="sm" disabled={!mediaSize || !cropSize} onClick={() => movePhoto(0, 10)}>Move down</Button>
+                    <div
+                        className="flex flex-wrap gap-2"
+                        role="group"
+                        aria-label="Move photo"
+                    >
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!mediaSize || !cropSize}
+                            onClick={() => movePhoto(0, -10)}
+                        >
+                            Move up
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!mediaSize || !cropSize}
+                            onClick={() => movePhoto(-10, 0)}
+                        >
+                            Move left
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!mediaSize || !cropSize}
+                            onClick={() => movePhoto(10, 0)}
+                        >
+                            Move right
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!mediaSize || !cropSize}
+                            onClick={() => movePhoto(0, 10)}
+                        >
+                            Move down
+                        </Button>
                     </div>
                     <p role="status" className="text-sm text-muted-foreground">
-                        {croppedArea && `Crop begins ${croppedArea.x.toFixed(1)}% from the left and ${croppedArea.y.toFixed(1)}% from the top of the photo.`}
+                        {croppedArea &&
+                            `Crop begins ${croppedArea.x.toFixed(1)}% from the left and ${croppedArea.y.toFixed(1)}% from the top of the photo.`}
                     </p>
-                    {uploadError && <p role="alert" className="text-sm text-destructive">{uploadError}</p>}
+                    {uploadError && (
+                        <p role="alert" className="text-sm text-destructive">
+                            {uploadError}
+                        </p>
+                    )}
 
                     <div className="flex items-center gap-3 px-1">
-                        <span className="text-xs text-muted-foreground">Zoom</span>
+                        <span className="text-xs text-muted-foreground">
+                            Zoom
+                        </span>
                         <input
                             type="range"
                             min={1}
@@ -211,10 +298,19 @@ export default function AvatarUploader() {
                     </div>
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={handleCancel} disabled={uploading}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleCancel}
+                            disabled={uploading}
+                        >
                             Cancel
                         </Button>
-                        <Button type="button" onClick={handleApply} disabled={uploading || !croppedAreaPixels}>
+                        <Button
+                            type="button"
+                            onClick={handleApply}
+                            disabled={uploading || !croppedAreaPixels}
+                        >
                             {uploading ? 'Uploading…' : 'Apply & Save'}
                         </Button>
                     </DialogFooter>

@@ -27,9 +27,13 @@ type PropertyRow = {
     latestCluster: ClusterSummary | null;
 };
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Issue Clusters', href: '/issue-clusters' }];
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: 'Issue Clusters', href: '/issue-clusters' },
+];
 
-function statusVariant(status: ClusterSummary['status']): 'default' | 'secondary' | 'destructive' | 'outline' {
+function statusVariant(
+    status: ClusterSummary['status'],
+): 'default' | 'secondary' | 'destructive' | 'outline' {
     switch (status) {
         case 'completed':
             return 'default';
@@ -42,7 +46,13 @@ function statusVariant(status: ClusterSummary['status']): 'default' | 'secondary
 }
 
 function getCsrfToken(): string {
-    return (document.head.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
+    return (
+        (
+            document.head.querySelector(
+                'meta[name="csrf-token"]',
+            ) as HTMLMetaElement | null
+        )?.content ?? ''
+    );
 }
 
 export default function Index({ properties }: { properties: PropertyRow[] }) {
@@ -61,7 +71,9 @@ export default function Index({ properties }: { properties: PropertyRow[] }) {
             });
 
             // Navigate to property show page where the IssueClusterPanel will poll for progress
-            router.visit(PropertyController.show(property.id).url + '#clusters');
+            router.visit(
+                PropertyController.show(property.id).url + '#clusters',
+            );
         } catch {
             setGenerating((prev) => ({ ...prev, [property.id]: false }));
         }
@@ -74,76 +86,116 @@ export default function Index({ properties }: { properties: PropertyRow[] }) {
             <div className="flex flex-col gap-6 p-6">
                 <div>
                     <h1 className="mb-4 text-2xl font-bold">Issue Clusters</h1>
-                    <p className="text-sm ">
-                        Grouped accessibility issues by root cause and component, per property.
+                    <p className="text-sm">
+                        Grouped accessibility issues by root cause and
+                        component, per property.
                     </p>
                 </div>
 
                 <div className="rounded border">
-                    <table className="w-full text-sm data-table">
+                    <table className="data-table w-full text-sm">
                         <thead className="border-b bg-muted/50">
                             <tr className="text-xs text-muted-foreground">
-                                <th className="px-4 py-3 text-left font-medium">Property</th>
-                                <th className="px-4 py-3 text-left font-medium">Status</th>
-                                <th className="px-4 py-3 text-right font-medium">Clusters</th>
-                                <th className="px-4 py-3 text-right font-medium">Issues Analysed</th>
-                                <th className="px-4 py-3 text-left font-medium">Generated</th>
+                                <th className="px-4 py-3 text-left font-medium">
+                                    Property
+                                </th>
+                                <th className="px-4 py-3 text-left font-medium">
+                                    Status
+                                </th>
+                                <th className="px-4 py-3 text-right font-medium">
+                                    Clusters
+                                </th>
+                                <th className="px-4 py-3 text-right font-medium">
+                                    Issues Analysed
+                                </th>
+                                <th className="px-4 py-3 text-left font-medium">
+                                    Generated
+                                </th>
                                 <th className="px-4 py-3"></th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
                             {properties.length === 0 ? (
                                 <tr>
-                                    <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                                    <td
+                                        colSpan={6}
+                                        className="px-4 py-10 text-center text-sm text-muted-foreground"
+                                    >
                                         No properties found.
                                     </td>
                                 </tr>
                             ) : (
                                 properties.map((property) => {
                                     const cluster = property.latestCluster;
-                                    const isInProgress = cluster?.status === 'pending' || cluster?.status === 'processing';
+                                    const isInProgress =
+                                        cluster?.status === 'pending' ||
+                                        cluster?.status === 'processing';
 
                                     return (
-                                        <tr key={property.id} className="transition-colors hover:bg-muted/30">
+                                        <tr
+                                            key={property.id}
+                                            className="transition-colors hover:bg-muted/30"
+                                        >
                                             <td className="px-4 py-3">
                                                 <Link
-                                                    href={PropertyController.show(property.id).url}
+                                                    href={
+                                                        PropertyController.show(
+                                                            property.id,
+                                                        ).url
+                                                    }
                                                     className="font-medium hover:underline"
                                                 >
                                                     {property.name}
                                                 </Link>
-                                                <p className="truncate text-xs text-muted-foreground">{property.base_url}</p>
+                                                <p className="truncate text-xs text-muted-foreground">
+                                                    {property.base_url}
+                                                </p>
                                             </td>
 
                                             <td className="px-4 py-3">
                                                 {cluster ? (
-                                                    <Badge variant={statusVariant(cluster.status)} className="capitalize">
+                                                    <Badge
+                                                        variant={statusVariant(
+                                                            cluster.status,
+                                                        )}
+                                                        className="capitalize"
+                                                    >
                                                         {cluster.status}
                                                     </Badge>
                                                 ) : (
-                                                    <span className="text-muted-foreground">—</span>
+                                                    <span className="text-muted-foreground">
+                                                        —
+                                                    </span>
                                                 )}
                                             </td>
 
-                                            <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
+                                            <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
                                                 {cluster?.total_clusters ?? '—'}
                                             </td>
 
-                                            <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
-                                                {cluster?.open_issues_analyzed ?? '—'}
+                                            <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
+                                                {cluster?.open_issues_analyzed ??
+                                                    '—'}
                                             </td>
 
                                             <td className="px-4 py-3 text-muted-foreground">
                                                 {cluster?.generated_at
-                                                    ? new Date(cluster.generated_at).toLocaleDateString()
+                                                    ? new Date(
+                                                          cluster.generated_at,
+                                                      ).toLocaleDateString()
                                                     : '—'}
                                             </td>
 
                                             <td className="px-4 py-3">
                                                 <div className="flex items-center justify-end gap-3">
-                                                    {cluster?.status === 'completed' ? (
+                                                    {cluster?.status ===
+                                                    'completed' ? (
                                                         <Link
-                                                            href={IssueClusterController.show(cluster.id).url}
+                                                            href={
+                                                                IssueClusterController.show(
+                                                                    cluster.id,
+                                                                ).url
+                                                            }
                                                             className="text-sm text-primary hover:underline"
                                                         >
                                                             Details
@@ -151,7 +203,10 @@ export default function Index({ properties }: { properties: PropertyRow[] }) {
                                                     ) : cluster ? (
                                                         <Link
                                                             href={
-                                                                PropertyController.show(property.id).url + '#clusters'
+                                                                PropertyController.show(
+                                                                    property.id,
+                                                                ).url +
+                                                                '#clusters'
                                                             }
                                                             className="text-sm text-primary hover:underline"
                                                         >
@@ -162,15 +217,27 @@ export default function Index({ properties }: { properties: PropertyRow[] }) {
                                                     <Button
                                                         size="sm"
                                                         variant="outline"
-                                                        disabled={generating[property.id] ?? isInProgress}
-                                                        onClick={() => handleGenerate(property)}
+                                                        disabled={
+                                                            generating[
+                                                                property.id
+                                                            ] ?? isInProgress
+                                                        }
+                                                        onClick={() =>
+                                                            handleGenerate(
+                                                                property,
+                                                            )
+                                                        }
                                                     >
-                                                        {generating[property.id] || isInProgress ? (
+                                                        {generating[
+                                                            property.id
+                                                        ] || isInProgress ? (
                                                             <Spinner className="mr-1.5 h-3.5 w-3.5" />
                                                         ) : (
                                                             <Layers className="mr-1.5 h-3.5 w-3.5" />
                                                         )}
-                                                        {cluster ? 'Regenerate' : 'Generate'}
+                                                        {cluster
+                                                            ? 'Regenerate'
+                                                            : 'Generate'}
                                                     </Button>
                                                 </div>
                                             </td>

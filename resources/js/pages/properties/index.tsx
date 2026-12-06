@@ -22,7 +22,9 @@ type Property = {
     organization: Organization | null;
 };
 
-function riskVariant(risk: 'high' | 'medium' | 'low' | null): 'destructive' | 'default' | 'secondary' | 'outline' {
+function riskVariant(
+    risk: 'high' | 'medium' | 'low' | null,
+): 'destructive' | 'default' | 'secondary' | 'outline' {
     switch (risk) {
         case 'high':
             return 'destructive';
@@ -39,9 +41,19 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Properties', href: PropertyController.index().url },
 ];
 
-export default function Index({ properties, filters = {} }: { properties: Property[]; filters?: { search?: string } }) {
+export default function Index({
+    properties,
+    filters = {},
+}: {
+    properties: Property[];
+    filters?: { search?: string };
+}) {
     function search(value: string) {
-        router.get(PropertyController.index().url, value ? { search: value } : {}, { preserveState: true, replace: true });
+        router.get(
+            PropertyController.index().url,
+            value ? { search: value } : {},
+            { preserveState: true, replace: true },
+        );
     }
 
     return (
@@ -52,7 +64,9 @@ export default function Index({ properties, filters = {} }: { properties: Proper
                 <div className="flex items-center justify-between">
                     <h1 className="mb-4 text-2xl font-bold">Properties</h1>
                     <Button asChild>
-                        <Link href={PropertyController.create().url}>Add property</Link>
+                        <Link href={PropertyController.create().url}>
+                            Add property
+                        </Link>
                     </Button>
                 </div>
 
@@ -66,16 +80,30 @@ export default function Index({ properties, filters = {} }: { properties: Proper
                 />
 
                 <div className="rounded border">
-                    <table className="w-full text-sm data-table">
+                    <table className="data-table w-full text-sm">
                         <thead className="border-b bg-muted/100">
                             <tr className="text-sm text-muted-foreground">
-                                <th className="px-4 py-3 text-left font-semibold">Name</th>
-                                <th className="px-4 py-3 text-left font-semibold">URL</th>
-                                <th className="px-4 py-3 text-left font-semibold">Organization</th>
-                                <th className="px-4 py-3 text-left font-semibold">Industry</th>
-                                <th className="px-4 py-3 text-left font-semibold">Legal Risk</th>
-                                <th className="px-4 py-3 text-left font-semibold">Status</th>
-                                <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
+                                <th className="px-4 py-3 text-left font-semibold">
+                                    Name
+                                </th>
+                                <th className="px-4 py-3 text-left font-semibold">
+                                    URL
+                                </th>
+                                <th className="px-4 py-3 text-left font-semibold">
+                                    Organization
+                                </th>
+                                <th className="px-4 py-3 text-left font-semibold">
+                                    Industry
+                                </th>
+                                <th className="px-4 py-3 text-left font-semibold">
+                                    Legal Risk
+                                </th>
+                                <th className="px-4 py-3 text-left font-semibold">
+                                    Status
+                                </th>
+                                <th className="px-4 py-3">
+                                    <span className="sr-only">Actions</span>
+                                </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -83,11 +111,13 @@ export default function Index({ properties, filters = {} }: { properties: Proper
                                 <tr>
                                     <td
                                         colSpan={7}
-                                        className="px-4 py-10 text-center text-semibold text-md text-muted-foreground"
+                                        className="text-semibold text-md px-4 py-10 text-center text-muted-foreground"
                                     >
                                         No properties yet.{' '}
                                         <Link
-                                            href={PropertyController.create().url}
+                                            href={
+                                                PropertyController.create().url
+                                            }
                                             className="text-primary hover:underline"
                                         >
                                             Add one
@@ -101,7 +131,9 @@ export default function Index({ properties, filters = {} }: { properties: Proper
                                         key={property.id}
                                         className="transition-colors hover:bg-muted/30"
                                     >
-                                        <td className="px-4 py-3 font-semibold">{property.name}</td>
+                                        <td className="px-4 py-3 font-semibold">
+                                            {property.name}
+                                        </td>
                                         <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                                             <a
                                                 href={property.base_url}
@@ -120,19 +152,30 @@ export default function Index({ properties, filters = {} }: { properties: Proper
                                         </td>
                                         <td className="px-4 py-3">
                                             {property.legal_risk_level ? (
-                                                <Badge variant={riskVariant(property.legal_risk_level)} className="capitalize">
+                                                <Badge
+                                                    variant={riskVariant(
+                                                        property.legal_risk_level,
+                                                    )}
+                                                    className="capitalize"
+                                                >
                                                     {property.legal_risk_level}
                                                 </Badge>
                                             ) : (
-                                                <span className="text-muted-foreground">—</span>
+                                                <span className="text-muted-foreground">
+                                                    —
+                                                </span>
                                             )}
                                         </td>
-                                        <td className="px-4 py-3 capitalize text-muted-foreground">
+                                        <td className="px-4 py-3 text-muted-foreground capitalize">
                                             {property.status}
                                         </td>
                                         <td className="px-4 py-3 text-right">
                                             <Link
-                                                href={PropertyController.show(property.id).url}
+                                                href={
+                                                    PropertyController.show(
+                                                        property.id,
+                                                    ).url
+                                                }
                                                 className="text-md font-semibold text-primary hover:underline"
                                             >
                                                 View

@@ -40,11 +40,22 @@ const WINDOWS: { label: string; value: Window }[] = [
 ];
 
 const TABLEAU10 = [
-    '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f',
-    '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac',
+    '#4e79a7',
+    '#f28e2b',
+    '#e15759',
+    '#76b7b2',
+    '#59a14f',
+    '#edc948',
+    '#b07aa1',
+    '#ff9da7',
+    '#9c755f',
+    '#bab0ac',
 ];
 
-export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsChartProps) {
+export function OrgRiskTrendsChart({
+    agencyId,
+    organizationId,
+}: OrgRiskTrendsChartProps) {
     const [window, setWindow] = useState<Window>(30);
     const [data, setData] = useState<TrendsData | null>(null);
     const [loading, setLoading] = useState(true);
@@ -81,21 +92,29 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
         return () => controller.abort();
     }, [agencyId, organizationId, window]);
 
-    const noData = !loading && !error && (!data || data.organizations.length === 0);
+    const noData =
+        !loading && !error && (!data || data.organizations.length === 0);
     const orgs = data?.organizations ?? [];
     const allDates = orgs[0]?.series.map((p) => p.date) ?? [];
-    const chartCaption = data?.all_time ? 'Organisation risk trends — all available history' : 'Organisation risk trends';
+    const chartCaption = data?.all_time
+        ? 'Organisation risk trends — all available history'
+        : 'Organisation risk trends';
 
     const chartData = {
         labels: allDates.map((d) =>
             new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
-                month: 'short', day: 'numeric', ...(data?.all_time && { year: 'numeric' }),
+                month: 'short',
+                day: 'numeric',
+                ...(data?.all_time && { year: 'numeric' }),
             }),
         ),
         datasets: orgs.map((org, i) => ({
             label: org.name,
             data: data?.all_time
-                ? org.series.map((p) => ({ x: new Date(p.date + 'T00:00:00').getTime(), y: p.risk_score }))
+                ? org.series.map((p) => ({
+                      x: new Date(p.date + 'T00:00:00').getTime(),
+                      y: p.risk_score,
+                  }))
                 : org.series.map((p) => p.risk_score),
             borderColor: TABLEAU10[i % TABLEAU10.length],
             backgroundColor: 'transparent',
@@ -112,7 +131,9 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
             legend: { display: true, position: 'bottom' },
             tooltip: {
                 callbacks: {
-                    ...(data?.all_time && { title: (items) => allDates[items[0]?.dataIndex] ?? '' }),
+                    ...(data?.all_time && {
+                        title: (items) => allDates[items[0]?.dataIndex] ?? '',
+                    }),
                     label: (item) => {
                         const org = orgs[item.datasetIndex];
                         const pt = org?.series[item.dataIndex];
@@ -123,7 +144,12 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
         },
         scales: {
             x: {
-                ...(data?.all_time && historyDateScale(allDates.map((date) => new Date(date + 'T00:00:00').getTime()))),
+                ...(data?.all_time &&
+                    historyDateScale(
+                        allDates.map((date) =>
+                            new Date(date + 'T00:00:00').getTime(),
+                        ),
+                    )),
                 grid: { display: false },
             },
             y: {
@@ -147,7 +173,11 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
                     size="sm"
                 >
                     {WINDOWS.map((w) => (
-                        <ToggleGroupItem key={w.value} value={String(w.value)} aria-label={`Last ${w.value} days`}>
+                        <ToggleGroupItem
+                            key={w.value}
+                            value={String(w.value)}
+                            aria-label={`Last ${w.value} days`}
+                        >
                             {w.label}
                         </ToggleGroupItem>
                     ))}
@@ -156,9 +186,14 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
 
             {loading && <Skeleton className="h-48 w-full rounded" />}
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {noData && <p className="text-sm ">No organisation risk data yet.</p>}
+            {noData && (
+                <p className="text-sm">No organisation risk data yet.</p>
+            )}
             {!loading && !error && data?.all_time && (
-                <p className="text-sm ">No data in the last {window} days. Showing all available history.</p>
+                <p className="text-sm">
+                    No data in the last {window} days. Showing all available
+                    history.
+                </p>
             )}
 
             {!loading && !error && data && data.organizations.length > 0 && (
@@ -173,11 +208,23 @@ export function OrgRiskTrendsChart({ agencyId, organizationId }: OrgRiskTrendsCh
                     </div>
                     <ChartDataTable
                         caption={chartCaption}
-                        columns={['Organisation', 'Date', 'Risk score', 'Open issues']}
-                        rows={orgs.flatMap((org) => org.series.map((point) => ({
-                            key: `${org.id}-${point.date}`,
-                            cells: [org.name, point.date, point.risk_score ?? 'No snapshot', point.open_issues ?? 'No snapshot'],
-                        })))}
+                        columns={[
+                            'Organisation',
+                            'Date',
+                            'Risk score',
+                            'Open issues',
+                        ]}
+                        rows={orgs.flatMap((org) =>
+                            org.series.map((point) => ({
+                                key: `${org.id}-${point.date}`,
+                                cells: [
+                                    org.name,
+                                    point.date,
+                                    point.risk_score ?? 'No snapshot',
+                                    point.open_issues ?? 'No snapshot',
+                                ],
+                            })),
+                        )}
                     />
                 </>
             )}

@@ -48,39 +48,62 @@ export default function Index({ journeys }: { journeys: Journey[] }) {
                     </div>
                 ) : (
                     <div className="rounded border bg-card">
-                        <table className="w-full text-sm data-table">
+                        <table className="data-table w-full text-sm">
                             <thead>
                                 <tr className="text-muted-foreground">
-                                    <th className="px-4 py-3 font-medium">Name</th>
-                                    <th className="px-4 py-3 font-medium">Property</th>
-                                    <th className="px-4 py-3 font-medium">Steps</th>
+                                    <th className="px-4 py-3 font-medium">
+                                        Name
+                                    </th>
+                                    <th className="px-4 py-3 font-medium">
+                                        Property
+                                    </th>
+                                    <th className="px-4 py-3 font-medium">
+                                        Steps
+                                    </th>
                                     <th className="px-4 py-3 font-medium" />
                                 </tr>
                             </thead>
                             <tbody>
                                 {journeys.map((journey) => (
-                                    <tr key={journey.id} className="transition-colors hover:bg-muted/30">
+                                    <tr
+                                        key={journey.id}
+                                        className="transition-colors hover:bg-muted/30"
+                                    >
                                         <td className="px-4 py-3 font-medium">
                                             {journey.name}
                                             {journey.description && (
-                                                <p className="text-xs text-muted-foreground">{journey.description}</p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {journey.description}
+                                                </p>
                                             )}
                                         </td>
                                         <td className="px-4 py-3 text-muted-foreground">
                                             {journey.property?.name ?? '—'}
                                         </td>
                                         <td className="px-4 py-3">
-                                            <Badge variant="secondary">{journey.steps_count} steps</Badge>
+                                            <Badge variant="secondary">
+                                                {journey.steps_count} steps
+                                            </Badge>
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center justify-end gap-2">
-                                                <Button asChild variant="outline" size="sm">
-                                                    <Link href={`/journeys/${journey.id}/edit`}>Edit</Link>
+                                                <Button
+                                                    asChild
+                                                    variant="outline"
+                                                    size="sm"
+                                                >
+                                                    <Link
+                                                        href={`/journeys/${journey.id}/edit`}
+                                                    >
+                                                        Edit
+                                                    </Link>
                                                 </Button>
                                                 <Button
                                                     variant="destructive"
                                                     size="sm"
-                                                    onClick={() => destroy(journey)}
+                                                    onClick={() =>
+                                                        destroy(journey)
+                                                    }
                                                 >
                                                     Delete
                                                 </Button>

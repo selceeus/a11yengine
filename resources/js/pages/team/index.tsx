@@ -27,7 +27,11 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 function formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    return new Date(iso).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    });
 }
 
 export default function Index({
@@ -50,7 +54,9 @@ export default function Index({
                     <h1 className="mb-4 text-2xl font-bold">Team</h1>
                     {canManageTeam && (
                         <Button asChild size="sm">
-                            <Link href={TeamController.create().url}>Add member</Link>
+                            <Link href={TeamController.create().url}>
+                                Add member
+                            </Link>
                         </Button>
                     )}
                 </div>
@@ -63,45 +69,78 @@ export default function Index({
 
                 {/* Members */}
                 <section>
-                    <h2 className="mb-4 text-sm">
-                        Members ({members.length})
-                    </h2>
+                    <h2 className="mb-4 text-sm">Members ({members.length})</h2>
                     <div className="rounded border bg-card">
-                        <table className="w-full text-sm data-table">
+                        <table className="data-table w-full text-sm">
                             <thead>
                                 <tr className="text-muted-foreground">
-                                    <th className="px-4 py-2 text-left font-medium">Name</th>
-                                    <th className="px-4 py-2 text-left font-medium">Email</th>
-                                    <th className="px-4 py-2 text-left font-medium">Joined</th>
+                                    <th className="px-4 py-2 text-left font-medium">
+                                        Name
+                                    </th>
+                                    <th className="px-4 py-2 text-left font-medium">
+                                        Email
+                                    </th>
+                                    <th className="px-4 py-2 text-left font-medium">
+                                        Joined
+                                    </th>
                                     <th className="px-4 py-2" />
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
                                 {members.map((member) => (
                                     <tr key={member.id}>
-                                        <td className="px-4 py-3 font-medium">{member.name}</td>
-                                        <td className="px-4 py-3 text-muted-foreground">{member.email}</td>
-                                        <td className="px-4 py-3 text-muted-foreground">{formatDate(member.created_at)}</td>
+                                        <td className="px-4 py-3 font-medium">
+                                            {member.name}
+                                        </td>
+                                        <td className="px-4 py-3 text-muted-foreground">
+                                            {member.email}
+                                        </td>
+                                        <td className="px-4 py-3 text-muted-foreground">
+                                            {formatDate(member.created_at)}
+                                        </td>
                                         <td className="px-4 py-3 text-right">
                                             {canManageTeam && (
                                                 <div className="flex items-center justify-end gap-2">
-                                                    <Button variant="outline" size="sm" asChild>
-                                                        <Link href={TeamController.edit({ user: member.id }).url}>Edit</Link>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        asChild
+                                                    >
+                                                        <Link
+                                                            href={
+                                                                TeamController.edit(
+                                                                    {
+                                                                        user: member.id,
+                                                                    },
+                                                                ).url
+                                                            }
+                                                        >
+                                                            Edit
+                                                        </Link>
                                                     </Button>
-                                                    {member.id !== auth.user.id && (
-                                                        <RemoveMemberButton member={member} />
+                                                    {member.id !==
+                                                        auth.user.id && (
+                                                        <RemoveMemberButton
+                                                            member={member}
+                                                        />
                                                     )}
                                                 </div>
                                             )}
-                                            {!canManageTeam && member.id !== auth.user.id && (
-                                                <RemoveMemberButton member={member} />
-                                            )}
+                                            {!canManageTeam &&
+                                                member.id !== auth.user.id && (
+                                                    <RemoveMemberButton
+                                                        member={member}
+                                                    />
+                                                )}
                                         </td>
                                     </tr>
                                 ))}
                                 {members.length === 0 && (
                                     <tr>
-                                        <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
+                                        <td
+                                            colSpan={4}
+                                            className="px-4 py-6 text-center text-muted-foreground"
+                                        >
                                             No members yet.
                                         </td>
                                     </tr>
@@ -118,21 +157,33 @@ export default function Index({
                             Pending Invitations ({invitations.length})
                         </h2>
                         <div className="rounded border bg-card">
-                            <table className="w-full text-sm data-table">
+                            <table className="data-table w-full text-sm">
                                 <thead>
                                     <tr className="text-muted-foreground">
-                                        <th className="px-4 py-2 text-left font-medium">Email</th>
-                                        <th className="px-4 py-2 text-left font-medium">Sent</th>
+                                        <th className="px-4 py-2 text-left font-medium">
+                                            Email
+                                        </th>
+                                        <th className="px-4 py-2 text-left font-medium">
+                                            Sent
+                                        </th>
                                         <th className="px-4 py-2" />
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y">
                                     {invitations.map((invitation) => (
                                         <tr key={invitation.id}>
-                                            <td className="px-4 py-3">{invitation.email}</td>
-                                            <td className="px-4 py-3 text-muted-foreground">{formatDate(invitation.created_at)}</td>
+                                            <td className="px-4 py-3">
+                                                {invitation.email}
+                                            </td>
+                                            <td className="px-4 py-3 text-muted-foreground">
+                                                {formatDate(
+                                                    invitation.created_at,
+                                                )}
+                                            </td>
                                             <td className="px-4 py-3 text-right">
-                                                <CancelInvitationButton invitation={invitation} />
+                                                <CancelInvitationButton
+                                                    invitation={invitation}
+                                                />
                                             </td>
                                         </tr>
                                     ))}
@@ -144,9 +195,7 @@ export default function Index({
 
                 {/* Invite form */}
                 <section>
-                    <h2 className="mb-4 text-sm">
-                        Invite a team member
-                    </h2>
+                    <h2 className="mb-4 text-sm">Invite a team member</h2>
                     <div className="max-w-md rounded border bg-card p-6">
                         <Form
                             {...SendInvitationController.form()}
@@ -155,7 +204,9 @@ export default function Index({
                             {({ errors, processing }) => (
                                 <>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="email">Email address</Label>
+                                        <Label htmlFor="email">
+                                            Email address
+                                        </Label>
                                         <Input
                                             id="email"
                                             name="email"
@@ -165,8 +216,14 @@ export default function Index({
                                         />
                                         <InputError message={errors.email} />
                                     </div>
-                                    <Button type="submit" disabled={processing} className="w-fit">
-                                        {processing ? 'Sending…' : 'Send invitation'}
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-fit"
+                                    >
+                                        {processing
+                                            ? 'Sending…'
+                                            : 'Send invitation'}
                                     </Button>
                                 </>
                             )}
@@ -203,7 +260,9 @@ function CancelInvitationButton({ invitation }: { invitation: Invitation }) {
 
     function handleCancel() {
         if (!confirm(`Cancel invitation for ${invitation.email}?`)) return;
-        destroy(TeamController.destroyInvitation({ invitation: invitation.id }).url);
+        destroy(
+            TeamController.destroyInvitation({ invitation: invitation.id }).url,
+        );
     }
 
     return (

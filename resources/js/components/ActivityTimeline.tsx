@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, AlertTriangle, ClipboardCheck, KeyRound, LogIn, RefreshCw, ScanLine, Settings2, Users } from 'lucide-react';
+import {
+    Activity,
+    AlertTriangle,
+    ClipboardCheck,
+    KeyRound,
+    LogIn,
+    RefreshCw,
+    ScanLine,
+    Settings2,
+    Users,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { activityFeed as activityFeedRoute } from '@/routes/api';
@@ -31,43 +41,54 @@ export type ActivityFeedData = {
 type CategoryConfig = {
     nodeClass: string;
     badgeClass: string;
-    Icon: React.ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
+    Icon: React.ComponentType<{
+        size?: number;
+        className?: string;
+        'aria-hidden'?: boolean | 'true' | 'false';
+    }>;
 };
 
 const CATEGORY_CONFIG: Record<string, CategoryConfig> = {
     authentication: {
         nodeClass: 'bg-blue-500',
-        badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
+        badgeClass:
+            'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
         Icon: LogIn,
     },
     team: {
         nodeClass: 'bg-purple-500',
-        badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
+        badgeClass:
+            'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
         Icon: Users,
     },
     api: {
         nodeClass: 'bg-amber-500',
-        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+        badgeClass:
+            'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
         Icon: KeyRound,
     },
     scan: {
         nodeClass: 'bg-teal-500',
-        badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300',
+        badgeClass:
+            'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300',
         Icon: ScanLine,
     },
     issue: {
         nodeClass: 'bg-rose-500',
-        badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300',
+        badgeClass:
+            'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300',
         Icon: AlertTriangle,
     },
     audit: {
         nodeClass: 'bg-indigo-500',
-        badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300',
+        badgeClass:
+            'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300',
         Icon: ClipboardCheck,
     },
     settings: {
         nodeClass: 'bg-slate-500',
-        badgeClass: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300',
+        badgeClass:
+            'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300',
         Icon: Settings2,
     },
 };
@@ -85,7 +106,8 @@ function getCategoryConfig(category: string): CategoryConfig {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 const prefersReducedMotion =
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function relativeTime(iso: string): string {
     const diff = Date.now() - new Date(iso).getTime();
@@ -111,12 +133,20 @@ function dateGroupLabel(iso: string): string {
     yesterday.setDate(today.getDate() - 1);
 
     const toKey = (d: Date) =>
-        d.toLocaleDateString(undefined, { year: 'numeric', month: 'numeric', day: 'numeric' });
+        d.toLocaleDateString(undefined, {
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric',
+        });
 
     if (toKey(date) === toKey(today)) return 'Today';
     if (toKey(date) === toKey(yesterday)) return 'Yesterday';
 
-    return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    return date.toLocaleDateString(undefined, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
 }
 
 type DateGroup = { label: string; entries: ActivityEntry[] };
@@ -141,7 +171,9 @@ function TimelineNode({ category }: { category: string }) {
     const { nodeClass, Icon } = getCategoryConfig(category);
 
     return (
-        <div className={`z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${nodeClass}`}>
+        <div
+            className={`z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${nodeClass}`}
+        >
             <Icon size={14} className="text-white" aria-hidden />
         </div>
     );
@@ -178,26 +210,42 @@ function TimelineItem({
                 {!isLast && <div className="mt-1 w-px flex-1 bg-border" />}
             </div>
 
-            <div className="flex-1 pb-5 pt-0.5">
+            <div className="flex-1 pt-0.5 pb-5">
                 <p id={labelId} className="text-sm leading-snug">
-                    <span className="font-semibold text-foreground">{entry.actor_label}</span>
+                    <span className="font-semibold text-foreground">
+                        {entry.actor_label}
+                    </span>
                     {' — '}
-                    <span className="text-muted-foreground">{entry.event_label}</span>
+                    <span className="text-muted-foreground">
+                        {entry.event_label}
+                    </span>
                     {entry.subject_label && (
                         <>
                             {': '}
-                            <span className="font-medium text-foreground">{entry.subject_label}</span>
+                            <span className="font-medium text-foreground">
+                                {entry.subject_label}
+                            </span>
                         </>
                     )}
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${badgeClass}`}>
+                    <span
+                        className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${badgeClass}`}
+                    >
                         {entry.event_category}
                     </span>
-                    <time dateTime={entry.created_at} title={formatFullDate(entry.created_at)} className="text-xs text-muted-foreground">
+                    <time
+                        dateTime={entry.created_at}
+                        title={formatFullDate(entry.created_at)}
+                        className="text-xs text-muted-foreground"
+                    >
                         {relativeTime(entry.created_at)}
                     </time>
-                    {entry.ip_address && <span className="font-mono text-xs opacity-60">{entry.ip_address}</span>}
+                    {entry.ip_address && (
+                        <span className="font-mono text-xs opacity-60">
+                            {entry.ip_address}
+                        </span>
+                    )}
                 </div>
             </div>
         </li>
@@ -207,7 +255,9 @@ function TimelineItem({
 function TimelineDateGroupSeparator({ label }: { label: string }) {
     return (
         <li role="separator" aria-label={label}>
-            <h3 className="sticky top-0 z-20 bg-card py-1.5 text-xs font-medium text-muted-foreground">{label}</h3>
+            <h3 className="sticky top-0 z-20 bg-card py-1.5 text-xs font-medium text-muted-foreground">
+                {label}
+            </h3>
         </li>
     );
 }
@@ -216,7 +266,11 @@ function PollIndicator({ error }: { error: boolean }) {
     return (
         <div
             className="flex items-center gap-1.5 text-xs text-muted-foreground"
-            title={error ? 'Polling paused — connection issue' : 'Live updates active'}
+            title={
+                error
+                    ? 'Polling paused — connection issue'
+                    : 'Live updates active'
+            }
         >
             <span
                 className={`h-2 w-2 rounded-full ${error ? 'bg-amber-400' : 'animate-pulse bg-green-500'}`}
@@ -229,7 +283,11 @@ function PollIndicator({ error }: { error: boolean }) {
 
 export function TimelineSkeleton() {
     return (
-        <div className="flex flex-col gap-5" aria-busy="true" aria-label="Loading activity feed">
+        <div
+            className="flex flex-col gap-5"
+            aria-busy="true"
+            aria-label="Loading activity feed"
+        >
             {[0, 1, 2, 3, 4].map((i) => (
                 <div key={i} className="flex gap-4">
                     <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
@@ -254,11 +312,15 @@ interface ActivityTimelineProps {
 
 export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
     const [entries, setEntries] = useState<ActivityEntry[]>(initialData.data);
-    const [nextCursor, setNextCursor] = useState<string | null>(initialData.next_cursor);
+    const [nextCursor, setNextCursor] = useState<string | null>(
+        initialData.next_cursor,
+    );
     const [pendingNew, setPendingNew] = useState<ActivityEntry[]>([]);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [pollError, setPollError] = useState(false);
-    const [newIdIndexMap, setNewIdIndexMap] = useState<Map<number, number>>(new Map());
+    const [newIdIndexMap, setNewIdIndexMap] = useState<Map<number, number>>(
+        new Map(),
+    );
 
     const pollErrorCount = useRef(0);
     const highWaterMarkRef = useRef<number>(initialData.data[0]?.id ?? 0);
@@ -275,9 +337,12 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
             if (afterId === 0) return;
 
             try {
-                const res = await fetch(activityFeedRoute.url({ query: { after_id: afterId } }), {
-                    headers: { Accept: 'application/json' },
-                });
+                const res = await fetch(
+                    activityFeedRoute.url({ query: { after_id: afterId } }),
+                    {
+                        headers: { Accept: 'application/json' },
+                    },
+                );
 
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
@@ -307,7 +372,10 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
         setEntries((prev) => [...pendingNew, ...prev]);
         setPendingNew([]);
         setNewIdIndexMap(idMap);
-        setTimeout(() => setNewIdIndexMap(new Map()), pendingNew.length * 50 + 700);
+        setTimeout(
+            () => setNewIdIndexMap(new Map()),
+            pendingNew.length * 50 + 700,
+        );
     }
 
     async function loadMore() {
@@ -316,9 +384,12 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
         setIsLoadingMore(true);
 
         try {
-            const res = await fetch(activityFeedRoute.url({ query: { cursor: nextCursor } }), {
-                headers: { Accept: 'application/json' },
-            });
+            const res = await fetch(
+                activityFeedRoute.url({ query: { cursor: nextCursor } }),
+                {
+                    headers: { Accept: 'application/json' },
+                },
+            );
 
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
@@ -335,7 +406,11 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
     if (entries.length === 0 && pendingNew.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center py-12 text-sm text-muted-foreground">
-                <Activity size={32} className="mb-3 opacity-40" aria-hidden="true" />
+                <Activity
+                    size={32}
+                    className="mb-3 opacity-40"
+                    aria-hidden="true"
+                />
                 <p>No activity recorded yet.</p>
             </div>
         );
@@ -343,12 +418,18 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
 
     const groups = groupByDate(entries);
 
-    const flatItems: ({ type: 'separator'; label: string } | { type: 'entry'; entry: ActivityEntry; isLast: boolean })[] =
-        [];
+    const flatItems: (
+        | { type: 'separator'; label: string }
+        | { type: 'entry'; entry: ActivityEntry; isLast: boolean }
+    )[] = [];
     for (const group of groups) {
         flatItems.push({ type: 'separator', label: group.label });
         group.entries.forEach((entry, idx) => {
-            flatItems.push({ type: 'entry', entry, isLast: idx === group.entries.length - 1 });
+            flatItems.push({
+                type: 'entry',
+                entry,
+                isLast: idx === group.entries.length - 1,
+            });
         });
     }
 
@@ -359,17 +440,31 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
 
                 <div aria-live="polite" aria-atomic="true">
                     {pendingNew.length > 0 && (
-                        <Button variant="outline" size="sm" onClick={acceptPending} className="text-xs">
-                            ↑ {pendingNew.length} new event{pendingNew.length !== 1 ? 's' : ''} — click to load
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={acceptPending}
+                            className="text-xs"
+                        >
+                            ↑ {pendingNew.length} new event
+                            {pendingNew.length !== 1 ? 's' : ''} — click to load
                         </Button>
                     )}
                 </div>
             </div>
 
-            <ol role="feed" aria-label="Activity timeline" aria-busy={isLoadingMore} className="relative">
+            <ol
+                role="feed"
+                aria-label="Activity timeline"
+                aria-busy={isLoadingMore}
+                className="relative"
+            >
                 {flatItems.map((item, idx) =>
                     item.type === 'separator' ? (
-                        <TimelineDateGroupSeparator key={`sep-${item.label}-${idx}`} label={item.label} />
+                        <TimelineDateGroupSeparator
+                            key={`sep-${item.label}-${idx}`}
+                            label={item.label}
+                        />
                     ) : (
                         <TimelineItem
                             key={item.entry.id}
@@ -381,7 +476,11 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
                 )}
             </ol>
 
-            <div aria-live="polite" aria-atomic="true" className="pt-2 text-center">
+            <div
+                aria-live="polite"
+                aria-atomic="true"
+                className="pt-2 text-center"
+            >
                 {nextCursor !== null ? (
                     <Button
                         variant="outline"
@@ -392,7 +491,11 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
                     >
                         {isLoadingMore ? (
                             <>
-                                <RefreshCw size={14} className="mr-2 animate-spin" aria-hidden="true" />
+                                <RefreshCw
+                                    size={14}
+                                    className="mr-2 animate-spin"
+                                    aria-hidden="true"
+                                />
                                 Loading…
                             </>
                         ) : (
@@ -401,7 +504,9 @@ export function ActivityTimeline({ initialData }: ActivityTimelineProps) {
                     </Button>
                 ) : (
                     entries.length > 0 && (
-                        <p className="text-xs text-muted-foreground">All activity loaded</p>
+                        <p className="text-xs text-muted-foreground">
+                            All activity loaded
+                        </p>
                     )
                 )}
             </div>

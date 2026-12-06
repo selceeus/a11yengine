@@ -78,10 +78,14 @@ export default function Notifications({
                                                                 className="flex items-center justify-between rounded border p-3"
                                                             >
                                                                 <Label
-                                                                    htmlFor={prefKey}
+                                                                    htmlFor={
+                                                                        prefKey
+                                                                    }
                                                                     className="cursor-pointer"
                                                                 >
-                                                                    {channelLabel}
+                                                                    {
+                                                                        channelLabel
+                                                                    }
                                                                 </Label>
                                                                 <input
                                                                     type="hidden"
@@ -91,7 +95,9 @@ export default function Notifications({
                                                                 <Switch
                                                                     id={prefKey}
                                                                     name={`preferences[${prefKey}]`}
-                                                                    defaultChecked={enabled}
+                                                                    defaultChecked={
+                                                                        enabled
+                                                                    }
                                                                     value="1"
                                                                 />
                                                             </div>
@@ -104,25 +110,22 @@ export default function Notifications({
                                 )}
 
                                 <div className="flex items-center gap-4">
-                                    <Button
-                                        type="submit"
-                                        disabled={processing}
-                                    >
+                                    <Button type="submit" disabled={processing}>
                                         Save preferences
                                     </Button>
 
                                     <div role="status">
-                                    <Transition
-                                        show={recentlySuccessful}
-                                        enter="transition ease-in-out"
-                                        enterFrom="opacity-0"
-                                        leave="transition ease-in-out"
-                                        leaveTo="opacity-0"
-                                    >
-                                        <p className="text-sm text-neutral-600">
-                                            Saved.
-                                        </p>
-                                    </Transition>
+                                        <Transition
+                                            show={recentlySuccessful}
+                                            enter="transition ease-in-out"
+                                            enterFrom="opacity-0"
+                                            leave="transition ease-in-out"
+                                            leaveTo="opacity-0"
+                                        >
+                                            <p className="text-sm text-neutral-600">
+                                                Saved.
+                                            </p>
+                                        </Transition>
                                     </div>
                                 </div>
                             </>

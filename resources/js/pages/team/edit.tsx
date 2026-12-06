@@ -7,7 +7,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -36,7 +42,10 @@ export default function Edit({
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Team', href: TeamController.index().url },
-        { title: member.name, href: TeamController.edit({ user: member.id }).url },
+        {
+            title: member.name,
+            href: TeamController.edit({ user: member.id }).url,
+        },
     ];
 
     return (
@@ -47,7 +56,10 @@ export default function Edit({
                 <div className="flex items-center gap-3">
                     <Heading level={1} title={`Edit ${member.name}`} />
                     {member.must_change_password && (
-                        <Badge variant="outline" className="text-amber-600 border-amber-400">
+                        <Badge
+                            variant="outline"
+                            className="border-amber-400 text-amber-600"
+                        >
                             Must change password
                         </Badge>
                     )}
@@ -61,8 +73,12 @@ export default function Edit({
 
                 {/* Profile section */}
                 <section className="max-w-md">
-                    <Heading variant="small" title="Profile" description="Update name and email address." />
-                    <div className="rounded border bg-card p-6 mt-4">
+                    <Heading
+                        variant="small"
+                        title="Profile"
+                        description="Update name and email address."
+                    />
+                    <div className="mt-4 rounded border bg-card p-6">
                         <Form
                             {...TeamController.update.form({ user: member.id })}
                             options={{ preserveScroll: true }}
@@ -72,17 +88,36 @@ export default function Edit({
                                 <>
                                     <div className="grid gap-2">
                                         <Label htmlFor="name">Name</Label>
-                                        <Input id="name" name="name" defaultValue={member.name} type="text" required />
+                                        <Input
+                                            id="name"
+                                            name="name"
+                                            defaultValue={member.name}
+                                            type="text"
+                                            required
+                                        />
                                         <InputError message={errors.name} />
                                     </div>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="email">Email address</Label>
-                                        <Input id="email" name="email" defaultValue={member.email} type="email" required />
+                                        <Label htmlFor="email">
+                                            Email address
+                                        </Label>
+                                        <Input
+                                            id="email"
+                                            name="email"
+                                            defaultValue={member.email}
+                                            type="email"
+                                            required
+                                        />
                                         <InputError message={errors.email} />
                                     </div>
                                     <div>
-                                        <Button type="submit" disabled={processing}>
-                                            {processing ? 'Saving…' : 'Save changes'}
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                        >
+                                            {processing
+                                                ? 'Saving…'
+                                                : 'Save changes'}
                                         </Button>
                                     </div>
                                 </>
@@ -98,16 +133,20 @@ export default function Edit({
                         title="Reset password"
                         description="Set a new temporary password. The user will be required to change it on next login."
                     />
-                    <div className="rounded border bg-card p-6 mt-4">
+                    <div className="mt-4 rounded border bg-card p-6">
                         <Form
-                            {...TeamController.updatePassword.form({ user: member.id })}
+                            {...TeamController.updatePassword.form({
+                                user: member.id,
+                            })}
                             options={{ preserveScroll: true }}
                             className="flex flex-col gap-5"
                         >
                             {({ errors, processing }) => (
                                 <>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="new-password">New password</Label>
+                                        <Label htmlFor="new-password">
+                                            New password
+                                        </Label>
                                         <Input
                                             id="new-password"
                                             name="password"
@@ -118,7 +157,9 @@ export default function Edit({
                                         <InputError message={errors.password} />
                                     </div>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="new-password-confirmation">Confirm password</Label>
+                                        <Label htmlFor="new-password-confirmation">
+                                            Confirm password
+                                        </Label>
                                         <Input
                                             id="new-password-confirmation"
                                             name="password_confirmation"
@@ -128,8 +169,14 @@ export default function Edit({
                                         />
                                     </div>
                                     <div>
-                                        <Button type="submit" disabled={processing} variant="outline">
-                                            {processing ? 'Updating…' : 'Update password'}
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                            variant="outline"
+                                        >
+                                            {processing
+                                                ? 'Updating…'
+                                                : 'Update password'}
                                         </Button>
                                     </div>
                                 </>
@@ -140,10 +187,16 @@ export default function Edit({
 
                 {/* Role section */}
                 <section className="max-w-md">
-                    <Heading variant="small" title="Agency role" description="Assign an agency-level role to this user." />
-                    <div className="rounded border bg-card p-6 mt-4">
+                    <Heading
+                        variant="small"
+                        title="Agency role"
+                        description="Assign an agency-level role to this user."
+                    />
+                    <div className="mt-4 rounded border bg-card p-6">
                         <Form
-                            {...TeamController.updateRole.form({ user: member.id })}
+                            {...TeamController.updateRole.form({
+                                user: member.id,
+                            })}
                             options={{ preserveScroll: true }}
                             className="flex flex-col gap-5"
                         >
@@ -151,14 +204,24 @@ export default function Edit({
                                 <>
                                     <div className="grid gap-2">
                                         <Label htmlFor="role">Role</Label>
-                                        <Select name="role" defaultValue={currentRole ?? 'no-role'}>
+                                        <Select
+                                            name="role"
+                                            defaultValue={
+                                                currentRole ?? 'no-role'
+                                            }
+                                        >
                                             <SelectTrigger id="role">
                                                 <SelectValue placeholder="No role assigned" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="no-role">No role</SelectItem>
+                                                <SelectItem value="no-role">
+                                                    No role
+                                                </SelectItem>
                                                 {availableRoles.map((role) => (
-                                                    <SelectItem key={role.value} value={role.value}>
+                                                    <SelectItem
+                                                        key={role.value}
+                                                        value={role.value}
+                                                    >
                                                         {role.label}
                                                     </SelectItem>
                                                 ))}
@@ -167,8 +230,14 @@ export default function Edit({
                                         <InputError message={errors.role} />
                                     </div>
                                     <div>
-                                        <Button type="submit" disabled={processing} variant="outline">
-                                            {processing ? 'Saving…' : 'Save role'}
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                            variant="outline"
+                                        >
+                                            {processing
+                                                ? 'Saving…'
+                                                : 'Save role'}
                                         </Button>
                                     </div>
                                 </>
@@ -179,7 +248,9 @@ export default function Edit({
 
                 <div>
                     <Button variant="ghost" asChild>
-                        <Link href={TeamController.index().url}>← Back to team</Link>
+                        <Link href={TeamController.index().url}>
+                            ← Back to team
+                        </Link>
                     </Button>
                 </div>
             </div>

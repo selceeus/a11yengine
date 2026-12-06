@@ -35,7 +35,9 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Details', href: '#' },
 ];
 
-function severityVariant(sev: Cluster['severity']): 'default' | 'secondary' | 'destructive' | 'outline' {
+function severityVariant(
+    sev: Cluster['severity'],
+): 'default' | 'secondary' | 'destructive' | 'outline' {
     switch (sev) {
         case 'critical':
             return 'destructive';
@@ -48,7 +50,9 @@ function severityVariant(sev: Cluster['severity']): 'default' | 'secondary' | 'd
     }
 }
 
-function priorityVariant(priority: Cluster['priority']): 'default' | 'secondary' | 'outline' {
+function priorityVariant(
+    priority: Cluster['priority'],
+): 'default' | 'secondary' | 'outline' {
     switch (priority) {
         case 'high':
             return 'default';
@@ -77,11 +81,19 @@ export default function Show({ cluster }: PageProps) {
                             <ArrowLeft className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="mb-4 text-2xl font-bold">Issue Clusters — {propertyName}</h1>
-                            <p className="text-sm ">
+                            <h1 className="mb-4 text-2xl font-bold">
+                                Issue Clusters — {propertyName}
+                            </h1>
+                            <p className="text-sm">
                                 {cluster.property?.base_url}
                                 {cluster.generated_at && (
-                                    <> &middot; Generated {new Date(cluster.generated_at).toLocaleDateString()}</>
+                                    <>
+                                        {' '}
+                                        &middot; Generated{' '}
+                                        {new Date(
+                                            cluster.generated_at,
+                                        ).toLocaleDateString()}
+                                    </>
                                 )}
                             </p>
                         </div>
@@ -91,9 +103,13 @@ export default function Show({ cluster }: PageProps) {
                 {/* Error state */}
                 {cluster.status === 'failed' && (
                     <div className="rounded border border-destructive/40 bg-destructive/5 p-4">
-                        <p className="text-sm font-medium text-destructive">Cluster generation failed.</p>
+                        <p className="text-sm font-medium text-destructive">
+                            Cluster generation failed.
+                        </p>
                         {cluster.error_message && (
-                            <p className="mt-1 text-xs text-muted-foreground">{cluster.error_message}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                {cluster.error_message}
+                            </p>
                         )}
                     </div>
                 )}
@@ -101,16 +117,28 @@ export default function Show({ cluster }: PageProps) {
                 {/* Summary stats */}
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="rounded border bg-card p-4">
-                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Clusters</p>
-                        <p className="mt-1 text-2xl font-bold tabular-nums">{cluster.total_clusters ?? 0}</p>
+                        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            Clusters
+                        </p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">
+                            {cluster.total_clusters ?? 0}
+                        </p>
                     </div>
                     <div className="rounded border bg-card p-4">
-                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Issues Analysed</p>
-                        <p className="mt-1 text-2xl font-bold tabular-nums">{cluster.open_issues_analyzed ?? 0}</p>
+                        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            Issues Analysed
+                        </p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">
+                            {cluster.open_issues_analyzed ?? 0}
+                        </p>
                     </div>
                     <div className="rounded border bg-card p-4">
-                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</p>
-                        <p className="mt-1 text-2xl font-bold capitalize">{cluster.status}</p>
+                        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            Status
+                        </p>
+                        <p className="mt-1 text-2xl font-bold capitalize">
+                            {cluster.status}
+                        </p>
                     </div>
                 </div>
 
@@ -118,7 +146,9 @@ export default function Show({ cluster }: PageProps) {
                 {cluster.clusters.length > 0 && (
                     <div className="rounded border">
                         <div className="border-b bg-muted/30 px-4 py-3">
-                            <h2 className="mb-4 text-sm">Identified Clusters</h2>
+                            <h2 className="mb-4 text-sm">
+                                Identified Clusters
+                            </h2>
                         </div>
                         <div className="divide-y">
                             {cluster.clusters.map((c, i) => (
@@ -126,27 +156,46 @@ export default function Show({ cluster }: PageProps) {
                                     <div className="flex flex-wrap items-start justify-between gap-3">
                                         <div className="flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <h3 className="font-medium">{c.cluster_name}</h3>
-                                                <Badge variant={severityVariant(c.severity)} className="capitalize">
+                                                <h3 className="font-medium">
+                                                    {c.cluster_name}
+                                                </h3>
+                                                <Badge
+                                                    variant={severityVariant(
+                                                        c.severity,
+                                                    )}
+                                                    className="capitalize"
+                                                >
                                                     {c.severity}
                                                 </Badge>
-                                                <Badge variant={priorityVariant(c.priority)} className="capitalize">
+                                                <Badge
+                                                    variant={priorityVariant(
+                                                        c.priority,
+                                                    )}
+                                                    className="capitalize"
+                                                >
                                                     {c.priority} priority
                                                 </Badge>
                                             </div>
                                             {c.common_component && (
                                                 <p className="mt-1 text-xs text-muted-foreground">
-                                                    Component: <span className="font-mono">{c.common_component}</span>
+                                                    Component:{' '}
+                                                    <span className="font-mono">
+                                                        {c.common_component}
+                                                    </span>
                                                 </p>
                                             )}
                                         </div>
                                         <div className="flex shrink-0 gap-4 text-right text-xs text-muted-foreground">
                                             <div>
-                                                <p className="font-medium tabular-nums">{c.affected_pages}</p>
+                                                <p className="font-medium tabular-nums">
+                                                    {c.affected_pages}
+                                                </p>
                                                 <p>pages affected</p>
                                             </div>
                                             <div>
-                                                <p className="font-medium tabular-nums">{c.issue_ids.length}</p>
+                                                <p className="font-medium tabular-nums">
+                                                    {c.issue_ids.length}
+                                                </p>
                                                 <p>issues</p>
                                             </div>
                                         </div>
@@ -154,12 +203,20 @@ export default function Show({ cluster }: PageProps) {
 
                                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                                         <div>
-                                            <p className="text-xs font-medium text-muted-foreground">Recommended Fix</p>
-                                            <p className="mt-1 text-sm">{c.recommended_fix}</p>
+                                            <p className="text-xs font-medium text-muted-foreground">
+                                                Recommended Fix
+                                            </p>
+                                            <p className="mt-1 text-sm">
+                                                {c.recommended_fix}
+                                            </p>
                                         </div>
                                         <div>
-                                            <p className="text-xs font-medium text-muted-foreground">Notes</p>
-                                            <p className="mt-1 text-sm text-muted-foreground">{c.ai_notes}</p>
+                                            <p className="text-xs font-medium text-muted-foreground">
+                                                Notes
+                                            </p>
+                                            <p className="mt-1 text-sm text-muted-foreground">
+                                                {c.ai_notes}
+                                            </p>
                                         </div>
                                     </div>
 
@@ -181,11 +238,14 @@ export default function Show({ cluster }: PageProps) {
                     </div>
                 )}
 
-                {cluster.clusters.length === 0 && cluster.status === 'completed' && (
-                    <div className="rounded border p-8 text-center">
-                        <p className="text-sm ">No clusters were identified for this analysis.</p>
-                    </div>
-                )}
+                {cluster.clusters.length === 0 &&
+                    cluster.status === 'completed' && (
+                        <div className="rounded border p-8 text-center">
+                            <p className="text-sm">
+                                No clusters were identified for this analysis.
+                            </p>
+                        </div>
+                    )}
             </div>
         </AppLayout>
     );

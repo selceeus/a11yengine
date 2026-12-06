@@ -13,7 +13,15 @@ interface MentionTextareaProps {
     rows?: number;
 }
 
-export default function MentionTextarea({ id, value, onChange, teamMembers, placeholder, className, rows = 3 }: MentionTextareaProps) {
+export default function MentionTextarea({
+    id,
+    value,
+    onChange,
+    teamMembers,
+    placeholder,
+    className,
+    rows = 3,
+}: MentionTextareaProps) {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const listId = useId();
     const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -22,20 +30,46 @@ export default function MentionTextarea({ id, value, onChange, teamMembers, plac
 
     const filteredMembers =
         mentionQuery !== null
-            ? teamMembers.filter((m) => m.name.toLowerCase().startsWith(mentionQuery.toLowerCase())).slice(0, 6)
+            ? teamMembers
+                  .filter((m) =>
+                      m.name
+                          .toLowerCase()
+                          .startsWith(mentionQuery.toLowerCase()),
+                  )
+                  .slice(0, 6)
             : [];
 
     function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-        if (e.nativeEvent.isComposing || mentionQuery === null || filteredMembers.length === 0) {
+        if (
+            e.nativeEvent.isComposing ||
+            mentionQuery === null ||
+            filteredMembers.length === 0
+        ) {
             return;
         }
 
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            setActiveIndex((index) => (index + (e.key === 'ArrowDown' ? 1 : -1) + filteredMembers.length) % filteredMembers.length);
-        } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            setActiveIndex(
+                (index) =>
+                    (index +
+                        (e.key === 'ArrowDown' ? 1 : -1) +
+                        filteredMembers.length) %
+                    filteredMembers.length,
+            );
+        } else if (
+            e.key === 'Enter' &&
+            !e.shiftKey &&
+            !e.ctrlKey &&
+            !e.altKey &&
+            !e.metaKey
+        ) {
             e.preventDefault();
-            insertMention(filteredMembers[Math.min(activeIndex, filteredMembers.length - 1)]);
+            insertMention(
+                filteredMembers[
+                    Math.min(activeIndex, filteredMembers.length - 1)
+                ],
+            );
         } else if (e.key === 'Escape') {
             e.preventDefault();
             setMentionQuery(null);
@@ -66,7 +100,9 @@ export default function MentionTextarea({ id, value, onChange, teamMembers, plac
     function insertMention(member: TeamMember) {
         const firstName = member.name.split(' ')[0];
         const before = value.slice(0, mentionStart);
-        const after = value.slice(mentionStart + 1 + (mentionQuery ?? '').length);
+        const after = value.slice(
+            mentionStart + 1 + (mentionQuery ?? '').length,
+        );
         const newValue = `${before}@${firstName} ${after}`;
         onChange(newValue);
         setMentionQuery(null);
@@ -94,25 +130,39 @@ export default function MentionTextarea({ id, value, onChange, teamMembers, plac
                 rows={rows}
                 aria-autocomplete="list"
                 aria-controls={filteredMembers.length ? listId : undefined}
-                aria-activedescendant={filteredMembers.length ? `${listId}-${Math.min(activeIndex, filteredMembers.length - 1)}` : undefined}
+                aria-activedescendant={
+                    filteredMembers.length
+                        ? `${listId}-${Math.min(activeIndex, filteredMembers.length - 1)}`
+                        : undefined
+                }
                 className={cn(
-                    'w-full rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none',
+                    'w-full resize-none rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none',
                     className,
                 )}
             />
 
             <div role="status" className="sr-only">
-                {filteredMembers.length > 0 && `${filteredMembers.length} suggestions. ${filteredMembers[Math.min(activeIndex, filteredMembers.length - 1)].name} selected.`}
+                {filteredMembers.length > 0 &&
+                    `${filteredMembers.length} suggestions. ${filteredMembers[Math.min(activeIndex, filteredMembers.length - 1)].name} selected.`}
             </div>
             {mentionQuery !== null && filteredMembers.length > 0 && (
-                <ul id={listId} role="listbox" aria-label="Mention suggestions" className="absolute left-0 z-50 mt-1 w-56 rounded border bg-popover py-1 shadow-md">
+                <ul
+                    id={listId}
+                    role="listbox"
+                    aria-label="Mention suggestions"
+                    className="absolute left-0 z-50 mt-1 w-56 rounded border bg-popover py-1 shadow-md"
+                >
                     {filteredMembers.map((member, index) => (
                         <li
                             key={member.id}
                             id={`${listId}-${index}`}
                             role="option"
                             aria-selected={index === activeIndex}
-                            className={cn('w-full cursor-pointer px-3 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground', index === activeIndex && 'bg-accent text-accent-foreground')}
+                            className={cn(
+                                'w-full cursor-pointer px-3 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground',
+                                index === activeIndex &&
+                                    'bg-accent text-accent-foreground',
+                            )}
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => insertMention(member)}
                         >

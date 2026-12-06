@@ -36,9 +36,17 @@ export default function Register() {
                                     name="agency_name"
                                     placeholder="Acme Digital"
                                     aria-invalid={!!errors.agency_name}
-                                    aria-describedby={errors.agency_name ? 'register-agency-error' : undefined}
+                                    aria-describedby={
+                                        errors.agency_name
+                                            ? 'register-agency-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError id="register-agency-error" role="alert" message={errors.agency_name} />
+                                <InputError
+                                    id="register-agency-error"
+                                    role="alert"
+                                    message={errors.agency_name}
+                                />
                             </div>
 
                             <div className="grid gap-2">
@@ -51,7 +59,11 @@ export default function Register() {
                                     name="name"
                                     placeholder="Full name"
                                     aria-invalid={!!errors.name}
-                                    aria-describedby={errors.name ? 'register-name-error' : undefined}
+                                    aria-describedby={
+                                        errors.name
+                                            ? 'register-name-error'
+                                            : undefined
+                                    }
                                 />
                                 <InputError
                                     message={errors.name}
@@ -71,9 +83,17 @@ export default function Register() {
                                     name="email"
                                     placeholder="email@example.com"
                                     aria-invalid={!!errors.email}
-                                    aria-describedby={errors.email ? 'register-email-error' : undefined}
+                                    aria-describedby={
+                                        errors.email
+                                            ? 'register-email-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError id="register-email-error" role="alert" message={errors.email} />
+                                <InputError
+                                    id="register-email-error"
+                                    role="alert"
+                                    message={errors.email}
+                                />
                             </div>
 
                             <div className="grid gap-2">
@@ -86,9 +106,17 @@ export default function Register() {
                                     name="password"
                                     placeholder="Password"
                                     aria-invalid={!!errors.password}
-                                    aria-describedby={errors.password ? 'register-password-error' : undefined}
+                                    aria-describedby={
+                                        errors.password
+                                            ? 'register-password-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError id="register-password-error" role="alert" message={errors.password} />
+                                <InputError
+                                    id="register-password-error"
+                                    role="alert"
+                                    message={errors.password}
+                                />
                             </div>
 
                             <div className="grid gap-2">
@@ -102,8 +130,14 @@ export default function Register() {
                                     autoComplete="new-password"
                                     name="password_confirmation"
                                     placeholder="Confirm password"
-                                    aria-invalid={!!errors.password_confirmation}
-                                    aria-describedby={errors.password_confirmation ? 'register-confirmation-error' : undefined}
+                                    aria-invalid={
+                                        !!errors.password_confirmation
+                                    }
+                                    aria-describedby={
+                                        errors.password_confirmation
+                                            ? 'register-confirmation-error'
+                                            : undefined
+                                    }
                                 />
                                 <InputError
                                     message={errors.password_confirmation}
@@ -124,9 +158,7 @@ export default function Register() {
 
                         <div className="text-center text-sm text-muted-foreground">
                             Already have an account?{' '}
-                            <TextLink href={login()}>
-                                Log in
-                            </TextLink>
+                            <TextLink href={login()}>Log in</TextLink>
                         </div>
                     </>
                 )}

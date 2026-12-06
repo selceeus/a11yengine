@@ -68,7 +68,11 @@ export default function TwoFactorChallenge() {
                                         type="text"
                                         aria-label="Recovery code"
                                         aria-invalid={!!errors.recovery_code}
-                                        aria-describedby={errors.recovery_code ? 'recovery-code-error' : undefined}
+                                        aria-describedby={
+                                            errors.recovery_code
+                                                ? 'recovery-code-error'
+                                                : undefined
+                                        }
                                         placeholder="Enter recovery code"
                                         autoFocus={showRecoveryInput}
                                         required
@@ -85,7 +89,11 @@ export default function TwoFactorChallenge() {
                                             name="code"
                                             aria-label="Authentication code"
                                             aria-invalid={!!errors.code}
-                                            aria-describedby={errors.code ? 'authentication-code-error' : undefined}
+                                            aria-describedby={
+                                                errors.code
+                                                    ? 'authentication-code-error'
+                                                    : undefined
+                                            }
                                             maxLength={OTP_MAX_LENGTH}
                                             value={code}
                                             onChange={(value) => setCode(value)}
@@ -105,7 +113,10 @@ export default function TwoFactorChallenge() {
                                             </InputOTPGroup>
                                         </InputOTP>
                                     </div>
-                                    <InputError id="authentication-code-error" message={errors.code} />
+                                    <InputError
+                                        id="authentication-code-error"
+                                        message={errors.code}
+                                    />
                                 </div>
                             )}
 
