@@ -145,10 +145,18 @@ class AuditController extends Controller
         return match ($format) {
             'json' => $this->exportJson($audit),
             'csv' => $this->exportCsv($audit),
-            default => $this->exportPdf('audits.pdf', [
-                'audit' => $audit,
-                'wcagStandards' => $this->wcagStandards($audit),
-            ], 'audit-'.$audit->id.'-'.now()->format('Y-m-d').'.pdf'),
+            default => $this->exportDocument(
+                'audits.pdf',
+                [
+                    'audit' => $audit,
+                    'wcagStandards' => $this->wcagStandards($audit),
+                ],
+                'audit-'.$audit->id.'-'.now()->format('Y-m-d'),
+                $format,
+                $audit,
+                $audit->title,
+                'audit',
+            ),
         };
     }
 

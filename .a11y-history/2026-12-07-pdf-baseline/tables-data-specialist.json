@@ -1,0 +1,378 @@
+{
+  "skill": "tables-data-specialist",
+  "scope": [
+    "resources/views/conformance-reports/pdf.blade.php",
+    "resources/views/audits/pdf.blade.php",
+    "resources/views/governance-reports/pdf.blade.php",
+    "resources/views/risk-advisory/pdf.blade.php",
+    "resources/views/content-audit/pdf.blade.php"
+  ],
+  "findings": [
+    {
+      "rule": "TABLE-CAPTION-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/audits/pdf.blade.php:232",
+      "summary": "The Top Risks data table has no <caption>, so the tagged PDF Table has no Caption child and no programmatic name.",
+      "fix": "Add <caption>Top accessibility risks ranked by severity and impact</caption> as the first child of <table>. Then wrap the h2 and table in <section aria-labelledby> as the ACR template does.",
+      "evidence": "<h2>Top Risks</h2>\n<table>\n    <thead>",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-CAPTION-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/audits/pdf.blade.php:262",
+      "summary": "The Issue Details data table has no <caption>.",
+      "fix": "Add <caption>Issue details by rule, with severity, WCAG criteria, affected pages and quick fix</caption> as the first child of <table>.",
+      "evidence": "<h2>Issue Details</h2>\n<table>",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-CAPTION-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:89",
+      "summary": "The Severity Breakdown data table has no <caption>.",
+      "fix": "Add <caption>Issue count and percentage by severity</caption> as the first child of <table>.",
+      "evidence": "<h2>Severity Breakdown</h2>\n<table>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-CAPTION-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:120",
+      "summary": "The Remediation Progress data table has no <caption>.",
+      "fix": "Add <caption>Resolved and total issues by category, with percent complete</caption> as the first child of <table>.",
+      "evidence": "<h2>Remediation Progress</h2>\n<table>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-CAPTION-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:139",
+      "summary": "The Recommendations data table has no <caption>.",
+      "fix": "Add <caption>Recommendations by priority, with category, action and due quarter</caption> as the first child of <table>.",
+      "evidence": "<h2>Recommendations</h2>\n<table>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-CAPTION-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/risk-advisory/pdf.blade.php:77",
+      "summary": "The Prioritized Recommendations data table has no <caption>.",
+      "fix": "Add <caption>Recommendations ranked by risk reduction, with rationale and recommended action</caption> as the first child of <table>.",
+      "evidence": "<h2>Prioritized Recommendations</h2>\n<table>",
+      "component": "risk-advisory-pdf"
+    },
+    {
+      "rule": "TABLE-CAPTION-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/content-audit/pdf.blade.php:76",
+      "summary": "The Content Issues data table has no <caption>.",
+      "fix": "Add <caption>Content issues by type and severity, with page, element and recommendation</caption> as the first child of <table>.",
+      "evidence": "<h2>Content Issues</h2>\n<table>",
+      "component": "content-audit-pdf"
+    },
+    {
+      "rule": "TABLE-SCOPE-001",
+      "wcag": "1.3.1 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/views/audits/pdf.blade.php:235-240",
+      "summary": "Column headers in Top Risks have no scope=\"col\", so the PDF TH tags may have no Scope attribute (PDF/UA Matterhorn 15-003).",
+      "fix": "Add scope=\"col\" to every <th> in <thead>. Use the ACR pattern: <th scope=\"col\">.",
+      "evidence": "<th style=\"width:40px\">#</th> <th>Risk</th> <th style=\"width:90px\">Severity</th> ...",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-SCOPE-001",
+      "wcag": "1.3.1 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/views/audits/pdf.blade.php:265-270",
+      "summary": "Column headers in Issue Details have no scope=\"col\".",
+      "fix": "Add scope=\"col\" to all six <th> elements in <thead>.",
+      "evidence": "<th>Rule</th> <th>Title</th> <th style=\"width:90px\">Severity</th> ...",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-SCOPE-001",
+      "wcag": "1.3.1 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/views/governance-reports/pdf.blade.php:90",
+      "summary": "Column headers in Severity Breakdown have no scope=\"col\".",
+      "fix": "Change to <th scope=\"col\">Severity</th><th scope=\"col\">Count</th><th scope=\"col\">Percentage</th>.",
+      "evidence": "<thead><tr><th>Severity</th><th>Count</th><th>Percentage</th></tr></thead>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-SCOPE-001",
+      "wcag": "1.3.1 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/views/governance-reports/pdf.blade.php:121",
+      "summary": "Column headers in Remediation Progress have no scope=\"col\".",
+      "fix": "Add scope=\"col\" to the Category, Resolved, Total and Progress <th> elements.",
+      "evidence": "<thead><tr><th>Category</th><th>Resolved</th><th>Total</th><th>Progress</th></tr></thead>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-SCOPE-001",
+      "wcag": "1.3.1 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/views/governance-reports/pdf.blade.php:142-146",
+      "summary": "Column headers in Recommendations have no scope=\"col\".",
+      "fix": "Add scope=\"col\" to all five <th> elements in <thead>.",
+      "evidence": "<th style=\"width:80px\">Priority</th> <th>Title</th> <th>Category</th> ...",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-SCOPE-001",
+      "wcag": "1.3.1 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/views/risk-advisory/pdf.blade.php:80-85",
+      "summary": "Column headers in Prioritized Recommendations have no scope=\"col\".",
+      "fix": "Add scope=\"col\" to all six <th> elements in <thead>.",
+      "evidence": "<th style=\"width:50px\">Rank</th> <th>Rule Key</th> ...",
+      "component": "risk-advisory-pdf"
+    },
+    {
+      "rule": "TABLE-SCOPE-001",
+      "wcag": "1.3.1 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "resources/views/content-audit/pdf.blade.php:79-84",
+      "summary": "Column headers in Content Issues have no scope=\"col\".",
+      "fix": "Add scope=\"col\" to all six <th> elements in <thead>.",
+      "evidence": "<th style=\"width:90px\">Type</th> <th style=\"width:80px\">Severity</th> <th>Page URL</th> ...",
+      "component": "content-audit-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/audits/pdf.blade.php:247",
+      "summary": "The risk title identifies each Top Risks row but is a <td>, so cells such as Impact and Occurrences are not tied to the risk they describe.",
+      "fix": "Change the title cell to <th scope=\"row\">{{ $risk['title'] ?? '' }}</th>, as the ACR template does for each criterion. Keep the rank cell as <td>.",
+      "evidence": "<td>{{ $risk['title'] ?? '' }}</td>",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/audits/pdf.blade.php:276",
+      "summary": "The rule key identifies each Issue Details row but is a <td>, so the row has no header.",
+      "fix": "Use <th scope=\"row\"> for the rule key cell, or for the Title cell if the title is the more meaningful identifier. Move the inline monospace style to a class.",
+      "evidence": "<td style=\"font-size:9pt; font-family:monospace;\">{{ $issue['rule_key'] ?? '' }}</td>",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:94",
+      "summary": "The Severity cell labels each Severity Breakdown row but is a <td>.",
+      "fix": "Change it to <th scope=\"row\"> and keep the badge span inside.",
+      "evidence": "<td><span class=\"badge badge-{{ strtolower($item['severity'] ?? 'low') }}\">{{ $item['severity'] ?? '' }}</span></td>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:125",
+      "summary": "The Category cell labels each Remediation Progress row but is a <td>.",
+      "fix": "Change it to <th scope=\"row\">{{ $item['category'] ?? '' }}</th>.",
+      "evidence": "<td>{{ $item['category'] ?? '' }}</td>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:153",
+      "summary": "The recommendation title identifies each Recommendations row but is a <td>.",
+      "fix": "Change it to <th scope=\"row\">{{ $rec['title'] ?? '' }}</th>.",
+      "evidence": "<td>{{ $rec['title'] ?? '' }}</td>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/risk-advisory/pdf.blade.php:92",
+      "summary": "The rule key identifies each Prioritized Recommendations row but is a <td>.",
+      "fix": "Change it to <th scope=\"row\"> and move the inline monospace style to a class.",
+      "evidence": "<td style=\"font-family: monospace; font-size: 9pt;\">{{ $priority['rule_key'] ?? '' }}</td>",
+      "component": "risk-advisory-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-001",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/content-audit/pdf.blade.php:90-93",
+      "summary": "Content Issues rows have no row header, and no single column clearly identifies each issue.",
+      "fix": "Make the Description cell <th scope=\"row\">, or add an issue number column marked as <th scope=\"row\">. Column scope alone is acceptable if no identifier is meaningful.",
+      "evidence": "<td>{{ $issue['type'] ?? '' }}</td> ... <td>{{ $issue['description'] ?? '' }}</td>",
+      "component": "content-audit-pdf"
+    },
+    {
+      "rule": "TABLE-HEADER-LABEL-001",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "location": "resources/views/audits/pdf.blade.php:235",
+      "summary": "The column header \"#\" is a bare symbol, so it is read as \"number sign\" and does not say the column holds a rank.",
+      "fix": "Change the header text to \"Rank\" to match the Risk Advisory template, or use <th scope=\"col\"><abbr title=\"Rank\">#</abbr></th>.",
+      "evidence": "<th style=\"width:40px\">#</th>",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-HEADER-LABEL-002",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/risk-advisory/pdf.blade.php:83",
+      "summary": "The column header \"Risk Score\" labels risk_reduction_score data, which suggests the opposite meaning: higher can look worse when it is actually better.",
+      "fix": "Rename the header to \"Risk Reduction Score\", or add a caption or note that explains the scale.",
+      "evidence": "<th style=\"width:80px\">Risk Score</th> ... {{ $priority['risk_reduction_score'] ?? '' }}",
+      "component": "risk-advisory-pdf"
+    },
+    {
+      "rule": "GRID-NOSEMANTICS-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/audits/pdf.blade.php:217",
+      "summary": "WCAG Compliance Status shows level, status and notes in a three-column CSS grid of <div>s, so the PDF has only Div/P tags and no Table or list structure.",
+      "fix": "Render it as a <table> with <caption>, <th scope=\"col\"> for Level, Status and Notes, and <th scope=\"row\"> for each level. A <dl> with dt=level and dd=status/notes, like the ACR details block, also works.",
+      "evidence": "<div class=\"compliance-grid\"> <div class=\"compliance-card\"><div class=\"level\">{{ $label }}</div><div class=\"status ...\">",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "GRID-NOSEMANTICS-001",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:106",
+      "summary": "Compliance Status is tabular data in a <div> grid, so the PDF tags no Table structure.",
+      "fix": "Render it as a captioned <table> with <th scope=\"col\"> column headers and the level as <th scope=\"row\">, or as a <dl>.",
+      "evidence": "<div class=\"compliance-grid\"> <div class=\"compliance-card\"> <div class=\"level\">...",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "GRID-NOSEMANTICS-002",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/audits/pdf.blade.php:204",
+      "summary": "Summary statistics are label/value pairs in <div>s, with the value before its label, so the PDF reads \"12 Critical\" with no association.",
+      "fix": "Use a <dl> with <dt>label</dt><dd>value</dd>, as the ACR details block does. Use CSS order or flex-direction: column-reverse if the number must appear first visually.",
+      "evidence": "<div class=\"stat-box\"><div class=\"num\">...</div><div class=\"lbl\">{{ $label }}</div></div>",
+      "component": "shared-stat-grid"
+    },
+    {
+      "rule": "GRID-NOSEMANTICS-002",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/governance-reports/pdf.blade.php:68",
+      "summary": "Summary cards are label/value pairs in <div>s, with the value read before the label.",
+      "fix": "Use a <dl> with dt=label and dd=value, as the ACR template does.",
+      "evidence": "<div class=\"stat-box\"><div class=\"num\">{{ $card['value'] ?? '—' }}</div><div class=\"lbl\">{{ $card['label'] ?? '' }}</div></div>",
+      "component": "shared-stat-grid"
+    },
+    {
+      "rule": "GRID-NOSEMANTICS-002",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/risk-advisory/pdf.blade.php:59",
+      "summary": "Summary stats are label/value pairs in <div>s, with the value read before the label.",
+      "fix": "Use a <dl> with dt=label and dd=value.",
+      "evidence": "<div class=\"stat-box\"><div class=\"num\">{{ $advisory->total_recommendations ?? 0 }}</div><div class=\"lbl\">Recommendations</div></div>",
+      "component": "shared-stat-grid"
+    },
+    {
+      "rule": "GRID-NOSEMANTICS-002",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/content-audit/pdf.blade.php:58",
+      "summary": "Summary stats are label/value pairs in <div>s, with the value read before the label.",
+      "fix": "Use a <dl> with dt=label and dd=value.",
+      "evidence": "<div class=\"stat-box\"><div class=\"num\">{{ $audit->total_issues ?? 0 }}</div><div class=\"lbl\">Total Issues</div></div>",
+      "component": "shared-stat-grid"
+    },
+    {
+      "rule": "TABLE-PRINT-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "location": "resources/views/audits/pdf.blade.php:20",
+      "summary": "table { page-break-inside: avoid } pushes the whole table to the next page, leaving large blank gaps and splitting long tables unpredictably anyway.",
+      "fix": "Remove page-break-inside: avoid from table. Use the ACR rules instead: tr { break-inside: avoid } and thead { display: table-header-group }, so header rows repeat on each page.",
+      "evidence": "@media print { ... table { page-break-inside: avoid; } }",
+      "component": "shared-print-css"
+    },
+    {
+      "rule": "TABLE-PRINT-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "location": "resources/views/governance-reports/pdf.blade.php:13",
+      "summary": "The print rule page-break-inside: avoid applies to whole tables. This is the same pattern as the audits template.",
+      "fix": "Replace it with tr { break-inside: avoid } and thead { display: table-header-group }, as in the ACR template.",
+      "evidence": "table { page-break-inside: avoid; }",
+      "component": "shared-print-css"
+    },
+    {
+      "rule": "TABLE-PRINT-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "location": "resources/views/risk-advisory/pdf.blade.php:13",
+      "summary": "The print rule page-break-inside: avoid applies to whole tables.",
+      "fix": "Replace it with tr { break-inside: avoid } and thead { display: table-header-group }.",
+      "evidence": "table { page-break-inside: avoid; }",
+      "component": "shared-print-css"
+    },
+    {
+      "rule": "TABLE-PRINT-001",
+      "wcag": "n/a",
+      "severity": "minor",
+      "location": "resources/views/content-audit/pdf.blade.php:13",
+      "summary": "The print rule page-break-inside: avoid applies to whole tables. The content issues table is likely to be long.",
+      "fix": "Replace it with tr { break-inside: avoid } and thead { display: table-header-group }.",
+      "evidence": "table { page-break-inside: avoid; }",
+      "component": "shared-print-css"
+    },
+    {
+      "rule": "TABLE-PRINT-002",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/conformance-reports/pdf.blade.php:161",
+      "summary": "The Remarks cell uses white-space: pre-wrap, so the Blade indentation and newlines around the content appear in the PDF and in the TD tag's text.",
+      "fix": "Remove the indentation whitespace inside the <td>, for example by building the string in @php and emitting <td class=\"remarks\">{{ $remarksText }}</td> on one line. Or use pre-line, which collapses spaces but keeps the intended \\n\\n.",
+      "evidence": "<td class=\"remarks\">\n                                {{ $criterion->remarks }}\n                                @if (...)",
+      "component": "acr-pdf"
+    }
+  ],
+  "passed": [
+    "conformance-reports/pdf.blade.php: the criteria table has a <caption>, <thead> and <tbody>, <th scope=\"col\"> on every column header, and <th scope=\"row\"> on each criterion row",
+    "conformance-reports/pdf.blade.php: thead { display: table-header-group } and tr { break-inside: avoid } suit paginated tagged PDF",
+    "conformance-reports/pdf.blade.php: label/value data uses <dl>, not a grid or layout table",
+    "All five templates: no layout tables (<table> is used only for tabular data; layout uses CSS grid)",
+    "All five templates: every data table uses <th> for headers and separates <thead> from <tbody>",
+    "All five templates: no colspan or rowspan, so no complex header association with headers/id is needed",
+    "All five templates: tables render only inside @if guards, so no empty table is tagged",
+    "Severity and priority badges carry text, not color alone"
+  ],
+  "notes": [
+    "Not verified at runtime: whether Chromium's generateTaggedPDF writes /Scope on TH when the scope attribute is missing. Chromium usually infers column headers from <thead>, which is why TABLE-SCOPE findings have medium confidence. Explicit scope is still required for PDF/UA-safe output and to match the ACR reference. Confirm with veraPDF (PDF/UA-1) on a generated sample.",
+    "The ACR template wraps each table in <section aria-labelledby> under <main>. The four migrating templates have no <main> or sections. This is a landmark and structure issue outside table scope, but the shared layout should adopt that wrapper.",
+    "The 'Print / Save as PDF' <button> uses .no-print inside @media print. Check that generateTaggedPDF emulates print media, or the button is tagged into the PDF.",
+    "Choosing the row-header column (Title or Rule key; Description in Content Issues) is a content decision. Pick one identifier per table and apply it consistently in the shared layout."
+  ]
+}

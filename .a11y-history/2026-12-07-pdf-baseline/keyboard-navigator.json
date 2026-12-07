@@ -1,0 +1,151 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\conformance-reports\\show.tsx",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\audits\\show.tsx",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\governance\\show.tsx",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\risk-advisory\\show.tsx",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\content-audit\\show.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "KBD-NEWTAB-ATTACHMENT",
+      "wcag": "3.2.5 AAA",
+      "severity": "moderate",
+      "location": "resources/js/pages/audits/show.tsx:249-259",
+      "summary": "The PDF export link uses target=\"_blank\" for a file served as an attachment, so it opens an empty tab or one that closes at once, and the \"(opens in a new tab)\" text in the accessible name is not true.",
+      "fix": "Remove target=\"_blank\", rel and the sr-only \"(opens in a new tab)\" span. Add the download attribute to match the JSON and CSV links, or rely on Content-Disposition: attachment. Use the ACR pattern: <a href={pdfUrl}>Download tagged PDF report</a>.",
+      "evidence": "<a href={`/audits/${audit.id}/export/pdf`} target=\"_blank\" rel=\"noopener noreferrer\">… PDF <span className=\"sr-only\">(opens in a new tab)</span></a>",
+      "component": "Audit show header export group"
+    },
+    {
+      "rule": "LINK-PURPOSE-TERSE",
+      "wcag": "2.4.4 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/js/pages/audits/show.tsx:230-258",
+      "summary": "The export link names are only the file format (\"JSON\", \"CSV\", \"PDF\"), so in a links list they do not say what gets downloaded. The ACR page uses full labels such as \"Download HTML report\".",
+      "fix": "Change the visible text to match the ACR header: \"Download JSON report\", \"Download CSV report\", \"Download tagged PDF report\" (or \"Download PDF report\" if the file is not tagged). Keep the visible text as the whole accessible name so 2.5.3 still passes.",
+      "evidence": "<Download …/>JSON / <Download …/>CSV / <Download …/>PDF",
+      "component": "Export link group"
+    },
+    {
+      "rule": "LINK-PURPOSE-TERSE",
+      "wcag": "2.4.4 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/js/pages/risk-advisory/show.tsx:99-113",
+      "summary": "The CSV and JSON export links are named only by format. When the Print button becomes \"Download tagged PDF report\" / \"Download HTML report\", the labels in this one group will no longer match each other.",
+      "fix": "Rename them \"Download CSV report\" and \"Download JSON report\" so they match the new Download HTML/PDF links and the ACR header.",
+      "evidence": "<a href={`/risk-advisory/${advisory.id}/export/csv`}><Download …/>CSV</a>",
+      "component": "Export link group"
+    },
+    {
+      "rule": "LINK-PURPOSE-TERSE",
+      "wcag": "2.4.4 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/js/pages/content-audit/show.tsx:119-130",
+      "summary": "The CSV and JSON export links are named only by format, and that will not match the planned \"Download … report\" labels in the same group.",
+      "fix": "Rename them \"Download CSV report\" and \"Download JSON report\".",
+      "evidence": "<a href={`/content-audit/${audit.id}/export/csv`}><Download …/>CSV</a>",
+      "component": "Export link group"
+    },
+    {
+      "rule": "ICON-DECORATIVE-NOT-HIDDEN",
+      "wcag": "1.1.1 A",
+      "severity": "minor",
+      "location": "resources/js/pages/audits/show.tsx:235,244,254",
+      "summary": "The Download icons inside text links do not have aria-hidden. lucide-react 0.475 does not add it automatically, so a bare <svg> stays in the accessibility tree.",
+      "fix": "Add aria-hidden=\"true\" to each <Download> icon, or drop the icons to match the ACR header, which uses text only.",
+      "evidence": "<Download className=\"mr-1.5 h-3.5 w-3.5\" />",
+      "component": "Export link group"
+    },
+    {
+      "rule": "ICON-DECORATIVE-NOT-HIDDEN",
+      "wcag": "1.1.1 A",
+      "severity": "minor",
+      "location": "resources/js/pages/governance/show.tsx:335",
+      "summary": "The Printer icon in the Print / PDF control does not have aria-hidden. When the control becomes a download link, a Printer icon will also suggest the wrong action.",
+      "fix": "When converting to <Button variant=\"outline\" size=\"sm\" asChild><a href={pdfUrl}>Download tagged PDF report</a></Button>, either remove the icon or replace it with <Download aria-hidden=\"true\" />. Remove the Printer import if it is no longer used.",
+      "evidence": "<Printer className=\"mr-1.5 h-4 w-4\" />",
+      "component": "Export link group"
+    },
+    {
+      "rule": "ICON-DECORATIVE-NOT-HIDDEN",
+      "wcag": "1.1.1 A",
+      "severity": "minor",
+      "location": "resources/js/pages/risk-advisory/show.tsx:95,102,110",
+      "summary": "The Printer and Download icons in the export group do not have aria-hidden.",
+      "fix": "Add aria-hidden=\"true\" to every icon. Replace the Printer icon with Download (or no icon) when the Print button becomes a download link.",
+      "evidence": "<Printer className=\"mr-1.5 h-4 w-4\" /> / <Download className=\"mr-1.5 h-4 w-4\" />",
+      "component": "Export link group"
+    },
+    {
+      "rule": "ICON-DECORATIVE-NOT-HIDDEN",
+      "wcag": "1.1.1 A",
+      "severity": "minor",
+      "location": "resources/js/pages/content-audit/show.tsx:116,121,127",
+      "summary": "The Printer and Download icons in the export group do not have aria-hidden.",
+      "fix": "Add aria-hidden=\"true\" to every icon. Replace the Printer icon with Download (or no icon) when the Print button becomes a download link.",
+      "evidence": "<Printer className=\"mr-1.5 h-4 w-4\" /> / <Download className=\"mr-1.5 h-4 w-4\" />",
+      "component": "Export link group"
+    },
+    {
+      "rule": "LINK-NO-NAME",
+      "wcag": "2.4.4 A",
+      "severity": "serious",
+      "location": "resources/js/pages/audits/show.tsx:212-217",
+      "summary": "The back link just before the export group in tab order contains only an ArrowLeft icon and has no accessible name, so a screen reader announces a link with no text.",
+      "fix": "Add aria-label=\"Back to audits\" to the Link and aria-hidden=\"true\" to the icon. Give it a target size of at least 24×24 px, for example with inline-flex size-6 items-center justify-center.",
+      "evidence": "<Link href=\"/audits\" …><ArrowLeft className=\"h-5 w-5\" /></Link>",
+      "component": "Report show header back link"
+    },
+    {
+      "rule": "LINK-NO-NAME",
+      "wcag": "2.4.4 A",
+      "severity": "serious",
+      "location": "resources/js/pages/governance/show.tsx:307-312",
+      "summary": "The back link in the header containing the export control is icon-only and has no accessible name.",
+      "fix": "Add aria-label=\"Back to governance reports\" and aria-hidden=\"true\" on the ArrowLeft icon.",
+      "evidence": "<Link href=\"/governance\" …><ArrowLeft className=\"h-5 w-5\" /></Link>",
+      "component": "Report show header back link"
+    },
+    {
+      "rule": "LINK-NO-NAME",
+      "wcag": "2.4.4 A",
+      "severity": "serious",
+      "location": "resources/js/pages/risk-advisory/show.tsx:64-69",
+      "summary": "The back link in the header containing the export controls is icon-only and has no accessible name.",
+      "fix": "Add aria-label=\"Back to risk advisories\" and aria-hidden=\"true\" on the ArrowLeft icon.",
+      "evidence": "<Link href=\"/risk-advisory\" …><ArrowLeft className=\"h-5 w-5\" /></Link>",
+      "component": "Report show header back link"
+    },
+    {
+      "rule": "LINK-NO-NAME",
+      "wcag": "2.4.4 A",
+      "severity": "serious",
+      "location": "resources/js/pages/content-audit/show.tsx:85-90",
+      "summary": "The back link in the header containing the export controls is icon-only and has no accessible name.",
+      "fix": "Add aria-label=\"Back to content audits\" and aria-hidden=\"true\" on the ArrowLeft icon.",
+      "evidence": "<Link href=\"/content-audit\" …><ArrowLeft className=\"h-5 w-5\" /></Link>",
+      "component": "Report show header back link"
+    }
+  ],
+  "passed": [
+    "Reference pattern (conformance-reports/show.tsx:412-419): native <a href> inside Button asChild, visible text is the full accessible name (2.5.3), descriptive link purpose (2.4.4), no new tab, no icons, h-9 target (36px) meets 2.5.8.",
+    "Button-vs-link semantics today: window.print() is correctly a <button>. Existing CSV/JSON exports are correctly <a href>. No div/span click handlers in any export area.",
+    "Target size 2.5.8: Button size=\"sm\" is h-8 (32px) with px-2.5/px-3 padding, above 24×24 on all export controls.",
+    "Focus order: in every header, the export links come after the back link and heading in DOM order and before Delete (governance), and this matches the visual left-to-right layout. No positive tabindex.",
+    "Label-in-name 2.5.3: no export control has an aria-label that overrides its visible text. The audits PDF sr-only suffix comes after the visible text, so the visible label still starts the name.",
+    "Focus visible: the shared Button component applies focus-visible ring styles through asChild to the <a> elements."
+  ],
+  "notes": [
+    "When converting Print buttons to links, use <Button variant=\"outline\" size=\"sm\" asChild><a href={url}>Download tagged PDF report</a></Button>. Do not keep onClick handlers, and do not add role=\"button\" to the <a>, because a download is navigation and link semantics are correct.",
+    "Do not add aria-label to the new links. The visible text \"Download tagged PDF report\" / \"Download HTML report\" should be the complete accessible name (2.5.3).",
+    "Only say \"tagged PDF\" if the governance, risk-advisory and content-audit PDF endpoints really produce tagged PDF/UA output. Otherwise use \"Download PDF report\" so the label is accurate.",
+    "Removing window.print() removes the in-app print action. Browser Ctrl+P still works because the print:hidden/print:block styles remain. Decide whether a print action is still needed.",
+    "governance/show.tsx:339-350: the Delete button shows only a Spinner while deleting, so it loses its accessible name. This is outside the export scope but in the same control group; give the Spinner a name such as 'Deleting…' or keep the text visible.",
+    "Optionally add the download attribute to the new links, matching audits/show.tsx, so browsers treat them as file downloads. Content-Disposition: attachment already does this."
+  ]
+}

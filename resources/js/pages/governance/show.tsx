@@ -5,7 +5,6 @@ import {
     ChevronDown,
     ChevronUp,
     ExternalLink,
-    Printer,
     Scale,
     TrendingDown,
     TrendingUp,
@@ -13,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Line } from 'react-chartjs-2';
+import GovernanceReportController from '@/actions/App/Http/Controllers/GovernanceReportController';
+import { ReportExportLinks } from '@/components/report-export-links';
 import {
     ShareLinkManager,
     type ShareLinkSummary,
@@ -306,13 +307,15 @@ export default function Show({
                     <div className="flex items-center gap-3">
                         <Link
                             href="/governance"
+                            aria-label="Back to governance reports"
                             className="text-muted-foreground hover:text-foreground"
                         >
-                            <ArrowLeft className="h-5 w-5" />
+                            <ArrowLeft aria-hidden="true" className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="mb-4 font-bold">{scopeLabel}</h1>
-                            <h2 className="mb-4">Governance Report</h2>
+                            <h1 className="mb-4 font-bold">
+                                Governance Report — {scopeLabel}
+                            </h1>
                             <p>
                                 Period: {report.period_from} &rarr;{' '}
                                 {report.period_to}
@@ -325,16 +328,15 @@ export default function Show({
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {isCompleted && (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => window.print()}
-                            >
-                                <Printer className="mr-1.5 h-4 w-4" />
-                                Print / PDF
-                            </Button>
+                            <ReportExportLinks
+                                urlFor={(format) =>
+                                    GovernanceReportController.exportMethod.url(
+                                        { report: report.id, format },
+                                    )
+                                }
+                            />
                         )}
                         <Button
                             size="sm"

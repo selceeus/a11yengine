@@ -1,0 +1,92 @@
+{
+  "skill": "tables-data-specialist",
+  "scope": [
+    "resources/views/pdf/layout.blade.php",
+    "resources/views/conformance-reports/pdf.blade.php",
+    "resources/views/audits/pdf.blade.php",
+    "resources/views/governance-reports/pdf.blade.php",
+    "resources/views/risk-advisory/pdf.blade.php",
+    "resources/views/content-audit/pdf.blade.php",
+    "resources/js/components/report-export-links.tsx",
+    "resources/js/pages/audits/show.tsx (header, back link and export controls)",
+    "resources/js/pages/governance/show.tsx (header, back link and export controls)",
+    "resources/js/pages/risk-advisory/show.tsx (header, back link and export controls)",
+    "resources/js/pages/content-audit/show.tsx (header, back link and export controls)"
+  ],
+  "findings": [
+    {
+      "rule": "TABLE-ROWHEADER-002",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/audits/pdf.blade.php:112",
+      "summary": "The Top Risks row header falls back to an empty string, so a risk with no title produces an empty TH that labels every cell in that row with nothing.",
+      "fix": "Give the row header a non-empty fallback, for example {{ $risk['title'] ?? 'Risk '.($risk['rank'] ?? $loop->iteration) }}. The risk-advisory template already falls back to rule_key.",
+      "evidence": "<th scope=\"row\">{{ $risk['title'] ?? '' }}</th>",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-002",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/audits/pdf.blade.php:144",
+      "summary": "The Issue Details row header can be an empty TH when an issue has no title.",
+      "fix": "Fall back to the rule key or a numbered label, for example {{ $issue['title'] ?? $issue['rule_key'] ?? 'Issue '.$loop->iteration }}.",
+      "evidence": "<th scope=\"row\">{{ $issue['title'] ?? '' }}</th>",
+      "component": "audit-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-002",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/governance-reports/pdf.blade.php:177",
+      "summary": "The Recommendations row header can be an empty TH when a recommendation has no title.",
+      "fix": "Use a non-empty fallback, for example {{ $recommendation['title'] ?? 'Recommendation '.$loop->iteration }}.",
+      "evidence": "<th scope=\"row\">{{ $recommendation['title'] ?? '' }}</th>",
+      "component": "governance-report-pdf"
+    },
+    {
+      "rule": "TABLE-ROWHEADER-002",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/content-audit/pdf.blade.php:70",
+      "summary": "The Content Issues row header can be an empty TH when an issue has neither an issue nor a description value.",
+      "fix": "Add a final fallback, for example ?? 'Issue '.$loop->iteration.",
+      "evidence": "<th scope=\"row\">{{ $issue['issue'] ?? $issue['description'] ?? '' }}</th>",
+      "component": "content-audit-pdf"
+    },
+    {
+      "rule": "TABLE-SCROLL-001",
+      "wcag": "2.1.1 A",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "resources/views/pdf/layout.blade.php:26",
+      "summary": "On screen (the HTML export), .table-wrap becomes a horizontal scroll container with no tabindex, role or name, so keyboard users in browsers that do not auto-focus scrollers may not reach overflowing columns.",
+      "fix": "Add tabindex=\"0\", role=\"region\" and aria-labelledby pointing to the table caption (give the caption an id) on each .table-wrap. Keep the overflow rule screen-only so print and PDF tags stay unaffected.",
+      "evidence": "@media screen { .table-wrap { overflow-x: auto; } }  <div class=\"table-wrap\"><table><caption>…",
+      "component": "pdf-layout"
+    }
+  ],
+  "passed": [
+    "Every data table in all five templates now has a <caption> as its first child (audits: 3; governance: 4; risk advisory: 1; content audit: 1; ACR: 1)",
+    "Every column header in all five templates has scope=\"col\" inside <thead>",
+    "Every data table has a row header with <th scope=\"row\"> on a meaningful identifier column",
+    "Compliance status in audits and governance moved from a div grid to a captioned table with column and row headers",
+    "Summary statistics in all four migrated templates use <dl class=\"stats\"> with dt (label) before dd (value)",
+    "Shared layout print CSS uses thead { display: table-header-group } and tr { break-inside: avoid }, and no longer sets page-break-inside: avoid on table",
+    "ACR remarks cell: whitespace is now built in @php and emitted on one line, so pre-wrap no longer leaks template indentation",
+    "Audits '#' header renamed to 'Rank'; the risk advisory header is now 'Risk reduction score', with a scale explanation before the table",
+    "No layout tables; no colspan or rowspan, so headers/id association is not required",
+    "Tables render only inside @if guards, so no empty tables are tagged",
+    "The print-only <button> was removed from the PDF templates",
+    "report-export-links.tsx and the show.tsx header regions contain no tables, so there are no table findings in that region"
+  ],
+  "notes": [
+    "audits/pdf.blade.php line 82 reads $item['status'] without ?? when compliance_status[$key] is an array with no 'status' key. Laravel turns that warning into an ErrorException and the PDF would fail to render. This is a data robustness issue outside the table domain; route it to the backend reviewer.",
+    "show.tsx pages still contain on-screen <table> elements (for example audits/show.tsx:466, 669, 738; content-audit/show.tsx:206, 303; risk-advisory/show.tsx:166) whose <th> elements have no scope and whose tables have no caption. They were outside the requested region and were not reviewed as findings.",
+    "Whether Chromium's generateTaggedPDF emits /Scope from scope attributes and a Caption tag from <caption> should be confirmed with veraPDF (PDF/UA-1) on a generated sample."
+  ]
+}

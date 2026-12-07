@@ -211,7 +211,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::delete('audits/{audit}', [AuditController::class, 'destroy'])->name('audits.destroy');
     Route::get('audits/{audit}/export/{format}', [AuditController::class, 'export'])
         ->name('audits.export')
-        ->where('format', 'json|csv|pdf');
+        ->where('format', 'json|csv|pdf|html');
 
     Route::get('conformance-reports', [ConformanceReportController::class, 'index'])
         ->name('conformance-reports.index');
@@ -259,17 +259,17 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::delete('governance/{report}', [GovernanceReportController::class, 'destroy'])->name('governance.destroy');
     Route::get('governance/{report}/export/{format}', [GovernanceReportController::class, 'export'])
         ->name('governance.export')
-        ->where('format', 'json|csv|pdf');
+        ->where('format', 'json|csv|pdf|html');
 
     Route::get('risk-advisory/{riskAdvisory}', [RiskAdvisoryController::class, 'show'])->name('risk-advisory.show');
     Route::get('risk-advisory/{riskAdvisory}/export/{format}', [RiskAdvisoryController::class, 'export'])
         ->name('risk-advisory.export')
-        ->where('format', 'json|csv|pdf');
+        ->where('format', 'json|csv|pdf|html');
 
     Route::get('content-audit/{contentAudit}', [ContentAuditController::class, 'show'])->name('content-audit.show');
     Route::get('content-audit/{contentAudit}/export/{format}', [ContentAuditController::class, 'export'])
         ->name('content-audit.export')
-        ->where('format', 'json|csv|pdf');
+        ->where('format', 'json|csv|pdf|html');
 
     Route::get('pdf-documents/{pdfDocument}', [PdfDocumentController::class, 'show'])->name('pdf-documents.show');
 

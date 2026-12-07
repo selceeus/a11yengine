@@ -1,0 +1,199 @@
+{
+  "skill": "contrast-master",
+  "scope": [
+    "resources/views/conformance-reports/pdf.blade.php",
+    "resources/views/audits/pdf.blade.php",
+    "resources/views/governance-reports/pdf.blade.php",
+    "resources/views/risk-advisory/pdf.blade.php",
+    "resources/views/content-audit/pdf.blade.php"
+  ],
+  "findings": [
+    {
+      "rule": "CONTRAST-TEXT-001",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/views/audits/pdf.blade.php:120",
+      "summary": "The .status-pass text (#16a34a on white) has a contrast ratio of 3.30:1. It is 10pt at weight 600, which is normal-size text, so it needs 4.5:1.",
+      "fix": "Change .status-pass to color #15803d (5.02:1) or #166534 (7.13:1).",
+      "evidence": ".status-pass { color: #16a34a; font-weight: 600; } inside .compliance-card .status { font-size: 10pt } — 3.30:1",
+      "component": "compliance-card status"
+    },
+    {
+      "rule": "CONTRAST-TEXT-002",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/views/audits/pdf.blade.php:121",
+      "summary": "The .status-partial text (#d97706 on white) has a contrast ratio of 3.19:1. It is 10pt at weight 600, which is normal-size text, so it needs 4.5:1.",
+      "fix": "Change .status-partial to color #b45309 (5.02:1) or #92400e (7.09:1).",
+      "evidence": ".status-partial { color: #d97706; font-weight: 600; } — 3.19:1",
+      "component": "compliance-card status"
+    },
+    {
+      "rule": "CONTRAST-TEXT-001",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/views/governance-reports/pdf.blade.php:39",
+      "summary": "The .status-pass text (#16a34a on white) has a contrast ratio of 3.30:1. It inherits the 11pt body size, which is normal-size text, so it needs 4.5:1.",
+      "fix": "Change .status-pass to color #15803d (5.02:1) or #166534.",
+      "evidence": ".status-pass { color: #16a34a; font-weight: 600; } used at line 110 — 3.30:1",
+      "component": "compliance-card status"
+    },
+    {
+      "rule": "CONTRAST-TEXT-002",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/views/governance-reports/pdf.blade.php:40",
+      "summary": "The .status-partial text (#d97706 on white) has a contrast ratio of 3.19:1. It is normal-size text, so it needs 4.5:1.",
+      "fix": "Change .status-partial to color #b45309 (5.02:1) or #92400e.",
+      "evidence": ".status-partial { color: #d97706; font-weight: 600; } used at line 110 — 3.19:1",
+      "component": "compliance-card status"
+    },
+    {
+      "rule": "CONTRAST-TEXT-003",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/views/audits/pdf.blade.php:165",
+      "summary": "The 9pt footer text (#9ca3af on white) has a contrast ratio of 2.54:1, which fails the 4.5:1 minimum.",
+      "fix": "Change the footer color to #6b7280 (4.83:1) or #4b5563 (7.56:1).",
+      "evidence": "footer { font-size: 9pt; color: #9ca3af; } — 2.54:1",
+      "component": "report footer"
+    },
+    {
+      "rule": "CONTRAST-TEXT-003",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/views/governance-reports/pdf.blade.php:42",
+      "summary": "The 9pt footer text (#9ca3af on white) has a contrast ratio of 2.54:1, which fails the 4.5:1 minimum.",
+      "fix": "Change the footer color to #6b7280 (4.83:1) or #4b5563 (7.56:1).",
+      "evidence": "footer { font-size: 9pt; color: #9ca3af; } — 2.54:1",
+      "component": "report footer"
+    },
+    {
+      "rule": "CONTRAST-TEXT-003",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/views/risk-advisory/pdf.blade.php:38",
+      "summary": "The 9pt footer text (#9ca3af on white) has a contrast ratio of 2.54:1, which fails the 4.5:1 minimum.",
+      "fix": "Change the footer color to #6b7280 (4.83:1) or #4b5563 (7.56:1).",
+      "evidence": "footer { font-size: 9pt; color: #9ca3af; } — 2.54:1",
+      "component": "report footer"
+    },
+    {
+      "rule": "CONTRAST-TEXT-003",
+      "wcag": "1.4.3 AA",
+      "severity": "serious",
+      "location": "resources/views/content-audit/pdf.blade.php:35",
+      "summary": "The 9pt footer text (#9ca3af on white) has a contrast ratio of 2.54:1, which fails the 4.5:1 minimum.",
+      "fix": "Change the footer color to #6b7280 (4.83:1) or #4b5563 (7.56:1).",
+      "evidence": "footer { font-size: 9pt; color: #9ca3af; } — 2.54:1",
+      "component": "report footer"
+    },
+    {
+      "rule": "CONTRAST-NONTEXT-001",
+      "wcag": "1.4.11 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/views/audits/pdf.blade.php:83",
+      "summary": "Data-table gridlines are too faint to show cell boundaries in dense multi-column tables: td #e5e7eb is 1.24:1 on white (1.18:1 on #f9fafb zebra rows), and th #c5d3ea is 1.51:1.",
+      "fix": "Use a gridline color of at least 3:1, for example #6b7280 (4.83:1) as the conformance report does, or #949494 (3.03:1) as the minimum. Apply it to th and td.",
+      "evidence": "th { border: 1px solid #c5d3ea } (line 83); td { border: 1px solid #e5e7eb } (line 87); tr:nth-child(even) td { background: #f9fafb } (1.05:1)",
+      "component": "data tables"
+    },
+    {
+      "rule": "CONTRAST-NONTEXT-001",
+      "wcag": "1.4.11 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/views/governance-reports/pdf.blade.php:24",
+      "summary": "Data-table gridlines are too faint: th #c5d3ea is 1.51:1 and td #e5e7eb is 1.24:1 on white (1.18:1 on zebra rows).",
+      "fix": "Set the th and td borders to #6b7280 (4.83:1), or to a color of at least 3:1.",
+      "evidence": "th { border: 1px solid #c5d3ea } ; td { border: 1px solid #e5e7eb } (line 25)",
+      "component": "data tables"
+    },
+    {
+      "rule": "CONTRAST-NONTEXT-001",
+      "wcag": "1.4.11 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/views/risk-advisory/pdf.blade.php:23",
+      "summary": "Data-table gridlines are too faint: th #c5d3ea is 1.51:1 and td #e5e7eb is 1.24:1 on white (1.18:1 on zebra rows).",
+      "fix": "Set the th and td borders to #6b7280 (4.83:1), or to a color of at least 3:1.",
+      "evidence": "th { border: 1px solid #c5d3ea } ; td { border: 1px solid #e5e7eb } (line 24)",
+      "component": "data tables"
+    },
+    {
+      "rule": "CONTRAST-NONTEXT-001",
+      "wcag": "1.4.11 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/views/content-audit/pdf.blade.php:23",
+      "summary": "Data-table gridlines are too faint: th #c5d3ea is 1.51:1 and td #e5e7eb is 1.24:1 on white. Long URL and element cells that wrap become hard to separate.",
+      "fix": "Set the th and td borders to #6b7280 (4.83:1), or to a color of at least 3:1.",
+      "evidence": "th { border: 1px solid #c5d3ea } ; td { border: 1px solid #e5e7eb } (line 24)",
+      "component": "data tables"
+    },
+    {
+      "rule": "CONTRAST-NONTEXT-002",
+      "wcag": "1.4.11 AA",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "resources/views/audits/pdf.blade.php:114",
+      "summary": "The borders around compliance cards, stat boxes and code blocks (#e5e7eb, 1.24:1) are the only thing grouping each value with its label, and they are barely visible in print.",
+      "fix": "If the box boundary is meant to group content, raise the border to at least 3:1 (#949494 or darker). Otherwise rely on spacing and headings, and treat the border as decorative.",
+      "evidence": ".compliance-card / .stat-box / code block { border: 1px solid #e5e7eb } (lines 114, 131, 140, 151)",
+      "component": "stat-box / compliance-card"
+    },
+    {
+      "rule": "CONTRAST-NONTEXT-002",
+      "wcag": "1.4.11 AA",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "resources/views/governance-reports/pdf.blade.php:33",
+      "summary": "The .stat-box and .compliance-card borders (#e5e7eb) are 1.24:1 on white, so the card boundaries are barely visible.",
+      "fix": "Raise these borders to at least 3:1 (#949494 or darker) if the boundary groups content.",
+      "evidence": ".stat-box { border: 1px solid #e5e7eb } ; .compliance-card { border: 1px solid #e5e7eb } (line 37)",
+      "component": "stat-box / compliance-card"
+    },
+    {
+      "rule": "CONTRAST-NONTEXT-002",
+      "wcag": "1.4.11 AA",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "resources/views/risk-advisory/pdf.blade.php:35",
+      "summary": "The .stat-box borders (#e5e7eb) are 1.24:1 on white, so the stat card boundaries are barely visible.",
+      "fix": "Raise the border to at least 3:1 (#949494 or darker) if the boundary groups content.",
+      "evidence": ".stat-box { border: 1px solid #e5e7eb }",
+      "component": "stat-box"
+    },
+    {
+      "rule": "CONTRAST-NONTEXT-002",
+      "wcag": "1.4.11 AA",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "resources/views/content-audit/pdf.blade.php:32",
+      "summary": "The .stat-box borders (#e5e7eb) are 1.24:1 on white, so the stat card boundaries are barely visible.",
+      "fix": "Raise the border to at least 3:1 (#949494 or darker) if the boundary groups content.",
+      "evidence": ".stat-box { border: 1px solid #e5e7eb }",
+      "component": "stat-box"
+    }
+  ],
+  "passed": [
+    "conformance-reports/pdf: every text pair passes 1.4.3. Body #1f2937/#fff is 14.68:1, h1/h2 #111827 is 17.74:1, .subtitle/dt #4b5563 is 7.56:1, and th text #1f2937/#f3f4f6 is 13.34:1.",
+    "conformance-reports/pdf: the table and .notice borders (#6b7280) are 4.83:1 on white and 4.39:1 on the #f3f4f6 header cells, so they pass 1.4.11.",
+    "Body text #1a1a1a is 17.40:1 on white, 16.65:1 on #f9fafb and 15.81:1 on the #f3f4f6 code background.",
+    "Headings and labels pass: h1/h2/.num/.level #1e3a5f is 11.50:1, th #1e3a5f on #e8f0fe is 10.04:1, h3 #374151 is 10.31:1, header p #555 is 7.46:1, .stat-box .lbl #6b7280 is 4.83:1, and the inline notes color #4b5563 is 7.56:1.",
+    ".status-fail #dc2626 is 4.83:1 on white.",
+    "Severity and priority badges at 9pt bold pass 4.5:1: critical 5.30, serious 4.52, moderate/medium 6.60, minor 5.49, high 6.71, low 4.57.",
+    "Audits .score-badge is 18pt bold (large text). White text is 3.30:1 on #16a34a, 3.19:1 on #d97706 and 4.83:1 on #dc2626, all at or above 3:1.",
+    ".print-btn white on #2563eb is 5.17:1, and the button is hidden in print by .no-print.",
+    "1.4.1 use of color: severity/priority badges, compliance status and score badges all render a visible text value (severity name, Pass/Partial/Fail, 'NN / 100'), so color is not the only cue.",
+    "The header rule (3px #2563eb, 5.17:1) passes."
+  ],
+  "notes": [
+    ".status-pass and .status-partial are only 1.03:1 apart from each other and 1.52:1 from .status-fail. This is acceptable only because the status word is always printed. Keep the text label if the colors change.",
+    "The h2 bottom rule #d1d5db (1.47:1) was treated as decorative, because the heading text carries the structure. It is not reported as a 1.4.11 failure.",
+    "Whether table gridlines are 'required to understand' the content is a judgment call. Confidence is medium because cell alignment alone may be enough in short tables.",
+    "Not checked: the score-badge band thresholds (green ≥80, orange ≥50, red otherwise) are not explained on the page. A null score renders 'N/A' with the red class. The text still conveys the value.",
+    "Ratios were computed from the declared hex values with the WCAG 2.x relative-luminance formula. The rendered PDFs were not checked."
+  ]
+}

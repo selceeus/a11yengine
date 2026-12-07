@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Actions\Conformance\CreateConformanceReport;
 use App\Concerns\Exportable;
-use App\Enums\ActivityLogEvent;
 use App\Enums\ConformanceReportStatus;
 use App\Enums\ConformanceValue;
 use App\Enums\ShareableReportType;
@@ -13,7 +12,6 @@ use App\Http\Requests\StoreConformanceReportRequest;
 use App\Models\ConformanceReport;
 use App\Models\ConformanceReportCriterion;
 use App\Models\Property;
-use App\Services\ActivityLogger;
 use App\Services\ShareLinkService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -143,41 +141,14 @@ class ConformanceReportController extends Controller
         $this->authorize('view', $report);
         $report->load(['property:id,name,base_url', 'criteria']);
 
-        $data = ['report' => $report];
-        $filename = 'accessibility-conformance-report-'.$report->id;
-
-        if ($format === 'html') {
-            $response = response(
-                view('conformance-reports.pdf', $data)->render(),
-                200,
-                [
-                    'Content-Type' => 'text/html; charset=utf-8',
-                    'Content-Disposition' => 'attachment; filename="'.$filename.'.html"',
-                    'X-Content-Type-Options' => 'nosniff',
-                ],
-            );
-            $this->logExport($report, $format);
-
-            return $response;
-        }
-
-        $response = $this->exportPdf('conformance-reports.pdf', $data, $filename.'.pdf');
-        $this->logExport($report, $format);
-
-        return $response;
-    }
-
-    private function logExport(ConformanceReport $report, string $format): void
-    {
-        ActivityLogger::log(
-            ActivityLogEvent::ReportExported,
+        return $this->exportDocument(
+            'conformance-reports.pdf',
+            ['report' => $report],
+            'accessibility-conformance-report-'.$report->id,
+            $format,
             $report,
             $report->product_name,
-            [
-                'type' => 'conformance_report',
-                'format' => $format,
-                'report_id' => $report->id,
-            ],
+            'conformance_report',
         );
     }
 }

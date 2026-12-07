@@ -185,10 +185,18 @@ class GovernanceReportController extends Controller
                 ['Priority', 'Title', 'Category', 'Rationale', 'Action', 'Due By Quarter', 'WCAG Standard'],
                 $filename.'.csv'
             ),
-            default => $this->exportPdf('governance-reports.pdf', [
-                'report' => $report,
-                'wcagStandardLabel' => $wcagStandardLabel,
-            ], $filename.'.html'),
+            default => $this->exportDocument(
+                'governance-reports.pdf',
+                [
+                    'report' => $report,
+                    'wcagStandardLabel' => $wcagStandardLabel,
+                ],
+                $filename,
+                $format,
+                $report,
+                'Governance Report #'.$report->id,
+                'governance_report',
+            ),
         };
     }
 

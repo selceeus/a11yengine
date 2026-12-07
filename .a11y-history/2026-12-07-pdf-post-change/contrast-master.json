@@ -1,0 +1,32 @@
+{
+  "skill": "contrast-master",
+  "scope": [
+    "resources/views/pdf/layout.blade.php",
+    "resources/views/conformance-reports/pdf.blade.php",
+    "resources/views/audits/pdf.blade.php",
+    "resources/views/governance-reports/pdf.blade.php",
+    "resources/views/risk-advisory/pdf.blade.php",
+    "resources/views/content-audit/pdf.blade.php",
+    "resources/js/components/report-export-links.tsx",
+    "resources/js/pages/audits/show.tsx (header, back link, export controls)",
+    "resources/js/pages/governance/show.tsx (header, back link, export controls)",
+    "resources/js/pages/risk-advisory/show.tsx (header, back link, export controls)",
+    "resources/js/pages/content-audit/show.tsx (header, back link, export controls)"
+  ],
+  "findings": [],
+  "passed": [
+    "All five PDF templates now inherit one shared <style> block from pdf/layout.blade.php. They have no inline style attributes, hex colors or color classes of their own.",
+    "1.4.3 text in pdf/layout: body #1f2937 on white is 14.68:1, h1/h2/h3 and dl.stats dd #111827 is 17.74:1, .subtitle/dt #4b5563 is 7.56:1, th text #1f2937 on #f3f4f6 is 13.34:1, and footer #4b5563 at 9pt is 7.56:1. These resolve the earlier failures for the #9ca3af footer (2.54:1) and the .status-pass/.status-partial text (3.30:1 / 3.19:1).",
+    "1.4.11 structure in pdf/layout: th/td gridlines, dl.stats boxes, pre, .notice, the h2 rule and the footer rule all use #6b7280. That is 4.83:1 on white and 4.39:1 against the #f3f4f6 header cells. This resolves the earlier failures for the #e5e7eb (1.24:1) and #c5d3ea (1.51:1) table and card borders.",
+    "1.4.1 use of color: severity, priority, status and score values now render as plain text with no color-coded classes, so no meaning depends on hue.",
+    "report-export-links.tsx: the outline Button link text inherits --foreground #0f172a on --background #f3f3f3, about 18.9:1. On hover it is --accent-foreground on --accent, about 16.4:1. Each control has a visible text label, so its faint --input border (1.13:1 light, 1.31:1 dark) is not needed to identify it.",
+    "report-export-links.tsx focus: focus-visible:ring-ring/50 at 3px is about 3.35:1 against the background in light mode and about 4.75:1 in dark mode, so it meets 3:1.",
+    "Back links on the show pages: the ArrowLeft icon in text-muted-foreground is about 4.56:1 on #f3f3f3 and 5.06:1 on white in light mode, and about 7.63:1 in dark mode, so it meets 3:1 for meaningful graphics. Focus uses the global a:focus-visible outline (2px var(--foreground)), which has high contrast in both themes.",
+    "Show-page h1 headings and the print-only headers inherit --foreground and have high contrast in both themes."
+  ],
+  "notes": [
+    "OKLCH theme tokens were converted to sRGB as achromatic grays (chroma 0 or close to it) to compute ratios. Rendered colors were not measured in a browser.",
+    "The ratios assume the show-page header sits on --background or a white card. If it is placed on another surface, recheck the muted back-link icon.",
+    "The back-link target size (h-5 w-5 icon, 2.5.8) and the Badge components outside the header region are outside this re-review's contrast scope."
+  ]
+}

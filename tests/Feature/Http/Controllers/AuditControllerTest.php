@@ -197,6 +197,30 @@ it('exports a completed audit as a PDF attachment', function (): void {
         ->assertSee('%PDF-1.7 test document');
 });
 
+it('exports a completed audit as standalone accessible HTML', function (): void {
+    $this->freezeTime();
+
+    $audit = Audit::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->completed()
+        ->create();
+
+    $this->mock(PdfRenderer::class)->shouldNotReceive('render');
+
+    $response = $this->get(route('audits.export', ['audit' => $audit, 'format' => 'html']))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/html; charset=utf-8')
+        ->assertHeader('Content-Disposition', 'attachment; filename="audit-'.$audit->id.'-'.now()->format('Y-m-d').'.html"');
+
+    expect($response->getContent())
+        ->toContain('<html lang="en"')
+        ->toContain('<main')
+        ->toContain('scope="row"')
+        ->not->toContain('<script');
+});
+
 // --- show: trend prop --------------------------------------------------------
 
 it('includes trend data for a completed audit', function (): void {

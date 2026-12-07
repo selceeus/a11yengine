@@ -107,7 +107,15 @@ class RiskAdvisoryController extends Controller
                 ['Rank', 'Rule Key', 'Severity', 'Risk Reduction Score', 'Rationale', 'Recommended Action'],
                 $filename.'.csv'
             ),
-            default => $this->exportPdf('risk-advisory.pdf', ['advisory' => $riskAdvisory], $filename.'.html'),
+            default => $this->exportDocument(
+                'risk-advisory.pdf',
+                ['advisory' => $riskAdvisory],
+                $filename,
+                $format,
+                $riskAdvisory,
+                'Risk Advisory #'.$riskAdvisory->id,
+                'risk_advisory',
+            ),
         };
     }
 }

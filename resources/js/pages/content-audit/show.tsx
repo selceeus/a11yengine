@@ -1,7 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Download, Printer } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import ContentAuditController from '@/actions/App/Http/Controllers/ContentAuditController';
+import { ReportExportLinks } from '@/components/report-export-links';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -84,9 +85,10 @@ export default function Show({ audit }: PageProps) {
                     <div className="flex items-center gap-3">
                         <Link
                             href="/content-audit"
+                            aria-label="Back to content audits"
                             className="text-muted-foreground hover:text-foreground"
                         >
-                            <ArrowLeft className="h-5 w-5" />
+                            <ArrowLeft aria-hidden="true" className="h-5 w-5" />
                         </Link>
                         <div>
                             <h1 className="mb-4 text-2xl font-bold">
@@ -107,28 +109,14 @@ export default function Show({ audit }: PageProps) {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => window.print()}
-                        >
-                            <Printer className="mr-1.5 h-4 w-4" />
-                            Print
-                        </Button>
-                        <Button size="sm" variant="outline" asChild>
-                            <a href={`/content-audit/${audit.id}/export/csv`}>
-                                <Download className="mr-1.5 h-4 w-4" />
-                                CSV
-                            </a>
-                        </Button>
-                        <Button size="sm" variant="outline" asChild>
-                            <a href={`/content-audit/${audit.id}/export/json`}>
-                                <Download className="mr-1.5 h-4 w-4" />
-                                JSON
-                            </a>
-                        </Button>
-                    </div>
+                    <ReportExportLinks
+                        urlFor={(format) =>
+                            ContentAuditController.exportMethod.url({
+                                contentAudit: audit.id,
+                                format,
+                            })
+                        }
+                    />
                 </div>
 
                 {/* Print header */}

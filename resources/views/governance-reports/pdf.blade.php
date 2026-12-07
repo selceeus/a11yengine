@@ -1,168 +1,192 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Governance Report #{{ $report->id }}</title>
-    <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        @page { size: A4; margin: 20mm 15mm; }
-        body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11pt; color: #1a1a1a; line-height: 1.5; }
-        @media print {
-            .no-print { display: none !important; }
-            .page-break { page-break-before: always; }
-            table { page-break-inside: avoid; }
-        }
-        .print-btn { position: fixed; top: 16px; right: 16px; background: #2563eb; color: #fff; border: none; padding: 8px 18px; border-radius: 6px; font-size: 14px; cursor: pointer; }
-        header { border-bottom: 3px solid #2563eb; padding-bottom: 12px; margin-bottom: 20px; }
-        header h1 { font-size: 20pt; color: #1e3a5f; margin-bottom: 4px; }
-        header p { color: #555; font-size: 10pt; }
-        h2 { font-size: 13pt; color: #1e3a5f; border-bottom: 1px solid #d1d5db; padding-bottom: 4px; margin: 20px 0 10px; }
-        h3 { font-size: 11pt; color: #374151; margin: 12px 0 6px; }
-        p { margin-bottom: 8px; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10pt; }
-        th { background: #e8f0fe; color: #1e3a5f; text-align: left; padding: 6px 8px; border: 1px solid #c5d3ea; }
-        td { padding: 5px 8px; border: 1px solid #e5e7eb; vertical-align: top; }
-        tr:nth-child(even) td { background: #f9fafb; }
-        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 9pt; font-weight: 600; }
-        .badge-critical { background: #fee2e2; color: #b91c1c; }
-        .badge-high { background: #fce7f3; color: #9d174d; }
-        .badge-medium { background: #fef9c3; color: #92400e; }
-        .badge-low { background: #dcfce7; color: #15803d; }
-        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
-        .stat-box { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; text-align: center; }
-        .stat-box .num { font-size: 16pt; font-weight: bold; color: #1e3a5f; }
-        .stat-box .lbl { font-size: 9pt; color: #6b7280; }
-        .compliance-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-        .compliance-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px; }
-        .compliance-card .level { font-weight: bold; font-size: 12pt; color: #1e3a5f; }
-        .status-pass { color: #16a34a; font-weight: 600; }
-        .status-partial { color: #d97706; font-weight: 600; }
-        .status-fail { color: #dc2626; font-weight: 600; }
-        footer { margin-top: 30px; border-top: 1px solid #d1d5db; padding-top: 8px; font-size: 9pt; color: #9ca3af; text-align: center; }
-    </style>
-</head>
-<body>
+@extends('pdf.layout')
 
-<button class="print-btn no-print" onclick="window.print()">Print / Save as PDF</button>
+@php
+    $scopeName = $report->property?->name ?? 'All properties';
+    $period = $report->period_from->format('M j, Y').' to '.$report->period_to->format('M j, Y');
+    $generatedAt = $report->generated_at ?? now();
+    $levelLabels = ['wcag_a' => 'WCAG Level A', 'wcag_aa' => 'WCAG Level AA', 'wcag_aaa' => 'WCAG Level AAA'];
+    $humanize = fn (?string $value): string => ucfirst(str_replace('_', ' ', (string) $value));
+@endphp
 
-<header>
-    <h1>Governance Report</h1>
-    <p>
-        @if($report->property)
-            Property: {{ $report->property->name }}
-            {{ $report->property->base_url ? '(' . $report->property->base_url . ')' : '' }}
-            &nbsp;|&nbsp;
-        @endif
-        Period: {{ $report->period_from->format('M j, Y') }} — {{ $report->period_to->format('M j, Y') }}
-        &nbsp;|&nbsp;
-        WCAG standard: {{ $wcagStandardLabel }}
-        &nbsp;|&nbsp;
-        Generated: {{ $report->generated_at?->format('F j, Y H:i') ?? now()->format('F j, Y H:i') }}
-    </p>
-</header>
+@section('title', 'Governance Report — '.$scopeName.' — '.$period)
+@section('heading', 'Governance Report: '.$scopeName)
+@section('subtitle', 'Reporting period '.$period)
 
-{{-- Summary Cards --}}
-@if($report->summary_cards)
-<h2>Summary</h2>
-<div class="stat-grid">
-    @foreach($report->summary_cards as $card)
-    <div class="stat-box">
-        <div class="num">{{ $card['value'] ?? '—' }}</div>
-        <div class="lbl">{{ $card['label'] ?? '' }}</div>
-    </div>
-    @endforeach
-</div>
-@endif
+@section('content')
+    <section aria-labelledby="details-heading">
+        <h2 id="details-heading">Report details</h2>
+        <dl>
+            <div>
+                <dt>Property</dt>
+                <dd>{{ $scopeName }}{{ $report->property?->base_url ? ' ('.$report->property->base_url.')' : '' }}</dd>
+            </div>
+            <div>
+                <dt>Reporting period</dt>
+                <dd>{{ $period }}</dd>
+            </div>
+            <div>
+                <dt>WCAG standard</dt>
+                <dd>{{ $wcagStandardLabel }}</dd>
+            </div>
+            <div>
+                <dt>Generated</dt>
+                <dd>{{ $generatedAt->format('F j, Y H:i') }}</dd>
+            </div>
+        </dl>
+    </section>
 
-{{-- Executive Narrative --}}
-@if($report->executive_narrative)
-<h2>Executive Narrative</h2>
-@foreach(preg_split('/\n{2,}/', $report->executive_narrative) as $paragraph)
-    <p>{{ $paragraph }}</p>
-@endforeach
-@endif
+    @if ($report->summary_cards)
+        <section aria-labelledby="summary-heading">
+            <h2 id="summary-heading">Summary</h2>
+            <dl class="stats">
+                @foreach ($report->summary_cards as $card)
+                    <div>
+                        <dt>{{ $card['title'] ?? $card['label'] ?? 'Metric' }}</dt>
+                        <dd>{{ $card['value'] ?? '—' }}{{ $card['unit'] ?? '' }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </section>
+    @endif
 
-{{-- Severity Breakdown --}}
-@if($report->severity_breakdown)
-<h2>Severity Breakdown</h2>
-<table>
-    <thead><tr><th>Severity</th><th>Count</th><th>Percentage</th></tr></thead>
-    <tbody>
-        @foreach($report->severity_breakdown as $item)
-        <tr>
-            <td><span class="badge badge-{{ strtolower($item['severity'] ?? 'low') }}">{{ $item['severity'] ?? '' }}</span></td>
-            <td>{{ $item['count'] ?? 0 }}</td>
-            <td>{{ $item['percentage'] ?? '0' }}%</td>
-        </tr>
-        @endforeach
-    </tbody>
-</table>
-@endif
+    @if (filled($report->executive_narrative))
+        <section aria-labelledby="narrative-heading">
+            <h2 id="narrative-heading">Executive narrative</h2>
+            @foreach (preg_split('/\n{2,}/', $report->executive_narrative) as $paragraph)
+                <p>{{ $paragraph }}</p>
+            @endforeach
+        </section>
+    @endif
 
-{{-- Compliance Status --}}
-@if($report->compliance_status)
-<h2>Compliance Status</h2>
-<div class="compliance-grid">
-    @foreach($report->compliance_status as $item)
-    <div class="compliance-card">
-        <div class="level">{{ $item['level'] ?? $item['criteria'] ?? '' }}</div>
-        <div class="status-{{ $item['status'] ?? 'fail' }}">{{ ucfirst($item['status'] ?? 'N/A') }}</div>
-        <div style="font-size:9.5pt; color:#4b5563;">{{ $item['notes'] ?? '' }}</div>
-    </div>
-    @endforeach
-</div>
-@endif
+    @if ($report->severity_breakdown)
+        <section aria-labelledby="severity-heading">
+            <h2 id="severity-heading">Severity breakdown</h2>
+            <div class="table-wrap" role="region" tabindex="0" aria-labelledby="governance-reports-table-1-caption">
+                <table>
+                    <caption id="governance-reports-table-1-caption">Issue counts by severity and status</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Severity</th>
+                            <th scope="col">Open</th>
+                            <th scope="col">Resolved</th>
+                            <th scope="col">Ignored</th>
+                            <th scope="col">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($report->severity_breakdown as $severity => $counts)
+                            @php $counts = is_array($counts) ? $counts : []; @endphp
+                            <tr>
+                                <th scope="row">{{ $humanize($severity) }}</th>
+                                <td>{{ $counts['open'] ?? 0 }}</td>
+                                <td>{{ $counts['resolved'] ?? 0 }}</td>
+                                <td>{{ $counts['ignored'] ?? 0 }}</td>
+                                <td>{{ ($counts['open'] ?? 0) + ($counts['resolved'] ?? 0) + ($counts['ignored'] ?? 0) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
 
-{{-- Remediation Progress --}}
-@if($report->remediation_progress)
-<h2>Remediation Progress</h2>
-<table>
-    <thead><tr><th>Category</th><th>Resolved</th><th>Total</th><th>Progress</th></tr></thead>
-    <tbody>
-        @foreach($report->remediation_progress as $item)
-        <tr>
-            <td>{{ $item['category'] ?? '' }}</td>
-            <td>{{ $item['resolved'] ?? 0 }}</td>
-            <td>{{ $item['total'] ?? 0 }}</td>
-            <td>{{ ($item['total'] ?? 0) > 0 ? round(($item['resolved'] ?? 0) / $item['total'] * 100) : 0 }}%</td>
-        </tr>
-        @endforeach
-    </tbody>
-</table>
-@endif
+    @if ($report->compliance_status)
+        <section aria-labelledby="compliance-heading">
+            <h2 id="compliance-heading">Compliance status</h2>
+            <div class="table-wrap" role="region" tabindex="0" aria-labelledby="governance-reports-table-2-caption">
+                <table>
+                    <caption id="governance-reports-table-2-caption">Success criteria passing, failing and partially met for each WCAG level</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Level</th>
+                            <th scope="col">Passing</th>
+                            <th scope="col">Failing</th>
+                            <th scope="col">Partial</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($report->compliance_status as $level => $counts)
+                            @php $counts = is_array($counts) ? $counts : []; @endphp
+                            <tr>
+                                <th scope="row">{{ $levelLabels[$level] ?? $humanize($level) }}</th>
+                                <td>{{ $counts['pass'] ?? 0 }}</td>
+                                <td>{{ $counts['fail'] ?? 0 }}</td>
+                                <td>{{ $counts['partial'] ?? 0 }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
 
-{{-- Recommendations --}}
-@if($report->recommendations)
-<div class="page-break"></div>
-<h2>Recommendations</h2>
-<table>
-    <thead>
-        <tr>
-            <th style="width:80px">Priority</th>
-            <th>Title</th>
-            <th>Category</th>
-            <th>Action</th>
-            <th style="width:80px">Due By</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach($report->recommendations as $rec)
-        <tr>
-            <td><span class="badge badge-{{ strtolower($rec['priority'] ?? 'low') }}">{{ $rec['priority'] ?? '' }}</span></td>
-            <td>{{ $rec['title'] ?? '' }}</td>
-            <td>{{ $rec['category'] ?? '' }}</td>
-            <td>{{ $rec['action'] ?? '' }}</td>
-            <td>{{ $rec['due_by_quarter'] ?? '' }}</td>
-        </tr>
-        @endforeach
-    </tbody>
-</table>
-@endif
+    @if ($report->remediation_progress)
+        <section aria-labelledby="progress-heading">
+            <h2 id="progress-heading">Remediation progress</h2>
+            <div class="table-wrap" role="region" tabindex="0" aria-labelledby="governance-reports-table-3-caption">
+                <table>
+                    <caption id="governance-reports-table-3-caption">Resolved issues and resolution rate by severity</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Severity</th>
+                            <th scope="col">Resolved</th>
+                            <th scope="col">Total</th>
+                            <th scope="col">Resolution rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($report->remediation_progress as $severity => $progress)
+                            @php
+                                $progress = is_array($progress) ? $progress : [];
+                                $total = (int) ($progress['total'] ?? 0);
+                                $resolved = (int) ($progress['resolved'] ?? 0);
+                                $rate = $progress['rate'] ?? ($total > 0 ? (int) round($resolved / $total * 100) : 0);
+                            @endphp
+                            <tr>
+                                <th scope="row">{{ $humanize($severity) }}</th>
+                                <td>{{ $resolved }}</td>
+                                <td>{{ $total }}</td>
+                                <td>{{ $rate }}%</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
 
-<footer>
-    Governance Report #{{ $report->id }} &middot; Generated {{ now()->format('F j, Y') }}
-</footer>
+    @if ($report->recommendations)
+        <section aria-labelledby="recommendations-heading">
+            <h2 id="recommendations-heading">Recommendations</h2>
+            <div class="table-wrap" role="region" tabindex="0" aria-labelledby="governance-reports-table-4-caption">
+                <table>
+                    <caption id="governance-reports-table-4-caption">Recommended actions with priority and target quarter</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Recommendation</th>
+                            <th scope="col">Priority</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Rationale</th>
+                            <th scope="col">Action</th>
+                            <th scope="col">Due by</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($report->recommendations as $recommendation)
+                            <tr>
+                                <th scope="row">{{ $recommendation['title'] ?? 'Recommendation '.$loop->iteration }}</th>
+                                <td>{{ $humanize($recommendation['priority'] ?? '') }}</td>
+                                <td>{{ $humanize($recommendation['category'] ?? '') }}</td>
+                                <td>{{ $recommendation['rationale'] ?? '' }}</td>
+                                <td>{{ $recommendation['action'] ?? '' }}</td>
+                                <td>{{ $recommendation['due_by_quarter'] ?? '' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
+@endsection
 
-</body>
-</html>
+@section('footer', 'Governance Report — '.$scopeName.' — Generated '.$generatedAt->format('F j, Y'))

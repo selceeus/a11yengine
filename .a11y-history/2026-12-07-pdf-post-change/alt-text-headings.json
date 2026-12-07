@@ -1,0 +1,84 @@
+{
+  "skill": "alt-text-headings",
+  "scope": [
+    "resources/views/pdf/layout.blade.php",
+    "resources/views/conformance-reports/pdf.blade.php",
+    "resources/views/audits/pdf.blade.php",
+    "resources/views/governance-reports/pdf.blade.php",
+    "resources/views/risk-advisory/pdf.blade.php",
+    "resources/views/content-audit/pdf.blade.php",
+    "resources/js/components/report-export-links.tsx",
+    "resources/js/pages/audits/show.tsx (header/back link/export controls)",
+    "resources/js/pages/governance/show.tsx (header/back link/export controls)",
+    "resources/js/pages/risk-advisory/show.tsx (header/back link/export controls)",
+    "resources/js/pages/content-audit/show.tsx (header/back link/export controls)"
+  ],
+  "findings": [
+    {
+      "rule": "HEADING-MISUSE",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/js/pages/governance/show.tsx:316",
+      "summary": "The on-screen header splits the page title across headings: the h1 is only the scope label, and the document type 'Governance Report' is an h2 subtitle with no section content of its own.",
+      "fix": "Use a single h1, 'Governance Report — {scopeLabel}', to match the Head title, the print header and the PDF h1. Change the h2 'Governance Report' to plain text or remove it, so the first real h2 is the first content section.",
+      "evidence": "<h1 className=\"mb-4 font-bold\">{scopeLabel}</h1>\n<h2 className=\"mb-4\">Governance Report</h2>",
+      "component": "report show header"
+    },
+    {
+      "rule": "PAGE-TITLE",
+      "wcag": "2.4.2 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/js/pages/audits/show.tsx:206",
+      "summary": "The page title is the raw audit title alone, unlike the other report pages and the PDF. It omits the report type, can be empty, and duplicates titles across properties.",
+      "fix": "Use <Head title={`${audit.title || 'Accessibility Audit'} — ${audit.property?.name ?? ''} — Accessibility Audit`} />, matching the PDF title pattern. Apply the same fallback to the h1 at line 220.",
+      "evidence": "<Head title={audit.title} />",
+      "component": "report show header"
+    },
+    {
+      "rule": "STRUCT-LINK-GROUP",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/js/components/report-export-links.tsx:25",
+      "summary": "The set of four download links is a bare flex div, so screen reader users get no list count or group name for the export options.",
+      "fix": "Render the links as <ul className=\"flex flex-wrap items-center gap-2\" aria-label=\"Export report\"> with each link in an <li>. Alternatively, wrap them in <div role=\"group\" aria-label=\"Export report\">. The link text itself ('Download tagged PDF report' and so on) is already descriptive.",
+      "evidence": "<div className=\"flex flex-wrap items-center gap-2\">{…<a href={urlFor(format)} download>…</a>}</div>",
+      "component": "ReportExportLinks"
+    },
+    {
+      "rule": "TABLE-EMPTY-ROWHEADER",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/audits/pdf.blade.php:112",
+      "summary": "Row header cells fall back to an empty string when the title is missing, so a data row can be tagged with an empty TH and announced without an identifier.",
+      "fix": "Provide a non-empty fallback, as the h3 at line 163 already does, for example {{ $risk['title'] ?? 'Risk '.$loop->iteration }}. Apply the same fallback at audits:144 (issue title), governance-reports:177 (recommendation title) and content-audit:70 (issue).",
+      "evidence": "<th scope=\"row\">{{ $risk['title'] ?? '' }}</th>",
+      "component": "pdf tables"
+    }
+  ],
+  "passed": [
+    "pdf/layout: html lang=\"en\", meta charset, <title> from section, single h1 in <header>, all content inside <main>, <footer> at body level (3.1.1, 2.4.2, 1.3.1)",
+    "No print button or other interactive controls remain in any PDF template",
+    "All 5 PDF titles and h1s are descriptive and include document type and property/product (2.4.2, 2.4.6)",
+    "Heading hierarchy in all 5 PDF templates: h1 → h2 sections → h3 only for audit remediations and conformance evaluation methods; no skipped levels",
+    "Every h2/h3 block wrapped in <section aria-labelledby>, giving one Sect per bookmark",
+    "Audit remediation h3 now title-first with priority moved to a paragraph; fallback title provided",
+    "Executive summary/narrative headings only rendered when content exists",
+    "Conformance notice now has an 'About this report' h2",
+    "Stat cards and report details use <dl>/<dt>/<dd> with label before value",
+    "Compliance status rendered as captioned tables with scope=col and row headers",
+    "All PDF data tables have <caption>, scope=\"col\" headers and a row header",
+    "Lists: <ul> for evaluation methods, <ol> for remediation steps, <pre><code> for code examples",
+    "No <img>, <svg> or media in PDF templates; Download and ArrowLeft icons are aria-hidden=\"true\"",
+    "Back links in all 4 show pages have descriptive aria-label with aria-hidden icon",
+    "risk-advisory, content-audit show pages: single visible h1 matching Head title; print-only h1 is display:none on screen so only one h1 is exposed at a time"
+  ],
+  "notes": [
+    "Confirm that the Chromium PDF call still sets tagged: true and outline: true; bookmarks depend on it, not on the markup alone.",
+    "Back-link targets are icon-only at h-5 w-5 (20×20 px), which may fall below the 2.5.8 24×24 minimum unless spacing compensates. This is outside this skill's domain; refer to the keyboard/target-size specialist.",
+    "The show pages keep a hidden print:block h1 next to the screen h1. That is fine while the screen header is print:hidden, but audits/show.tsx's header has no print:hidden, so check browser print output for a duplicate h1 if that page also has a print header outside the reviewed region.",
+    "The generated PDFs were not validated with veraPDF; only the templates were reviewed."
+  ]
+}

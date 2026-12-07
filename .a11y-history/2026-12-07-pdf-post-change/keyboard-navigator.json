@@ -1,0 +1,46 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "C:\\laragon\\www\\a11yengine\\resources\\views\\pdf\\layout.blade.php",
+    "C:\\laragon\\www\\a11yengine\\resources\\views\\conformance-reports\\pdf.blade.php",
+    "C:\\laragon\\www\\a11yengine\\resources\\views\\audits\\pdf.blade.php",
+    "C:\\laragon\\www\\a11yengine\\resources\\views\\governance-reports\\pdf.blade.php",
+    "C:\\laragon\\www\\a11yengine\\resources\\views\\risk-advisory\\pdf.blade.php",
+    "C:\\laragon\\www\\a11yengine\\resources\\views\\content-audit\\pdf.blade.php",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\components\\report-export-links.tsx",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\audits\\show.tsx (header region)",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\governance\\show.tsx (header region)",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\risk-advisory\\show.tsx (header region)",
+    "C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\content-audit\\show.tsx (header region)"
+  ],
+  "findings": [
+    {
+      "rule": "KBD-SCROLL-CONTAINER-UNFOCUSABLE",
+      "wcag": "2.1.1 A",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/views/pdf/layout.blade.php:26",
+      "summary": "In the HTML export, .table-wrap is a horizontal scroll container (overflow-x: auto) with no tabindex, so keyboard users in browsers that do not auto-focus scrollers cannot scroll wide tables.",
+      "fix": "On each .table-wrap div, add tabindex=\"0\", role=\"region\" and aria-labelledby pointing to an id on the table's <caption>. Add a visible focus style to the layout, for example .table-wrap:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }. PDF output is not affected because the rule sits in @media screen.",
+      "evidence": "@media screen { .table-wrap { overflow-x: auto; } } — used at conformance-reports/pdf.blade.php:45, audits/pdf.blade.php:64,95,128, governance-reports/pdf.blade.php:64,96,126,161, risk-advisory/pdf.blade.php:50, content-audit/pdf.blade.php:53",
+      "component": "pdf.layout .table-wrap"
+    }
+  ],
+  "passed": [
+    "Export semantics: ReportExportLinks renders native <a href download> inside Button asChild. No onClick or window.print() is left in the audits, governance, risk-advisory or content-audit headers, and no role override.",
+    "New-tab behaviour: no target=\"_blank\" on any export link, and no inaccurate \"opens in a new tab\" text.",
+    "Link purpose 2.4.4: labels are \"Download HTML report\", \"Download tagged PDF report\", \"Download CSV report\" and \"Download JSON report\", matching the ACR header pattern.",
+    "Label-in-name 2.5.3: the visible text is the full accessible name and no aria-label overrides it on export links.",
+    "Decorative icons: the Download icons in ReportExportLinks and the ArrowLeft icons in all four back links have aria-hidden=\"true\".",
+    "Back links: aria-label values are \"Back to audits\", \"Back to governance reports\", \"Back to risk advisories\" and \"Back to content audits\".",
+    "Target size 2.5.8: export links are size=\"sm\" (h-8, 32px). The back links are about 20px but have no adjacent targets within the 24px spacing circle, so the spacing exception applies.",
+    "Focus order: the same consistent sequence on every page is back link, heading region, then exports in the fixed order HTML, PDF, CSV, JSON, then Delete (governance). DOM order matches the visual order, and no positive tabindex is used.",
+    "PDF/HTML templates: no interactive elements, tabindex, outline suppression, or new-tab links in the layout or any of the five report templates. The <pre> blocks use pre-wrap, so they do not scroll horizontally.",
+    "Focus visible: export links inherit the Button focus-visible ring through asChild."
+  ],
+  "notes": [
+    "The table-wrap finding depends on the browser. Chromium 130+ and Firefox focus scroll containers without focusable children automatically, but Safari and older browsers do not. Adding an explicit tabindex keeps behaviour the same in all browsers.",
+    "governance/show.tsx:347-351: while deleting, the Delete button's only content is <Spinner role=\"status\" aria-label=\"Loading\">, so its name changes to \"Loading\" and a live region sits inside a button. Consider keeping visible text such as \"Deleting…\" with an aria-hidden spinner. This is outside the export scope and is recorded only for follow-up.",
+    "Only keep the \"Download tagged PDF report\" label if every report type's PDF endpoint produces tagged output. That needs to be checked separately with veraPDF."
+  ]
+}

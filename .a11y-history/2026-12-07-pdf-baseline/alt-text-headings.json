@@ -1,0 +1,325 @@
+{
+  "skill": "alt-text-headings",
+  "scope": [
+    "resources/views/conformance-reports/pdf.blade.php",
+    "resources/views/audits/pdf.blade.php",
+    "resources/views/governance-reports/pdf.blade.php",
+    "resources/views/risk-advisory/pdf.blade.php",
+    "resources/views/content-audit/pdf.blade.php"
+  ],
+  "findings": [
+    {
+      "rule": "PDF-INTERACTIVE-001",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/audits/pdf.blade.php:172",
+      "summary": "A print button with an inline onclick handler is part of a document that is only meant to become a PDF.",
+      "fix": "Remove the button from the PDF template. If the HTML preview still needs a print button, render it only in a separate preview view, or wrap it in @unless($forPdf). Do not rely on @media print display:none, because a PDF render that uses screen media would tag the button as a dead control.",
+      "evidence": "<button class=\"print-btn no-print\" onclick=\"window.print()\">Print / Save as PDF</button>",
+      "component": "print-btn"
+    },
+    {
+      "rule": "PDF-INTERACTIVE-001",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/governance-reports/pdf.blade.php:47",
+      "summary": "A print button with an inline onclick handler is part of a document that is only meant to become a PDF.",
+      "fix": "Remove the button from the PDF template, or render it only in a non-PDF preview.",
+      "evidence": "<button class=\"print-btn no-print\" onclick=\"window.print()\">",
+      "component": "print-btn"
+    },
+    {
+      "rule": "PDF-INTERACTIVE-001",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/risk-advisory/pdf.blade.php:43",
+      "summary": "A print button with an inline onclick handler is part of a document that is only meant to become a PDF.",
+      "fix": "Remove the button from the PDF template, or render it only in a non-PDF preview.",
+      "evidence": "<button class=\"print-btn no-print\" onclick=\"window.print()\">",
+      "component": "print-btn"
+    },
+    {
+      "rule": "PDF-INTERACTIVE-001",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/content-audit/pdf.blade.php:40",
+      "summary": "A print button with an inline onclick handler is part of a document that is only meant to become a PDF.",
+      "fix": "Remove the button from the PDF template, or render it only in a non-PDF preview.",
+      "evidence": "<button class=\"print-btn no-print\" onclick=\"window.print()\">",
+      "component": "print-btn"
+    },
+    {
+      "rule": "LANDMARK-MAIN",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/audits/pdf.blade.php:187",
+      "summary": "The report body has no <main> element; the h2 sections sit directly in <body> between <header> and <footer>.",
+      "fix": "Wrap lines 187-311, from Overall Score through Remediations, in <main>…</main>. Wrap each h2 and its content in a <section aria-labelledby> so the PDF tag tree has a matching section (Sect) element for each bookmark.",
+      "evidence": "</header>\n<h2>Overall Score</h2> … <footer>",
+      "component": "pdf layout"
+    },
+    {
+      "rule": "LANDMARK-MAIN",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:65",
+      "summary": "The report body has no <main> element; all h2 sections sit directly in <body>.",
+      "fix": "Wrap lines 65-161 in <main>. Wrap each h2 block in a <section aria-labelledby=\"…\">.",
+      "evidence": "</header>\n@if($report->summary_cards)<h2>Summary</h2> … <footer>",
+      "component": "pdf layout"
+    },
+    {
+      "rule": "LANDMARK-MAIN",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/risk-advisory/pdf.blade.php:57",
+      "summary": "The report body has no <main> element; all h2 sections sit directly in <body>.",
+      "fix": "Wrap lines 57-101 in <main>. Wrap each h2 block in a <section aria-labelledby=\"…\">.",
+      "evidence": "</header>\n<h2>Summary</h2> … <footer>",
+      "component": "pdf layout"
+    },
+    {
+      "rule": "LANDMARK-MAIN",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/content-audit/pdf.blade.php:56",
+      "summary": "The report body has no <main> element; all h2 sections sit directly in <body>.",
+      "fix": "Wrap lines 56-100 in <main>. Wrap each h2 block in a <section aria-labelledby=\"…\">.",
+      "evidence": "</header>\n<h2>Summary</h2> … <footer>",
+      "component": "pdf layout"
+    },
+    {
+      "rule": "STRUCT-KEYVALUE",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/audits/pdf.blade.php:204",
+      "summary": "The summary statistic pairs are generic divs, so each number is not programmatically tied to its label. In the PDF they are tagged as loose text in value-then-label order.",
+      "fix": "Use a description list: <dl class=\"stat-grid\"><div class=\"stat-box\"><dt class=\"lbl\">Critical</dt><dd class=\"num\">3</dd></div>…</dl>. Put the label first, and use CSS order or flex-direction:column-reverse if the number must still appear on top.",
+      "evidence": "<div class=\"stat-box\"><div class=\"num\">…</div><div class=\"lbl\">{{ $label }}</div></div>",
+      "component": "stat-grid"
+    },
+    {
+      "rule": "STRUCT-KEYVALUE",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:68",
+      "summary": "The summary card value/label pairs are generic divs, with the value placed before its label.",
+      "fix": "Convert to <dl> with <dt> for the label and <dd> for the value, as in the conformance report's Report details list.",
+      "evidence": "<div class=\"stat-box\"><div class=\"num\">{{ $card['value'] }}</div><div class=\"lbl\">{{ $card['label'] }}</div></div>",
+      "component": "stat-grid"
+    },
+    {
+      "rule": "STRUCT-KEYVALUE",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/risk-advisory/pdf.blade.php:59",
+      "summary": "The summary stat value/label pairs are generic divs, with the value placed before its label.",
+      "fix": "Convert to <dl> with <dt> for the label and <dd> for the value.",
+      "evidence": "<div class=\"num\">{{ $advisory->total_recommendations ?? 0 }}</div><div class=\"lbl\">Recommendations</div>",
+      "component": "stat-grid"
+    },
+    {
+      "rule": "STRUCT-KEYVALUE",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/content-audit/pdf.blade.php:58",
+      "summary": "The summary stat value/label pairs are generic divs, with the value placed before its label.",
+      "fix": "Convert to <dl> with <dt> for the label and <dd> for the value.",
+      "evidence": "<div class=\"num\">{{ $audit->total_issues ?? 0 }}</div><div class=\"lbl\">Total Issues</div>",
+      "component": "stat-grid"
+    },
+    {
+      "rule": "STRUCT-KEYVALUE",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/audits/pdf.blade.php:217",
+      "summary": "The WCAG compliance cards (level, status, notes) are nested divs with no structure linking each status to its level.",
+      "fix": "Render them as a small table with a caption, <th scope=\"col\"> for Level, Status and Notes, and <th scope=\"row\"> for each level. Alternatively, use a <dl> where <dt> holds the level and <dd> holds the status and notes.",
+      "evidence": "<div class=\"compliance-card\"><div class=\"level\">WCAG AA</div><div class=\"status status-…\">Pass</div><div>notes</div></div>",
+      "component": "compliance-grid"
+    },
+    {
+      "rule": "STRUCT-KEYVALUE",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:106",
+      "summary": "The compliance status cards are nested divs with no structure linking each status to its level or criterion.",
+      "fix": "Render them as a table with Level, Status and Notes headers and row headers, or as a <dl>.",
+      "evidence": "<div class=\"compliance-card\"><div class=\"level\">…</div><div class=\"status-…\">…</div>",
+      "component": "compliance-grid"
+    },
+    {
+      "rule": "PAGE-TITLE",
+      "wcag": "2.4.2 A",
+      "severity": "moderate",
+      "location": "resources/views/governance-reports/pdf.blade.php:6",
+      "summary": "The document title uses only an internal numeric ID, so the PDF Title and the window title do not identify the property or period.",
+      "fix": "Use a descriptive title, for example: Governance Report — {{ $report->property?->name }} — {{ period_from }} to {{ period_to }}. Make sure the generator sets DisplayDocTitle so the viewer shows this title.",
+      "evidence": "<title>Governance Report #{{ $report->id }}</title>",
+      "component": "pdf title"
+    },
+    {
+      "rule": "PAGE-TITLE",
+      "wcag": "2.4.2 A",
+      "severity": "moderate",
+      "location": "resources/views/risk-advisory/pdf.blade.php:6",
+      "summary": "The document title uses only an internal numeric ID and does not identify the property or date.",
+      "fix": "Use a title such as: Risk Advisory — {{ property name }} — {{ generated date }}.",
+      "evidence": "<title>Risk Advisory #{{ $advisory->id }}</title>",
+      "component": "pdf title"
+    },
+    {
+      "rule": "PAGE-TITLE",
+      "wcag": "2.4.2 A",
+      "severity": "moderate",
+      "location": "resources/views/content-audit/pdf.blade.php:6",
+      "summary": "The document title uses only an internal numeric ID and does not identify the property or date.",
+      "fix": "Use a title such as: Content Audit — {{ property name }} — {{ generated date }}.",
+      "evidence": "<title>Content Audit #{{ $audit->id }}</title>",
+      "component": "pdf title"
+    },
+    {
+      "rule": "PAGE-TITLE",
+      "wcag": "2.4.2 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/audits/pdf.blade.php:6",
+      "summary": "The title is the user- or AI-supplied audit title alone, without the document type or property, and it may be empty.",
+      "fix": "Use: {{ $audit->title ?: 'Accessibility Audit' }} — {{ $audit->property?->name }} — Accessibility Audit Report.",
+      "evidence": "<title>{{ $audit->title }}</title>",
+      "component": "pdf title"
+    },
+    {
+      "rule": "HEADING-DESCRIPTIVE",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "location": "resources/views/governance-reports/pdf.blade.php:50",
+      "summary": "The h1, and therefore the top-level PDF bookmark, is the generic text 'Governance Report', so separate exported reports cannot be told apart.",
+      "fix": "Include the property name and/or period in the h1, for example: <h1>Governance Report: {{ property name }}</h1>. Keep the metadata line below it.",
+      "evidence": "<h1>Governance Report</h1>",
+      "component": "pdf h1"
+    },
+    {
+      "rule": "HEADING-DESCRIPTIVE",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "location": "resources/views/risk-advisory/pdf.blade.php:46",
+      "summary": "The h1 and top-level bookmark is the generic text 'Risk Advisory', with no property identifier.",
+      "fix": "Use <h1>Risk Advisory: {{ property name }}</h1>.",
+      "evidence": "<h1>Risk Advisory</h1>",
+      "component": "pdf h1"
+    },
+    {
+      "rule": "HEADING-DESCRIPTIVE",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "location": "resources/views/content-audit/pdf.blade.php:43",
+      "summary": "The h1 and top-level bookmark is the generic text 'Content Audit', with no property identifier.",
+      "fix": "Use <h1>Content Audit: {{ property name }}</h1>.",
+      "evidence": "<h1>Content Audit</h1>",
+      "component": "pdf h1"
+    },
+    {
+      "rule": "HEADING-DESCRIPTIVE",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "location": "resources/views/conformance-reports/pdf.blade.php:100",
+      "summary": "The h1 is only the product name, and the document type sits in a paragraph before the h1, so the top bookmark reads as a bare product name.",
+      "fix": "Make the h1 'Accessibility Conformance Report: {{ product_name }}', or move the type into the h1 as a span. Place the subtitle paragraph after the h1 so the reading order starts with the heading.",
+      "evidence": "<p class=\"subtitle\">Accessibility Conformance Report · WCAG 2.2</p>\n<h1>{{ $report->product_name }}</h1>",
+      "component": "pdf h1"
+    },
+    {
+      "rule": "HEADING-BOOKMARK-TEXT",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "location": "resources/views/audits/pdf.blade.php:294",
+      "summary": "Each remediation h3 starts with the priority badge, so the bookmarks read 'High  Fix contrast…' with &nbsp; padding, and same-priority items group by badge instead of by title.",
+      "fix": "Put the title first and the priority after it inside the heading, for example: <h3>{{ title }} <span class=\"badge\">(Priority: High)</span></h3>. Alternatively, move the priority into a paragraph below the heading. Remove the &nbsp;. The h2→h3 nesting is correct.",
+      "evidence": "<h3><span class=\"badge …\">High</span>&nbsp;{{ $rem['title'] }}</h3>",
+      "component": "remediation"
+    },
+    {
+      "rule": "HEADING-EMPTY-SECTION",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/audits/pdf.blade.php:196",
+      "summary": "The 'Executive Summary' h2 is always rendered. When executive_summary is null, it is followed by an empty <p>, which creates a bookmark to an empty section and an empty P tag.",
+      "fix": "Wrap the heading and paragraphs in @if(filled($audit->executive_summary)) … @endif, or render a 'No executive summary available.' paragraph.",
+      "evidence": "@foreach(preg_split('/\\n{2,}/', $audit->executive_summary ?? '') as $paragraph)<p>{{ $paragraph }}</p>",
+      "component": "executive summary"
+    },
+    {
+      "rule": "HEADING-MISSING",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "resources/views/conformance-reports/pdf.blade.php:173",
+      "summary": "The legal disclaimer at the end of <main> has no heading, so it is missing from the PDF bookmarks and the outline.",
+      "fix": "Wrap it in <section aria-labelledby=\"notice-heading\"><h2 id=\"notice-heading\">About this report</h2><p>…</p></section>.",
+      "evidence": "<p class=\"notice\">Automated findings are evidence, not proof of conformance…</p>",
+      "component": "notice"
+    },
+    {
+      "rule": "TABLE-CAPTION",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/audits/pdf.blade.php:232",
+      "summary": "The data tables (Top Risks, Issue Details) have no <caption>, and their <th> elements lack scope. The rank and rule columns are not marked as row headers.",
+      "fix": "Add a <caption> to each table, add scope=\"col\" to the header cells, and make the identifying cell in each row a <th scope=\"row\"> (Risk title or Rule), matching conformance-reports/pdf.blade.php.",
+      "evidence": "<table><thead><tr><th style=\"width:40px\">#</th><th>Risk</th>…",
+      "component": "pdf tables"
+    },
+    {
+      "rule": "TABLE-CAPTION",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/governance-reports/pdf.blade.php:89",
+      "summary": "The Severity Breakdown, Remediation Progress and Recommendations tables have no caption, no scope attributes and no row headers.",
+      "fix": "Add a <caption>, add scope=\"col\" to the header cells, and use <th scope=\"row\"> for Severity, Category and Title respectively.",
+      "evidence": "<thead><tr><th>Severity</th><th>Count</th><th>Percentage</th></tr></thead>",
+      "component": "pdf tables"
+    },
+    {
+      "rule": "TABLE-CAPTION",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/risk-advisory/pdf.blade.php:77",
+      "summary": "The Prioritized Recommendations table has no caption, no scope attributes and no row header.",
+      "fix": "Add a <caption>, add scope=\"col\" to the header cells, and make the Rule Key cell a <th scope=\"row\">.",
+      "evidence": "<table><thead><tr><th style=\"width:50px\">Rank</th><th>Rule Key</th>…",
+      "component": "pdf tables"
+    },
+    {
+      "rule": "TABLE-CAPTION",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "resources/views/content-audit/pdf.blade.php:76",
+      "summary": "The Content Issues table has no caption, no scope attributes and no row header.",
+      "fix": "Add a <caption>, add scope=\"col\" to the header cells, and make the Description cell (or Type) a <th scope=\"row\">.",
+      "evidence": "<table><thead><tr><th style=\"width:90px\">Type</th>…",
+      "component": "pdf tables"
+    }
+  ],
+  "passed": [
+    "html lang=\"en\" present in all 5 templates (3.1.1)",
+    "meta charset present in all 5 templates",
+    "Exactly one h1 per template",
+    "No skipped heading levels: h1→h2 throughout; audits h2 Remediations→h3 per .remediation and conformance h2 Report details→h3 Evaluation methods are valid nesting",
+    "<header> and <footer> are at body level in all templates",
+    "conformance-reports: <main>, labelled <section>s, <dl> for details, <ul> for methods, table with caption, scope=col and row headers",
+    "audits: remediation steps use <ol>/<li>; code example uses <pre>",
+    "No <img>, <svg>, icon fonts or media present; no alt-text issues"
+  ],
+  "notes": [
+    "PDF bookmarks and tags depend on the generator, not only the markup: confirm that the Chromium/Browsershot/Puppeteer call passes tagged: true and outline: true (generateDocumentOutline), and sets displayHeaderFooter only with tagged artifacts. Without outline: true, no bookmarks are produced whatever the heading structure.",
+    "The print button is hidden by @media print { .no-print { display:none } }, and page.pdf() uses print media by default, so it is probably not tagged today. The finding is minor and medium-confidence; verify with emulateMediaType or by inspecting the tag tree.",
+    "Badges (severity, priority, score-green/orange/red) carry text labels, so color is not the only cue. Contrast was not checked here; that belongs to the contrast specialist.",
+    "Footers are emitted once at the end of the flow, not as repeating page footers. If they become running footers, they should be marked as artifacts in the PDF.",
+    "Final PDF/UA validation (veraPDF) of the generated files was not run; only the templates were reviewed."
+  ]
+}

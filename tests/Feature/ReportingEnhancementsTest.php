@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\ContentAudit;
 use App\Models\Finding;
@@ -12,6 +14,7 @@ use App\Models\Property;
 use App\Models\RiskAdvisory;
 use App\Models\Scan;
 use App\Models\User;
+use App\Services\PdfRenderer;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -258,6 +261,111 @@ it('exports a governance report as CSV', function (): void {
 
     $response->assertOk();
     expect($response->headers->get('content-type'))->toContain('text/csv');
+});
+
+// ── Document exports: tagged PDF and standalone HTML ────────────────────────
+
+dataset('document exports', [
+    'risk advisory' => [RiskAdvisory::class, 'risk-advisory.export', 'risk-advisory', 'risk_advisory', 'Risk Advisory: '],
+    'content audit' => [ContentAudit::class, 'content-audit.export', 'content-audit', 'content_audit', 'Content Audit: '],
+    'governance report' => [GovernanceReport::class, 'governance.export', 'governance-report', 'governance_report', 'Governance Report: '],
+]);
+
+it('exports a report as a tagged PDF through the shared renderer', function (
+    string $modelClass,
+    string $routeName,
+    string $filePrefix,
+    string $reportType,
+    string $heading,
+): void {
+    [$user, $agency, $organization, $property] = createTenantUser();
+    $this->freezeTime();
+
+    $model = $modelClass::factory()->completed()->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $organization->id,
+        'property_id' => $property->id,
+    ]);
+
+    $this->mock(PdfRenderer::class)
+        ->shouldReceive('render')
+        ->once()
+        ->withArgs(fn (string $html): bool => str_contains($html, $heading)
+            && str_contains($html, '<main')
+            && str_contains($html, '<html lang="en"'))
+        ->andReturn('%PDF-1.7 test document');
+
+    $response = $this->actingAs($user)
+        ->get(route($routeName, [$model, 'pdf']))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf')
+        ->assertHeader('content-disposition', 'attachment; filename="'.$filePrefix.'-'.$model->id.'-'.now()->format('Y-m-d').'.pdf"');
+
+    expect($response->getContent())->toBe('%PDF-1.7 test document');
+
+    $activity = ActivityLog::query()
+        ->where('event', ActivityLogEvent::ReportExported->value)
+        ->firstOrFail();
+
+    expect($activity->metadata)->toBe([
+        'type' => $reportType,
+        'format' => 'pdf',
+        'report_id' => $model->id,
+    ]);
+})->with('document exports');
+
+it('exports a report as standalone accessible HTML', function (
+    string $modelClass,
+    string $routeName,
+    string $filePrefix,
+    string $reportType,
+    string $heading,
+): void {
+    [$user, $agency, $organization, $property] = createTenantUser();
+    $this->freezeTime();
+
+    $model = $modelClass::factory()->completed()->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $organization->id,
+        'property_id' => $property->id,
+    ]);
+
+    $this->mock(PdfRenderer::class)->shouldNotReceive('render');
+
+    $response = $this->actingAs($user)
+        ->get(route($routeName, [$model, 'html']))
+        ->assertOk()
+        ->assertHeader('content-type', 'text/html; charset=utf-8')
+        ->assertHeader('content-disposition', 'attachment; filename="'.$filePrefix.'-'.$model->id.'-'.now()->format('Y-m-d').'.html"');
+
+    $html = $response->getContent();
+
+    expect($html)
+        ->toContain('<h1>'.$heading)
+        ->toContain('<main')
+        ->toContain('<caption')
+        ->toContain('scope="col"')
+        ->toContain('scope="row"')
+        ->not->toContain('<button')
+        ->not->toContain('onclick')
+        ->not->toContain('<script');
+
+    expect(ActivityLog::query()->where('event', ActivityLogEvent::ReportExported->value)->sole()->metadata)
+        ->toBe(['type' => $reportType, 'format' => 'html', 'report_id' => $model->id]);
+})->with('document exports');
+
+it('rejects unsupported export formats', function (): void {
+    [$user, $agency, $organization, $property] = createTenantUser();
+
+    $advisory = RiskAdvisory::factory()->completed()->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $organization->id,
+        'property_id' => $property->id,
+    ]);
+
+    $this->actingAs($user)
+        ->get('/risk-advisory/'.$advisory->id.'/export/docx')
+        ->assertNotFound();
 });
 
 // ── Scan: export JSON ───────────────────────────────────────────────────────

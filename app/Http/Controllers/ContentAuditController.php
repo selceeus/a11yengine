@@ -119,10 +119,18 @@ class ContentAuditController extends Controller
                 ['Type', 'Severity', 'Page URL', 'Description', 'Element', 'Recommendation', 'WCAG Standard'],
                 $filename.'.csv'
             ),
-            default => $this->exportPdf('content-audit.pdf', [
-                'audit' => $contentAudit,
-                'wcagStandardLabel' => $this->wcagStandardLabel($contentAudit->wcag_version),
-            ], $filename.'.html'),
+            default => $this->exportDocument(
+                'content-audit.pdf',
+                [
+                    'audit' => $contentAudit,
+                    'wcagStandardLabel' => $this->wcagStandardLabel($contentAudit->wcag_version),
+                ],
+                $filename,
+                $format,
+                $contentAudit,
+                'Content Audit #'.$contentAudit->id,
+                'content_audit',
+            ),
         };
     }
 

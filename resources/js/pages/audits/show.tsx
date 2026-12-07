@@ -1,20 +1,20 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowLeft,
-    Download,
     Scale,
     TrendingDown,
     TrendingUp,
     Minus,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import AuditController from '@/actions/App/Http/Controllers/AuditController';
 import { AuditScoreTrendChart } from '@/components/charts/AuditScoreTrendChart';
+import { ReportExportLinks } from '@/components/report-export-links';
 import {
     ShareLinkManager,
     type ShareLinkSummary,
 } from '@/components/share-link-manager';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
@@ -203,7 +203,9 @@ export default function Show({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={audit.title} />
+            <Head
+                title={`${audit.title || 'Accessibility audit'}${audit.property ? ` — ${audit.property.name}` : ''} — Accessibility Audit`}
+            />
 
             <div className="flex flex-col gap-6 p-6">
                 {/* Header */}
@@ -211,9 +213,10 @@ export default function Show({
                     <div className="flex items-center gap-3">
                         <Link
                             href="/audits"
+                            aria-label="Back to audits"
                             className="text-muted-foreground hover:text-foreground"
                         >
-                            <ArrowLeft className="h-5 w-5" />
+                            <ArrowLeft aria-hidden="true" className="h-5 w-5" />
                         </Link>
                         <div>
                             <h1 className="mb-4 text-2xl font-bold">
@@ -226,39 +229,14 @@ export default function Show({
                     </div>
 
                     {audit.status === 'completed' && (
-                        <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm" asChild>
-                                <a
-                                    href={`/audits/${audit.id}/export/json`}
-                                    download
-                                >
-                                    <Download className="mr-1.5 h-3.5 w-3.5" />
-                                    JSON
-                                </a>
-                            </Button>
-                            <Button variant="outline" size="sm" asChild>
-                                <a
-                                    href={`/audits/${audit.id}/export/csv`}
-                                    download
-                                >
-                                    <Download className="mr-1.5 h-3.5 w-3.5" />
-                                    CSV
-                                </a>
-                            </Button>
-                            <Button variant="outline" size="sm" asChild>
-                                <a
-                                    href={`/audits/${audit.id}/export/pdf`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    <Download className="mr-1.5 h-3.5 w-3.5" />
-                                    PDF{' '}
-                                    <span className="sr-only">
-                                        (opens in a new tab)
-                                    </span>
-                                </a>
-                            </Button>
-                        </div>
+                        <ReportExportLinks
+                            urlFor={(format) =>
+                                AuditController.exportMethod.url({
+                                    audit: audit.id,
+                                    format,
+                                })
+                            }
+                        />
                     )}
                 </div>
 
