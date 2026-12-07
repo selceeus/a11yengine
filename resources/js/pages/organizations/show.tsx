@@ -187,18 +187,34 @@ export default function Show({
                         <h2 className="mb-4 text-sm">Recent Scans</h2>
                         <div className="rounded border">
                             <table className="data-table w-full text-sm">
+                                <caption className="sr-only">
+                                    Recent scans for this organization
+                                </caption>
                                 <thead className="border-b bg-muted/50">
                                     <tr className="text-xs text-muted-foreground">
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Property
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Status
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Date
                                         </th>
-                                        <th className="px-4 py-3"></th>
+                                        <th scope="col" className="px-4 py-3">
+                                            <span className="sr-only">
+                                                Actions
+                                            </span>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y">
@@ -207,9 +223,12 @@ export default function Show({
                                             key={scan.id}
                                             className="transition-colors hover:bg-muted/30"
                                         >
-                                            <td className="px-4 py-3 font-medium">
+                                            <th
+                                                scope="row"
+                                                className="px-4 py-3 text-left font-medium"
+                                            >
                                                 {scan.property_name}
-                                            </td>
+                                            </th>
                                             <td className="px-4 py-3 text-muted-foreground capitalize">
                                                 {scan.status}
                                             </td>
@@ -247,18 +266,32 @@ export default function Show({
 
                     <div className="rounded border">
                         <table className="data-table w-full text-sm">
+                            <caption className="sr-only">
+                                Properties in this organization
+                            </caption>
                             <thead className="border-b bg-muted/50">
                                 <tr className="text-xs text-muted-foreground">
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Name
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         URL
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Status
                                     </th>
-                                    <th className="px-4 py-3"></th>
+                                    <th scope="col" className="px-4 py-3">
+                                        <span className="sr-only">Actions</span>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -277,9 +310,12 @@ export default function Show({
                                             key={property.id}
                                             className="transition-colors hover:bg-muted/30"
                                         >
-                                            <td className="px-4 py-3 font-medium">
+                                            <th
+                                                scope="row"
+                                                className="px-4 py-3 text-left font-medium"
+                                            >
                                                 {property.name}
-                                            </td>
+                                            </th>
                                             <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                                                 <a
                                                     href={property.base_url}

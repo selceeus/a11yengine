@@ -731,21 +731,38 @@ export default function Show({
                         </p>
                     )}
                     <table className="data-table w-full text-sm">
+                        <caption className="sr-only">
+                            Recent scans for this property
+                        </caption>
                         <thead className="border-b bg-muted/50">
                             <tr className="text-xs text-muted-foreground">
-                                <th className="px-4 py-3 text-left font-medium">
+                                <th
+                                    scope="col"
+                                    className="px-4 py-3 text-left font-medium"
+                                >
                                     Status
                                 </th>
-                                <th className="px-4 py-3 text-right font-medium">
+                                <th
+                                    scope="col"
+                                    className="px-4 py-3 text-right font-medium"
+                                >
                                     Pages
                                 </th>
-                                <th className="px-4 py-3 text-right font-medium">
+                                <th
+                                    scope="col"
+                                    className="px-4 py-3 text-right font-medium"
+                                >
                                     Violations
                                 </th>
-                                <th className="px-4 py-3 text-left font-medium">
+                                <th
+                                    scope="col"
+                                    className="px-4 py-3 text-left font-medium"
+                                >
                                     Started
                                 </th>
-                                <th className="px-4 py-3"></th>
+                                <th scope="col" className="px-4 py-3">
+                                    <span className="sr-only">Actions</span>
+                                </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Table,
     TableBody,
+    TableCaption,
     TableCell,
     TableHead,
     TableHeader,
@@ -101,14 +102,20 @@ export default function AccessReviewShow({
                     </CardHeader>
                     <CardContent className="p-0">
                         <Table>
+                            <TableCaption className="sr-only">
+                                Team members in this access review
+                            </TableCaption>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Name</TableHead>
-                                    <TableHead>Email</TableHead>
-                                    <TableHead>Roles</TableHead>
-                                    <TableHead>2FA</TableHead>
+                                    <TableHead scope="col">Name</TableHead>
+                                    <TableHead scope="col">Email</TableHead>
+                                    <TableHead scope="col">Roles</TableHead>
+                                    <TableHead scope="col">2FA</TableHead>
                                     {isPending && (
-                                        <TableHead className="text-right">
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
                                             Actions
                                         </TableHead>
                                     )}
@@ -117,9 +124,12 @@ export default function AccessReviewShow({
                             <TableBody>
                                 {users.map((user) => (
                                     <TableRow key={user.id}>
-                                        <TableCell className="font-medium">
+                                        <th
+                                            scope="row"
+                                            className="p-2 text-left align-middle font-medium"
+                                        >
                                             {user.name}
-                                        </TableCell>
+                                        </th>
                                         <TableCell className="text-sm text-muted-foreground">
                                             {user.email}
                                         </TableCell>

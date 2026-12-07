@@ -424,24 +424,45 @@ export default function Show({
                     <h2 className="font-sm mb-4">Recent findings</h2>
                     <div className="rounded border">
                         <table className="data-table w-full text-sm">
+                            <caption className="sr-only">
+                                Recent findings for this issue
+                            </caption>
                             <thead className="border-b bg-muted/50">
                                 <tr className="text-xs text-muted-foreground">
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Page
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Element
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         HTML
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         WCAG
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Severity
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Detected
                                     </th>
                                 </tr>
