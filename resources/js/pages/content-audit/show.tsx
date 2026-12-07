@@ -204,24 +204,46 @@ export default function Show({ audit }: PageProps) {
                         </div>
                         <div className="overflow-x-auto">
                             <table className="data-table w-full text-sm">
+                                <caption className="sr-only">
+                                    Content issues found, with page, element and
+                                    recommendation
+                                </caption>
                                 <thead className="border-b bg-muted/50">
                                     <tr className="text-xs text-muted-foreground">
-                                        <th className="w-24 px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="w-24 px-4 py-3 text-left font-medium"
+                                        >
                                             Type
                                         </th>
-                                        <th className="w-20 px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="w-20 px-4 py-3 text-left font-medium"
+                                        >
                                             Severity
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Page URL
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Description
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Element
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Recommendation
                                         </th>
                                     </tr>
@@ -301,21 +323,39 @@ export default function Show({ audit }: PageProps) {
                         </div>
                         <div className="overflow-x-auto">
                             <table className="data-table w-full text-sm">
+                                <caption className="sr-only">
+                                    Reading metrics for each audited page
+                                </caption>
                                 <thead className="border-b bg-muted/50">
                                     <tr className="text-xs text-muted-foreground">
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Page URL
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Reading Level
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Reading Time
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Word Count
                                         </th>
-                                        <th className="px-4 py-3 text-left font-medium">
+                                        <th
+                                            scope="col"
+                                            className="px-4 py-3 text-left font-medium"
+                                        >
                                             Flesch Score
                                         </th>
                                     </tr>
@@ -326,9 +366,12 @@ export default function Show({ audit }: PageProps) {
                                             key={i}
                                             className="transition-colors hover:bg-muted/30"
                                         >
-                                            <td className="max-w-[220px] truncate px-4 py-3 font-mono text-xs text-muted-foreground">
+                                            <th
+                                                scope="row"
+                                                className="max-w-[220px] truncate px-4 py-3 text-left font-mono text-xs font-normal text-muted-foreground"
+                                            >
                                                 {metric.page_url}
-                                            </td>
+                                            </th>
                                             <td className="px-4 py-3 text-xs">
                                                 {metric.reading_level}
                                             </td>

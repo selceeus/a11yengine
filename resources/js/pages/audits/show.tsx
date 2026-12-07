@@ -466,21 +466,40 @@ export default function Show({
                                 </h2>
                                 <div className="overflow-x-auto">
                                     <table className="data-table w-full text-sm">
+                                        <caption className="sr-only">
+                                            Top 5 critical issues, ranked by
+                                            risk
+                                        </caption>
                                         <thead className="border-b text-xs text-muted-foreground">
                                             <tr>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     #
                                                 </th>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     Risk
                                                 </th>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     Severity
                                                 </th>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     WCAG
                                                 </th>
-                                                <th className="pb-2 text-right font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pb-2 text-right font-medium"
+                                                >
                                                     Occurrences
                                                 </th>
                                             </tr>
@@ -496,9 +515,12 @@ export default function Show({
                                                         <td className="py-2 pr-4 text-muted-foreground tabular-nums">
                                                             {risk.rank}
                                                         </td>
-                                                        <td className="py-2 pr-4 font-medium">
+                                                        <th
+                                                            scope="row"
+                                                            className="py-2 pr-4 text-left font-medium"
+                                                        >
                                                             {risk.title}
-                                                        </td>
+                                                        </th>
                                                         <td className="py-2 pr-4">
                                                             <Badge
                                                                 variant={severityVariant(
@@ -669,24 +691,46 @@ export default function Show({
                                 <h2 className="mb-4 text-sm">Top Risks</h2>
                                 <div className="overflow-x-auto">
                                     <table className="data-table w-full text-sm">
+                                        <caption className="sr-only">
+                                            Top risks, ranked by severity and
+                                            impact
+                                        </caption>
                                         <thead className="border-b text-xs text-muted-foreground">
                                             <tr>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     #
                                                 </th>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     Risk
                                                 </th>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     Severity
                                                 </th>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     WCAG
                                                 </th>
-                                                <th className="pr-4 pb-2 text-left font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pr-4 pb-2 text-left font-medium"
+                                                >
                                                     Impact
                                                 </th>
-                                                <th className="pb-2 text-right font-medium">
+                                                <th
+                                                    scope="col"
+                                                    className="pb-2 text-right font-medium"
+                                                >
                                                     Occurrences
                                                 </th>
                                             </tr>
@@ -700,9 +744,12 @@ export default function Show({
                                                     <td className="py-2 pr-4 text-muted-foreground tabular-nums">
                                                         {risk.rank}
                                                     </td>
-                                                    <td className="py-2 pr-4 font-medium">
+                                                    <th
+                                                        scope="row"
+                                                        className="py-2 pr-4 text-left font-medium"
+                                                    >
                                                         {risk.title}
-                                                    </td>
+                                                    </th>
                                                     <td className="py-2 pr-4">
                                                         <Badge
                                                             variant={severityVariant(
@@ -738,24 +785,46 @@ export default function Show({
                                     </h2>
                                     <div className="overflow-x-auto">
                                         <table className="data-table w-full text-sm">
+                                            <caption className="sr-only">
+                                                Issue details by rule, with
+                                                affected pages and quick fixes
+                                            </caption>
                                             <thead className="border-b text-xs text-muted-foreground">
                                                 <tr>
-                                                    <th className="pr-4 pb-2 text-left font-medium">
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-left font-medium"
+                                                    >
                                                         Rule
                                                     </th>
-                                                    <th className="pr-4 pb-2 text-left font-medium">
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-left font-medium"
+                                                    >
                                                         Title
                                                     </th>
-                                                    <th className="pr-4 pb-2 text-left font-medium">
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-left font-medium"
+                                                    >
                                                         Severity
                                                     </th>
-                                                    <th className="pr-4 pb-2 text-left font-medium">
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-left font-medium"
+                                                    >
                                                         WCAG
                                                     </th>
-                                                    <th className="pr-4 pb-2 text-right font-medium">
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-right font-medium"
+                                                    >
                                                         Pages
                                                     </th>
-                                                    <th className="pb-2 text-left font-medium">
+                                                    <th
+                                                        scope="col"
+                                                        className="pb-2 text-left font-medium"
+                                                    >
                                                         Quick Fix
                                                     </th>
                                                 </tr>
@@ -770,9 +839,12 @@ export default function Show({
                                                             <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">
                                                                 {issue.rule_key}
                                                             </td>
-                                                            <td className="py-2 pr-4 font-medium">
+                                                            <th
+                                                                scope="row"
+                                                                className="py-2 pr-4 text-left font-medium"
+                                                            >
                                                                 {issue.title}
-                                                            </td>
+                                                            </th>
                                                             <td className="py-2 pr-4">
                                                                 <Badge
                                                                     variant={severityVariant(

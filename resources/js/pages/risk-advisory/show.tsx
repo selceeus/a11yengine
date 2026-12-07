@@ -164,24 +164,46 @@ export default function Show({ advisory }: PageProps) {
                             </h2>
                         </div>
                         <table className="data-table w-full text-sm">
+                            <caption className="sr-only">
+                                Prioritized recommendations, ranked by risk
+                                reduction
+                            </caption>
                             <thead className="border-b bg-muted/50">
                                 <tr className="text-xs text-muted-foreground">
-                                    <th className="w-14 px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="w-14 px-4 py-3 text-left font-medium"
+                                    >
                                         Rank
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Rule Key
                                     </th>
-                                    <th className="w-24 px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="w-24 px-4 py-3 text-left font-medium"
+                                    >
                                         Severity
                                     </th>
-                                    <th className="w-20 px-4 py-3 text-right font-medium">
+                                    <th
+                                        scope="col"
+                                        className="w-20 px-4 py-3 text-right font-medium"
+                                    >
                                         Risk Score
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Rationale
                                     </th>
-                                    <th className="px-4 py-3 text-left font-medium">
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-3 text-left font-medium"
+                                    >
                                         Recommended Action
                                     </th>
                                 </tr>
@@ -195,9 +217,12 @@ export default function Show({ advisory }: PageProps) {
                                         <td className="px-4 py-3 font-medium tabular-nums">
                                             {p.rank}
                                         </td>
-                                        <td className="px-4 py-3 font-mono text-xs">
+                                        <th
+                                            scope="row"
+                                            className="px-4 py-3 text-left font-mono text-xs font-normal"
+                                        >
                                             {p.rule_key}
-                                        </td>
+                                        </th>
                                         <td className="px-4 py-3">
                                             <Badge
                                                 variant={severityVariant(

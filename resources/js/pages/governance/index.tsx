@@ -106,25 +106,44 @@ export default function Index({ reports, properties }: PageProps) {
         (r) => r.report_scope === 'property',
     );
 
-    function ReportTable({ rows }: { rows: ReportSummary[] }) {
+    function ReportTable({
+        rows,
+        caption,
+    }: {
+        rows: ReportSummary[];
+        caption: string;
+    }) {
         return (
             <div className="rounded border">
                 <table className="data-table w-full text-sm">
+                    <caption className="sr-only">{caption}</caption>
                     <thead className="border-b bg-muted/50">
                         <tr className="text-xs text-muted-foreground">
-                            <th className="px-4 py-3 text-left font-medium">
+                            <th
+                                scope="col"
+                                className="px-4 py-3 text-left font-medium"
+                            >
                                 Scope
                             </th>
-                            <th className="px-4 py-3 text-left font-medium">
+                            <th
+                                scope="col"
+                                className="px-4 py-3 text-left font-medium"
+                            >
                                 Period
                             </th>
-                            <th className="px-4 py-3 text-left font-medium">
+                            <th
+                                scope="col"
+                                className="px-4 py-3 text-left font-medium"
+                            >
                                 Status
                             </th>
-                            <th className="px-4 py-3 text-left font-medium">
+                            <th
+                                scope="col"
+                                className="px-4 py-3 text-left font-medium"
+                            >
                                 Generated
                             </th>
-                            <th className="px-4 py-3">
+                            <th scope="col" className="px-4 py-3">
                                 <span className="sr-only">Actions</span>
                             </th>
                         </tr>
@@ -146,7 +165,10 @@ export default function Index({ reports, properties }: PageProps) {
                                     key={report.id}
                                     className="hover:bg-muted/30"
                                 >
-                                    <td className="px-4 py-3">
+                                    <th
+                                        scope="row"
+                                        className="px-4 py-3 text-left font-normal"
+                                    >
                                         {report.property ? (
                                             <div>
                                                 <p className="font-medium">
@@ -161,7 +183,7 @@ export default function Index({ reports, properties }: PageProps) {
                                                 Agency-wide
                                             </span>
                                         )}
-                                    </td>
+                                    </th>
                                     <td className="px-4 py-3 text-muted-foreground">
                                         {report.period_from} &rarr;{' '}
                                         {report.period_to}
@@ -206,12 +228,24 @@ export default function Index({ reports, properties }: PageProps) {
                                                     deletingId === report.id
                                                 }
                                                 className="text-muted-foreground hover:text-destructive disabled:opacity-50"
-                                                aria-label="Delete report"
+                                                aria-label={
+                                                    deletingId === report.id
+                                                        ? 'Deleting report'
+                                                        : 'Delete report'
+                                                }
                                             >
                                                 {deletingId === report.id ? (
-                                                    <Spinner className="h-4 w-4" />
+                                                    <Spinner
+                                                        role={undefined}
+                                                        aria-label={undefined}
+                                                        aria-hidden="true"
+                                                        className="h-4 w-4"
+                                                    />
                                                 ) : (
-                                                    <Trash2 className="h-4 w-4" />
+                                                    <Trash2
+                                                        aria-hidden="true"
+                                                        className="h-4 w-4"
+                                                    />
                                                 )}
                                             </button>
                                         </div>
@@ -389,13 +423,19 @@ export default function Index({ reports, properties }: PageProps) {
 
                 <section>
                     <h2 className="mb-4 text-sm">Agency-Wide Reports</h2>
-                    <ReportTable rows={agencyReports} />
+                    <ReportTable
+                        rows={agencyReports}
+                        caption="Agency-wide governance reports"
+                    />
                 </section>
 
                 {/* Property reports */}
                 <section>
                     <h2 className="mb-4 text-sm">Property Reports</h2>
-                    <ReportTable rows={propertyReports} />
+                    <ReportTable
+                        rows={propertyReports}
+                        caption="Property governance reports"
+                    />
                 </section>
             </div>
         </AppLayout>

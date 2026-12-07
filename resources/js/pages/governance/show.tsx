@@ -344,9 +344,18 @@ export default function Show({
                             className="text-destructive"
                             onClick={handleDelete}
                             disabled={deleting}
+                            aria-busy={deleting}
                         >
                             {deleting ? (
-                                <Spinner className="h-4 w-4" />
+                                <>
+                                    <Spinner
+                                        role={undefined}
+                                        aria-label={undefined}
+                                        aria-hidden="true"
+                                        className="mr-1.5 h-4 w-4"
+                                    />
+                                    Deleting…
+                                </>
                             ) : (
                                 'Delete'
                             )}
