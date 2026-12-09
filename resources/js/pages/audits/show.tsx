@@ -209,7 +209,7 @@ export default function Show({
 
             <div className="flex flex-col gap-6 p-6">
                 {/* Header */}
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex items-center gap-3">
                         <Link
                             href="/audits"
@@ -228,28 +228,29 @@ export default function Show({
                         </div>
                     </div>
 
-                    {audit.status === 'completed' && (
-                        <ReportExportLinks
-                            urlFor={(format) =>
-                                AuditController.exportMethod.url({
-                                    audit: audit.id,
-                                    format,
-                                })
-                            }
-                        />
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                        {audit.status === 'completed' && (
+                            <ReportExportLinks
+                                urlFor={(format) =>
+                                    AuditController.exportMethod.url({
+                                        audit: audit.id,
+                                        format,
+                                    })
+                                }
+                            />
+                        )}
+                        {canManageShareLinks && (
+                            <ShareLinkManager
+                                reportType="audit"
+                                reportId={audit.id}
+                                canCreate={canCreateShareLink}
+                                links={shareLinks}
+                                shareUrl={shareUrl}
+                                defaultExpiryDate={defaultExpiryDate}
+                            />
+                        )}
+                    </div>
                 </div>
-
-                {canManageShareLinks && (
-                    <ShareLinkManager
-                        reportType="audit"
-                        reportId={audit.id}
-                        canCreate={canCreateShareLink}
-                        links={shareLinks}
-                        shareUrl={shareUrl}
-                        defaultExpiryDate={defaultExpiryDate}
-                    />
-                )}
 
                 {/* Tabs — only shown for completed audits */}
                 {audit.status === 'completed' && (

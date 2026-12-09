@@ -303,7 +303,7 @@ export default function Show({
 
             <div className="flex flex-col gap-4 p-6 print:gap-4 print:p-0">
                 {/* Header */}
-                <div className="flex items-start justify-between gap-4 print:hidden">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between print:hidden">
                     <div className="flex items-center gap-3">
                         <Link
                             href="/governance"
@@ -338,6 +338,16 @@ export default function Show({
                                 }
                             />
                         )}
+                        {canManageShareLinks && (
+                            <ShareLinkManager
+                                reportType="governance"
+                                reportId={report.id}
+                                canCreate={canCreateShareLink}
+                                links={shareLinks}
+                                shareUrl={shareUrl}
+                                defaultExpiryDate={defaultExpiryDate}
+                            />
+                        )}
                         <Button
                             size="sm"
                             variant="ghost"
@@ -362,17 +372,6 @@ export default function Show({
                         </Button>
                     </div>
                 </div>
-
-                {canManageShareLinks && (
-                    <ShareLinkManager
-                        reportType="governance"
-                        reportId={report.id}
-                        canCreate={canCreateShareLink}
-                        links={shareLinks}
-                        shareUrl={shareUrl}
-                        defaultExpiryDate={defaultExpiryDate}
-                    />
-                )}
 
                 {/* Print header (only visible in print) */}
                 <div className="hidden print:block">

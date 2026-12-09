@@ -1,5 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import ConformanceReportController from '@/actions/App/Http/Controllers/ConformanceReportController';
+import { ReportExportLinks } from '@/components/report-export-links';
 import {
     ShareLinkManager,
     type ShareLinkSummary,
@@ -17,7 +19,6 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
-import ConformanceReportController from '@/actions/App/Http/Controllers/ConformanceReportController';
 
 type Criterion = {
     id: number;
@@ -321,14 +322,6 @@ export default function Show({
     const [publishStatusIsError, setPublishStatusIsError] = useState(false);
     const [isPublishingLong, setIsPublishingLong] = useState(false);
     const publishForm = useForm({});
-    const exportHtmlUrl = ConformanceReportController.exportMethod.url({
-        report: report.id,
-        format: 'html',
-    });
-    const exportPdfUrl = ConformanceReportController.exportMethod.url({
-        report: report.id,
-        format: 'pdf',
-    });
 
     useEffect(() => {
         pageHeadingRef.current?.focus();
@@ -411,14 +404,25 @@ export default function Show({
                                 ? 'Published'
                                 : 'Draft'}
                         </Badge>
-                        <Button variant="outline" asChild>
-                            <a href={exportHtmlUrl}>Download HTML report</a>
-                        </Button>
-                        <Button variant="outline" asChild>
-                            <a href={exportPdfUrl}>
-                                Download tagged PDF report
-                            </a>
-                        </Button>
+                        <ReportExportLinks
+                            formats={['html', 'pdf']}
+                            urlFor={(format) =>
+                                ConformanceReportController.exportMethod.url({
+                                    report: report.id,
+                                    format,
+                                })
+                            }
+                        />
+                        {canManageShareLinks && (
+                            <ShareLinkManager
+                                reportType="conformance"
+                                reportId={report.id}
+                                canCreate={canCreateShareLink}
+                                links={shareLinks}
+                                shareUrl={shareUrl}
+                                defaultExpiryDate={defaultExpiryDate}
+                            />
+                        )}
                     </div>
                 </header>
                 <p
@@ -450,17 +454,6 @@ export default function Show({
                         externally.
                     </p>
                 </aside>
-
-                {canManageShareLinks && (
-                    <ShareLinkManager
-                        reportType="conformance"
-                        reportId={report.id}
-                        canCreate={canCreateShareLink}
-                        links={shareLinks}
-                        shareUrl={shareUrl}
-                        defaultExpiryDate={defaultExpiryDate}
-                    />
-                )}
 
                 <section
                     aria-labelledby="report-details-heading"

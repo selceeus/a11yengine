@@ -81,7 +81,7 @@ export default function Show({ audit }: PageProps) {
 
             <div className="flex flex-col gap-6 p-6">
                 {/* Header */}
-                <div className="flex items-start justify-between gap-4 print:hidden">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between print:hidden">
                     <div className="flex items-center gap-3">
                         <Link
                             href="/content-audit"
