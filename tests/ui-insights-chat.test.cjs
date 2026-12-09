@@ -51,6 +51,8 @@ test('agency chat preserves drafts, saves answers, validates access feedback and
         let sends = 0;
         let complete = false;
         let failAnswer = false;
+        let releasePost;
+        const firstPost = new Promise((resolve) => { releasePost = resolve; });
         await page.route('**/api/insights/**', async (route) => {
             const request = route.request();
             if (request.method() === 'POST') {
@@ -61,11 +63,14 @@ test('agency chat preserves drafts, saves answers, validates access feedback and
                     await route.fulfill({ status: 422, json: { errors: { question: ['Please enter a useful question.'] } } });
                     return;
                 }
+                if (sends === 1) await firstPost;
+                const messages = conversation?.messages ?? [];
                 conversation = {
                     id: 1, title: body.question, property_id: body.property_id,
                     messages: [
-                        { id: 1, role: 'user', status: 'completed', content: body.question, sources: null },
-                        { id: 2, role: 'assistant', status: 'pending', content: null, sources: null },
+                        ...messages,
+                        { id: messages.length + 1, role: 'user', status: 'completed', content: body.question, sources: null },
+                        { id: messages.length + 2, role: 'assistant', status: 'pending', content: null, sources: null },
                     ],
                 };
                 await route.fulfill({ status: 202, json: { conversation_id: 1, conversation } });
@@ -76,13 +81,13 @@ test('agency chat preserves drafts, saves answers, validates access feedback and
                 } });
             } else {
                 if (failAnswer) {
-                    conversation.messages[1] = {
-                        id: 2, role: 'assistant', status: 'failed',
+                    conversation.messages[conversation.messages.length - 1] = {
+                        id: conversation.messages.length, role: 'assistant', status: 'failed',
                         content: 'Unable to prepare an answer. Please try again.', sources: null,
                     };
                 } else if (complete) {
-                    conversation.messages[1] = {
-                        id: 2, role: 'assistant', status: 'completed',
+                    conversation.messages[conversation.messages.length - 1] = {
+                        id: conversation.messages.length, role: 'assistant', status: 'completed',
                         content: 'Prioritize contrast issues.\\n' + 'LongEvidenceText'.repeat(80),
                         sources: [{ id: 'property-5', label: 'Agency property insights ' + 'LongPropertyName'.repeat(15), url: '/properties/5' }],
                     };
@@ -98,6 +103,10 @@ test('agency chat preserves drafts, saves answers, validates access feedback and
         await dialog.waitFor();
         const question = page.getByLabel('Your question (required)');
         await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA');
+        await page.getByRole('button', { name: 'Which issues could we fix quickly?' }).click();
+        assert.equal(await question.inputValue(), 'Which issues could we fix quickly?');
+        assert.equal(await question.evaluate((node) => node === document.activeElement), true);
+        assert.equal(sends, 0);
         await page.getByLabel('Property scope').selectOption('5');
         await question.fill('Which issues need attention?');
         await page.keyboard.press('Enter');
@@ -112,17 +121,49 @@ test('agency chat preserves drafts, saves answers, validates access feedback and
         await page.waitForFunction(() => !document.querySelector('select').disabled);
         await page.getByRole('button', { name: 'Send question' }).click();
         await page.getByRole('button', { name: 'Preparing answer...' }).waitFor();
+        const transcript = page.getByRole('region', { name: 'Conversation', exact: true });
+        await transcript.getByText('Which issues need attention?', { exact: true }).waitFor();
+        await transcript.getByText('Sending...', { exact: true }).waitFor();
+        assert.equal(await question.evaluate((node) => node === document.activeElement), true);
+        await question.fill('How can we verify those improvements?');
         assert.equal(sends, 1);
         await page.getByRole('status').getByText('Preparing answer. You can close this window and return later.', { exact: true }).waitFor();
+        releasePost();
+        await transcript.getByText('Sending...', { exact: true }).waitFor({ state: 'hidden' });
+        assert.equal(await question.inputValue(), 'How can we verify those improvements?');
+        assert.equal(await transcript.getByText('Which issues need attention?', { exact: true }).count(), 1);
         assert.equal(await page.getByRole('button', { name: 'Close agency insights' }).isEnabled(), true);
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
         complete = true;
         await launcher.click();
         await page.getByRole('link', { name: 'Agency property insights' }).waitFor();
-        await page.getByRole('status').getByText('Answer ready. Read the conversation below.', { exact: true }).waitFor();
-        assert.equal(await question.inputValue(), '');
+        await page.getByRole('status').getByText('Answer ready in Conversation.', { exact: true }).waitFor();
+        assert.equal(await question.inputValue(), 'How can we verify those improvements?');
         assert.equal(await page.getByLabel('Property scope').isDisabled(), true);
+        const layout = await question.evaluate((node) => {
+            const transcript = document.querySelector('[role="region"]');
+            const box = node.getBoundingClientRect();
+            return {
+                afterTranscript: Boolean(transcript.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING),
+                belowTranscript: box.top >= transcript.getBoundingClientRect().bottom,
+                visible: box.top >= 0 && box.bottom <= window.innerHeight,
+            };
+        });
+        assert.deepEqual(layout, { afterTranscript: true, belowTranscript: true, visible: true });
+
+        complete = false;
+        await page.getByRole('button', { name: 'Send question' }).click();
+        await transcript.getByText('How can we verify those improvements?', { exact: true }).waitFor();
+        await question.fill('Keep this next draft');
+        await transcript.evaluate((node) => { node.scrollTop = 0; });
+        await page.waitForTimeout(100);
+        complete = true;
+        await page.getByRole('button', { name: 'Send question' }).waitFor();
+        assert.equal(await question.inputValue(), 'Keep this next draft');
+        assert.equal(await question.evaluate((node) => node === document.activeElement), true);
+        assert.equal(await transcript.evaluate((node) => node.scrollTop), 0);
+        assert.equal(await transcript.getByText('You', { exact: true }).count(), 2);
 
         await page.addScriptTag({ path: path.join(root, 'crawler', 'node_modules', 'axe-core', 'axe.min.js') });
         const violations = await page.evaluate(async () => (await window.axe.run(document.querySelector('dialog'))).violations);
@@ -149,6 +190,16 @@ test('agency chat preserves drafts, saves answers, validates access feedback and
             await page.keyboard.press('Tab');
             assert.equal(await page.getByRole('button', { name: 'Background action', includeHidden: true }).evaluate((node) => node === document.activeElement), false);
         }
+        await page.setViewportSize({ width: 320, height: 480 });
+        await question.focus();
+        await page.getByRole('button', { name: 'Send question' }).focus();
+        const sendVisible = await page.getByRole('button', { name: 'Send question' }).evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            const dialogBox = node.closest('dialog').getBoundingClientRect();
+            return box.top >= dialogBox.top && box.bottom <= dialogBox.bottom && box.bottom <= window.innerHeight;
+        });
+        assert.equal(sendVisible, true, 'Composer controls must remain reachable on short viewports');
+        await page.setViewportSize({ width: 320, height: 720 });
         await page.getByLabel('Saved conversation').selectOption('');
         invalid = true;
         await question.fill('Retry this question');
@@ -165,6 +216,16 @@ test('agency chat preserves drafts, saves answers, validates access feedback and
         await page.getByText('Unable to prepare an answer. Please try again.', { exact: true }).first().waitFor();
         assert.equal(await question.inputValue(), 'Question to retry after provider failure');
         assert.equal(await page.getByRole('button', { name: 'Send question' }).isEnabled(), true);
+        assert.equal(await question.evaluate((node) => node === document.activeElement), true);
+
+        failAnswer = false;
+        await page.getByRole('button', { name: 'Send question' }).click();
+        await transcript.getByText('Thinking about your question...', { exact: true }).waitFor();
+        await question.fill('Preserve this draft after a background failure');
+        failAnswer = true;
+        await page.getByRole('button', { name: 'Send question' }).waitFor();
+        assert.equal(await question.inputValue(), 'Preserve this draft after a background failure');
+        assert.equal(await question.evaluate((node) => node === document.activeElement), true);
         await page.getByRole('button', { name: 'Close agency insights' }).click();
         assert.equal(await launcher.evaluate((node) => node === document.activeElement), true);
         assert.deepEqual(errors, []);
