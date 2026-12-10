@@ -155,6 +155,15 @@ const appSettingsNavItems: NavItem[] = [
     },
 ];
 
+const primaryNavItems: NavItem[] = [
+    ...overviewNavItems,
+    ...accountNavItems,
+    ...scanningNavItems,
+    ...auditNavItems,
+    ...riskNavItems,
+    ...appSettingsNavItems,
+];
+
 const footerNavItems: NavItem[] = [
     {
         title: 'Repository',
@@ -189,15 +198,36 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <nav aria-label="Primary">
-                    <NavMain items={overviewNavItems} label="Overview" />
-                    <NavMain items={accountNavItems} label="Account & Access" />
+                    <NavMain
+                        items={overviewNavItems}
+                        label="Overview"
+                        matchItems={primaryNavItems}
+                    />
+                    <NavMain
+                        items={accountNavItems}
+                        label="Account & Access"
+                        matchItems={primaryNavItems}
+                    />
                     <NavMain
                         items={scanningNavItems}
                         label="Scanning & Issues"
+                        matchItems={primaryNavItems}
                     />
-                    <NavMain items={auditNavItems} label="Auditing" />
-                    <NavMain items={riskNavItems} label="Risk & Compliance" />
-                    <NavMain items={appSettingsNavItems} label="Settings" />
+                    <NavMain
+                        items={auditNavItems}
+                        label="Auditing"
+                        matchItems={primaryNavItems}
+                    />
+                    <NavMain
+                        items={riskNavItems}
+                        label="Risk & Compliance"
+                        matchItems={primaryNavItems}
+                    />
+                    <NavMain
+                        items={appSettingsNavItems}
+                        label="Settings"
+                        matchItems={primaryNavItems}
+                    />
                 </nav>
             </SidebarContent>
 

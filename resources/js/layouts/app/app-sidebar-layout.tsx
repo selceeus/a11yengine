@@ -22,7 +22,7 @@ export default function AppSidebarLayout({
                 id="main-content"
                 className="overflow-x-hidden"
             >
-                <div className="w-full">
+                <div className="w-full max-w-[1280px] mx-auto">
                     <AppSidebarHeader breadcrumbs={breadcrumbs} />
                     {children}
                 </div>
