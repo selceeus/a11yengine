@@ -86,6 +86,7 @@ class AuditController extends Controller
         return Inertia::render('audits/show', [
             'audit' => $this->formatAudit($audit),
             'trend' => $trend,
+            'canDelete' => $request->user()->can('delete', $audit),
             'canManageShareLinks' => $canManageShareLinks,
             'canCreateShareLink' => $canManageShareLinks && $type->isReady($audit),
             'shareLinks' => $canManageShareLinks ? $shareLinks->managerLinks($type, $audit) : [],

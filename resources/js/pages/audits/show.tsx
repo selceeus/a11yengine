@@ -1,10 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowLeft,
+    ChevronDown,
+    ChevronUp,
+    Minus,
     Scale,
     TrendingDown,
     TrendingUp,
-    Minus,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AuditController from '@/actions/App/Http/Controllers/AuditController';
@@ -15,6 +17,7 @@ import {
     type ShareLinkSummary,
 } from '@/components/share-link-manager';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
@@ -157,24 +160,44 @@ function outcomeVariant(
 function complianceColor(status?: string) {
     switch (status) {
         case 'pass':
-            return 'text-green-600';
+            return 'text-green-700 dark:text-green-400';
         case 'partial':
-            return 'text-amber-600';
+            return 'text-amber-700 dark:text-amber-400';
+        case 'fail':
+            return 'text-red-700 dark:text-red-400';
         default:
-            return 'text-red-600';
+            return 'text-muted-foreground';
     }
 }
 
-function scoreColor(score: number | null) {
-    if (score === null) return 'bg-muted text-muted-foreground';
-    if (score >= 80) return 'bg-green-100 text-green-800';
-    if (score >= 50) return 'bg-amber-100 text-amber-800';
-    return 'bg-red-100 text-red-800';
+function trendColor(direction: Trend['trend_direction']) {
+    switch (direction) {
+        case 'improving':
+            return 'text-green-700 dark:text-green-400';
+        case 'declining':
+            return 'text-red-700 dark:text-red-400';
+        default:
+            return 'text-muted-foreground';
+    }
 }
+
+const severityLevels = [
+    { key: 'critical', label: 'Critical', bar: 'bg-red-500' },
+    { key: 'serious', label: 'Serious', bar: 'bg-orange-400' },
+    { key: 'moderate', label: 'Moderate', bar: 'bg-yellow-400' },
+    { key: 'minor', label: 'Minor', bar: 'bg-blue-400' },
+] as const;
+
+const wcagLevels = [
+    { key: 'wcag_a', label: 'WCAG A' },
+    { key: 'wcag_aa', label: 'WCAG AA' },
+    { key: 'wcag_aaa', label: 'WCAG AAA' },
+] as const;
 
 export default function Show({
     audit,
     trend,
+    canDelete = false,
     canManageShareLinks,
     canCreateShareLink,
     shareLinks,
@@ -183,6 +206,7 @@ export default function Show({
 }: {
     audit: Audit;
     trend: Trend | null;
+    canDelete?: boolean;
     canManageShareLinks: boolean;
     canCreateShareLink: boolean;
     shareLinks: ShareLinkSummary[];
@@ -191,7 +215,12 @@ export default function Show({
 }) {
     const isPending =
         audit.status === 'pending' || audit.status === 'processing';
+    const isCompleted = audit.status === 'completed';
     const [tab, setTab] = useState<'details' | 'summary'>('summary');
+    const [expandedRemediation, setExpandedRemediation] = useState<
+        number | null
+    >(null);
+    const [deleting, setDeleting] = useState(false);
 
     useEffect(() => {
         if (!isPending) return;
@@ -201,35 +230,219 @@ export default function Show({
         return () => clearInterval(timer);
     }, [isPending]);
 
+    function handleDelete() {
+        if (deleting) return;
+        if (!confirm('Delete this audit? This cannot be undone.')) return;
+        setDeleting(true);
+        router.delete(AuditController.destroy.url({ audit: audit.id }), {
+            onFinish: () => setDeleting(false),
+        });
+    }
+
+    const title = audit.title || 'Accessibility audit';
+    const generatedOn = audit.generated_at
+        ? new Date(audit.generated_at).toLocaleDateString()
+        : null;
+    const statistics = audit.summary_statistics ?? {};
+    const totalIssues = statistics.total_issues ?? 0;
+    const topRisks = audit.top_risks ?? [];
+    const issueDetails = audit.issue_details ?? [];
+    const remediations = audit.remediations ?? [];
+    const legalPrecedents = audit.legal_precedents ?? [];
+
+    const summaryCards: {
+        title: string;
+        value: number | string;
+        unit?: string;
+        showTrend?: boolean;
+    }[] = [
+        {
+            title: 'Overall Score',
+            value: audit.overall_score ?? '—',
+            unit: '/ 100',
+            showTrend: true,
+        },
+        { title: 'Total Issues', value: totalIssues },
+        { title: 'Critical Issues', value: statistics.critical ?? 0 },
+    ];
+
+    const overview = (
+        <>
+            <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-4 print:grid-cols-4">
+                <div className="bg-card p-6 lg:col-span-2 print:col-span-2 print:border-0 print:p-0">
+                    <h2 className="mb-4 text-sm">Executive Summary</h2>
+                    <div className="space-y-3 leading-relaxed">
+                        {(audit.executive_summary ?? '')
+                            .split(/\n{2,}/)
+                            .filter((paragraph) => paragraph.trim() !== '')
+                            .map((paragraph, i) => (
+                                <p key={i}>{paragraph}</p>
+                            ))}
+                    </div>
+                </div>
+
+                <div className="bg-card p-6">
+                    <h2 className="mb-4 flex items-center gap-2 text-sm">
+                        <Scale
+                            aria-hidden="true"
+                            className="h-4 w-4 text-muted-foreground"
+                        />
+                        Legal Precedents
+                    </h2>
+                    {legalPrecedents.length > 0 ? (
+                        <ul className="space-y-3">
+                            {legalPrecedents.map((precedent, i) => (
+                                <li key={i} className="py-2">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-medium">
+                                                {precedent.case_name}
+                                            </p>
+                                            {precedent.year && (
+                                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                                    {precedent.year}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <Badge
+                                            variant={outcomeVariant(
+                                                precedent.outcome,
+                                            )}
+                                            className="shrink-0"
+                                        >
+                                            {outcomeLabel(precedent.outcome)}
+                                        </Badge>
+                                    </div>
+                                    <p className="mt-2 text-sm text-muted-foreground">
+                                        {precedent.relevance}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="text-sm text-muted-foreground">
+                            No relevant legal precedents identified.
+                        </p>
+                    )}
+                </div>
+
+                <div className="grid gap-4">
+                    {summaryCards.map((card) => (
+                        <div key={card.title} className="bg-card p-4">
+                            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                {card.title}
+                            </p>
+                            <p className="mt-1 text-2xl font-bold tabular-nums">
+                                {card.value}
+                                {card.unit && (
+                                    <span className="ml-1 text-sm font-normal text-muted-foreground">
+                                        {card.unit}
+                                    </span>
+                                )}
+                            </p>
+                            {card.showTrend &&
+                                trend &&
+                                trend.score_delta !== null && (
+                                    <p
+                                        className={`mt-1 flex items-center gap-1 text-xs ${trendColor(trend.trend_direction)}`}
+                                    >
+                                        {trend.trend_direction ===
+                                            'improving' && (
+                                            <TrendingUp
+                                                aria-hidden="true"
+                                                className="h-3.5 w-3.5"
+                                            />
+                                        )}
+                                        {trend.trend_direction ===
+                                            'declining' && (
+                                            <TrendingDown
+                                                aria-hidden="true"
+                                                className="h-3.5 w-3.5"
+                                            />
+                                        )}
+                                        {trend.trend_direction === 'stable' && (
+                                            <Minus
+                                                aria-hidden="true"
+                                                className="h-3.5 w-3.5"
+                                            />
+                                        )}
+                                        <span>
+                                            {trend.score_delta > 0 ? '+' : ''}
+                                            {trend.score_delta} vs previous
+                                        </span>
+                                    </p>
+                                )}
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {audit.compliance_status && (
+                <section
+                    aria-labelledby="wcag-compliance-heading"
+                    className="bg-card p-6"
+                >
+                    <div className="grid items-center gap-4 sm:grid-cols-4">
+                        <h2 id="wcag-compliance-heading" className="text-sm">
+                            WCAG Compliance
+                        </h2>
+                        {wcagLevels.map(({ key, label }) => {
+                            const item = audit.compliance_status?.[key];
+                            return (
+                                <div key={key} className="p-4 text-center">
+                                    <p className="text-sm font-semibold">
+                                        {label}
+                                    </p>
+                                    <p
+                                        className={`mt-1 text-2xl font-bold capitalize ${complianceColor(item?.status)}`}
+                                    >
+                                        {item?.status ?? 'Not assessed'}
+                                    </p>
+                                    {item?.notes && (
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            {item.notes}
+                                        </p>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                </section>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head
-                title={`${audit.title || 'Accessibility audit'}${audit.property ? ` — ${audit.property.name}` : ''} — Accessibility Audit`}
+                title={`${title}${audit.property ? ` — ${audit.property.name}` : ''} — Accessibility Audit`}
             />
 
-            <div className="flex flex-col gap-6 p-6">
-                {/* Header */}
+            <div className="flex flex-col gap-4 p-6 print:gap-4 print:p-0">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex items-center gap-3">
                         <Link
                             href="/audits"
                             aria-label="Back to audits"
-                            className="text-muted-foreground hover:text-foreground"
+                            className="text-muted-foreground hover:text-foreground print:hidden"
                         >
                             <ArrowLeft aria-hidden="true" className="h-5 w-5" />
                         </Link>
                         <div>
-                            <h1 className="mb-4 text-2xl font-bold">
-                                {audit.title}
-                            </h1>
-                            {audit.property && (
-                                <p className="text-sm">{audit.property.name}</p>
-                            )}
+                            <h1 className="mb-4 font-bold">{title}</h1>
+                            <p>
+                                {audit.property?.name ?? 'No property'}
+                                {generatedOn && (
+                                    <span className="ml-2 text-sm text-muted-foreground">
+                                        Generated {generatedOn}
+                                    </span>
+                                )}
+                            </p>
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        {audit.status === 'completed' && (
+                    <div className="flex flex-wrap items-center gap-2 print:hidden">
+                        {isCompleted && (
                             <ReportExportLinks
                                 urlFor={(format) =>
                                     AuditController.exportMethod.url({
@@ -249,12 +462,43 @@ export default function Show({
                                 defaultExpiryDate={defaultExpiryDate}
                             />
                         )}
+                        {canDelete && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="text-destructive aria-disabled:opacity-50 dark:text-red-400"
+                                onClick={handleDelete}
+                                aria-disabled={deleting}
+                            >
+                                {deleting ? (
+                                    <>
+                                        <Spinner
+                                            role={undefined}
+                                            aria-label={undefined}
+                                            aria-hidden="true"
+                                            className="mr-1.5 h-4 w-4"
+                                        />
+                                        Deleting…
+                                    </>
+                                ) : (
+                                    'Delete'
+                                )}
+                            </Button>
+                        )}
                     </div>
                 </div>
 
-                {/* Tabs — only shown for completed audits */}
-                {audit.status === 'completed' && (
-                    <div className="flex gap-1 border-b">
+                <span role="status" className="sr-only">
+                    {deleting ? 'Deleting audit…' : ''}
+                </span>
+
+                {isCompleted && (
+                    <div
+                        role="group"
+                        aria-label="Report view"
+                        className="flex gap-1 border-b print:hidden"
+                    >
                         {(['summary', 'details'] as const).map((t) => (
                             <button
                                 key={t}
@@ -273,199 +517,57 @@ export default function Show({
                     </div>
                 )}
 
-                {/* Pending / Processing */}
-                {isPending && (
-                    <div className="flex flex-col items-center gap-4 rounded border bg-card py-16">
-                        <Spinner className="h-8 w-8 text-primary" />
-                        <p className="font-medium">
-                            {audit.status === 'processing'
-                                ? 'Analysing your site…'
-                                : 'Waiting to start…'}
-                        </p>
-                        <p className="text-sm">
-                            This page will refresh automatically.
-                        </p>
-                    </div>
-                )}
-
-                {/* Failed */}
-                {audit.status === 'failed' && (
-                    <div className="rounded border border-destructive/30 bg-destructive/5 p-6">
-                        <h2 className="mb-2 font-semibold text-destructive">
-                            Audit failed
-                        </h2>
-                        <p className="text-sm">
-                            {audit.error_message ??
-                                'An unknown error occurred.'}
-                        </p>
-                    </div>
-                )}
-
-                {/* ── Summary Tab ─────────────────────────────────────────── */}
-                {audit.status === 'completed' && tab === 'summary' && (
-                    <>
-                        {/* Score + delta */}
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-[auto_1fr]">
-                            <div className="flex flex-col items-center justify-center gap-3 rounded border bg-card p-6">
-                                <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                    Overall Score
-                                </span>
-                                <span
-                                    className={`rounded-full px-5 py-2 text-3xl font-bold ${scoreColor(audit.overall_score)}`}
-                                >
-                                    {audit.overall_score ?? '—'}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                    out of 100
-                                </span>
-                                {trend && trend.score_delta !== null && (
-                                    <div
-                                        className={`flex items-center gap-1 text-sm font-medium ${
-                                            trend.trend_direction ===
-                                            'improving'
-                                                ? 'text-green-600'
-                                                : trend.trend_direction ===
-                                                    'declining'
-                                                  ? 'text-red-600'
-                                                  : 'text-muted-foreground'
-                                        }`}
-                                    >
-                                        {trend.trend_direction ===
-                                            'improving' && (
-                                            <TrendingUp className="h-4 w-4" />
-                                        )}
-                                        {trend.trend_direction ===
-                                            'declining' && (
-                                            <TrendingDown className="h-4 w-4" />
-                                        )}
-                                        {trend.trend_direction === 'stable' && (
-                                            <Minus className="h-4 w-4" />
-                                        )}
-                                        <span>
-                                            {trend.score_delta > 0 ? '+' : ''}
-                                            {trend.score_delta} vs previous
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-3 text-sm">
-                                    Executive Summary
-                                </h2>
-                                <div className="space-y-2 text-sm leading-relaxed">
-                                    {(audit.executive_summary ?? '')
-                                        .split(/\n{2,}/)
-                                        .map((para, i) => (
-                                            <p key={i}>{para}</p>
-                                        ))}
-                                </div>
-                            </div>
+                <div role="status">
+                    {isPending && (
+                        <div className="flex items-center gap-2 bg-muted/30 p-4">
+                            <Spinner
+                                role={undefined}
+                                aria-label={undefined}
+                                aria-hidden="true"
+                                className="h-5 w-5"
+                            />
+                            <p className="text-sm">
+                                {audit.status === 'processing'
+                                    ? 'Analysing your site… this page will refresh automatically.'
+                                    : 'Waiting to start… this page will refresh automatically.'}
+                            </p>
                         </div>
+                    )}
 
-                        {/* Statistics */}
-                        {audit.summary_statistics && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm">
-                                    Summary Statistics
-                                </h2>
-                                <div className="grid grid-cols-5 gap-3 text-center">
-                                    {(
-                                        [
-                                            {
-                                                key: 'total_issues',
-                                                label: 'Total',
-                                            },
-                                            {
-                                                key: 'critical',
-                                                label: 'Critical',
-                                            },
-                                            {
-                                                key: 'serious',
-                                                label: 'Serious',
-                                            },
-                                            {
-                                                key: 'moderate',
-                                                label: 'Moderate',
-                                            },
-                                            { key: 'minor', label: 'Minor' },
-                                        ] as {
-                                            key: keyof SummaryStatistics;
-                                            label: string;
-                                        }[]
-                                    ).map(({ key, label }) => (
-                                        <div
-                                            key={key}
-                                            className="rounded border p-3"
-                                        >
-                                            <div className="text-2xl font-bold">
-                                                {audit.summary_statistics![
-                                                    key
-                                                ] ?? 0}
-                                            </div>
-                                            <div className="text-xs text-muted-foreground">
-                                                {label}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
+                    {audit.status === 'failed' && (
+                        <div className="border border-destructive/40 bg-destructive/5 p-4">
+                            <p className="text-sm font-medium text-destructive dark:text-red-400">
+                                Audit failed.
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                {audit.error_message ??
+                                    'An unknown error occurred.'}
+                            </p>
+                        </div>
+                    )}
+                </div>
 
-                        {/* WCAG Compliance */}
-                        {audit.compliance_status && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm">
-                                    WCAG Compliance
-                                </h2>
-                                <div className="grid grid-cols-3 gap-4">
-                                    {(
-                                        [
-                                            { key: 'wcag_a', label: 'WCAG A' },
-                                            {
-                                                key: 'wcag_aa',
-                                                label: 'WCAG AA',
-                                            },
-                                            {
-                                                key: 'wcag_aaa',
-                                                label: 'WCAG AAA',
-                                            },
-                                        ] as {
-                                            key: keyof ComplianceStatus;
-                                            label: string;
-                                        }[]
-                                    ).map(({ key, label }) => {
-                                        const item =
-                                            audit.compliance_status![key];
-                                        return (
-                                            <div
-                                                key={key}
-                                                className="rounded border p-4"
-                                            >
-                                                <div className="mb-1 font-semibold">
-                                                    {label}
-                                                </div>
-                                                <div
-                                                    className={`text-sm font-medium capitalize ${complianceColor(item?.status)}`}
-                                                >
-                                                    {item?.status ?? '—'}
-                                                </div>
-                                                <div className="mt-1 text-xs text-muted-foreground">
-                                                    {item?.notes}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        )}
+                {isCompleted && tab === 'summary' && (
+                    <>
+                        {overview}
 
-                        {/* Top 5 Critical Risks */}
-                        {audit.top_risks && audit.top_risks.length > 0 && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm">
+                        {topRisks.length > 0 && (
+                            <section
+                                aria-labelledby="top-issues-heading"
+                                className="bg-card p-6"
+                            >
+                                <h2
+                                    id="top-issues-heading"
+                                    className="mb-4 text-sm"
+                                >
                                     Top 5 Critical Issues
                                 </h2>
-                                <div className="overflow-x-auto">
+                                <div
+                                    className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    tabIndex={0}
+                                    role="region"
+                                    aria-labelledby="top-issues-heading"
+                                >
                                     <table className="data-table w-full text-sm">
                                         <caption className="sr-only">
                                             Top 5 critical issues, ranked by
@@ -506,7 +608,7 @@ export default function Show({
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y">
-                                            {audit.top_risks
+                                            {topRisks
                                                 .slice(0, 5)
                                                 .map((risk) => (
                                                     <tr
@@ -542,159 +644,204 @@ export default function Show({
                                         </tbody>
                                     </table>
                                 </div>
-                            </div>
+                            </section>
                         )}
 
-                        {/* Score Trend Chart */}
                         {audit.property && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm">Score Trend</h2>
+                            <section
+                                aria-labelledby="score-trend-heading"
+                                className="bg-card p-6 print:border-0 print:p-0"
+                            >
+                                <h2
+                                    id="score-trend-heading"
+                                    className="mb-4 text-sm"
+                                >
+                                    Score Trend
+                                </h2>
                                 <AuditScoreTrendChart
                                     propertyId={audit.property.id}
                                 />
-                            </div>
+                            </section>
                         )}
                     </>
                 )}
 
-                {/* ── Details Tab ─────────────────────────────────────────── */}
-                {audit.status === 'completed' && tab === 'details' && (
+                {isCompleted && tab === 'details' && (
                     <>
-                        {/* Score + Summary */}
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-[auto_1fr]">
-                            <div className="flex flex-col items-center justify-center gap-2 rounded border bg-card p-6">
-                                <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                    Overall Score
-                                </span>
-                                <span
-                                    className={`rounded-full px-5 py-2 text-3xl font-bold ${scoreColor(audit.overall_score)}`}
-                                >
-                                    {audit.overall_score ?? '—'}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                    out of 100
-                                </span>
-                            </div>
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-3 text-sm">
-                                    Executive Summary
+                        {overview}
+
+                        <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2 print:grid-cols-2">
+                            <div className="bg-card p-6">
+                                <h2 className="mb-4 text-sm">
+                                    Severity Breakdown
                                 </h2>
-                                <div className="space-y-2 text-sm leading-relaxed">
-                                    {(audit.executive_summary ?? '')
-                                        .split(/\n{2,}/)
-                                        .map((para, i) => (
-                                            <p key={i}>{para}</p>
-                                        ))}
-                                </div>
+                                <ul className="space-y-3">
+                                    {severityLevels.map(
+                                        ({ key, label, bar }) => {
+                                            const count = statistics[key] ?? 0;
+                                            const percent =
+                                                totalIssues > 0
+                                                    ? (count / totalIssues) *
+                                                      100
+                                                    : 0;
+                                            return (
+                                                <li
+                                                    key={key}
+                                                    className="space-y-1"
+                                                >
+                                                    <div className="flex items-center justify-between text-xs">
+                                                        <span className="flex items-center gap-1.5 font-medium">
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className={`inline-block h-2 w-2 rounded-full ${bar}`}
+                                                            />
+                                                            {label}
+                                                        </span>
+                                                        <span className="font-semibold tabular-nums">
+                                                            {count} of{' '}
+                                                            {totalIssues}
+                                                        </span>
+                                                    </div>
+                                                    <div
+                                                        aria-hidden="true"
+                                                        className="h-2 overflow-hidden rounded-full bg-muted"
+                                                    >
+                                                        <div
+                                                            className={`h-full rounded-full ${bar}`}
+                                                            style={{
+                                                                width: `${percent}%`,
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </li>
+                                            );
+                                        },
+                                    )}
+                                </ul>
+                            </div>
+
+                            <div className="bg-card p-6">
+                                <h2
+                                    id="top-risks-heading"
+                                    className="mb-4 text-sm"
+                                >
+                                    Top Risks
+                                </h2>
+                                {topRisks.length > 0 ? (
+                                    <div
+                                        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                        tabIndex={0}
+                                        role="region"
+                                        aria-labelledby="top-risks-heading"
+                                    >
+                                        <table className="data-table w-full text-sm">
+                                            <caption className="sr-only">
+                                                Top risks, ranked by severity
+                                                and impact
+                                            </caption>
+                                            <thead className="border-b text-xs text-muted-foreground">
+                                                <tr>
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-left font-medium"
+                                                    >
+                                                        #
+                                                    </th>
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-left font-medium"
+                                                    >
+                                                        Risk
+                                                    </th>
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-left font-medium"
+                                                    >
+                                                        Severity
+                                                    </th>
+                                                    <th
+                                                        scope="col"
+                                                        className="pr-4 pb-2 text-left font-medium"
+                                                    >
+                                                        Impact
+                                                    </th>
+                                                    <th
+                                                        scope="col"
+                                                        className="pb-2 text-right font-medium"
+                                                    >
+                                                        Occurrences
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y">
+                                                {topRisks.map((risk) => (
+                                                    <tr
+                                                        key={risk.rank}
+                                                        className="hover:bg-muted/30"
+                                                    >
+                                                        <td className="py-2 pr-4 text-muted-foreground tabular-nums">
+                                                            {risk.rank}
+                                                        </td>
+                                                        <th
+                                                            scope="row"
+                                                            className="py-2 pr-4 text-left font-medium"
+                                                        >
+                                                            {risk.title}
+                                                            <span className="block font-mono text-xs font-normal text-muted-foreground">
+                                                                {
+                                                                    risk.wcag_criteria
+                                                                }
+                                                            </span>
+                                                        </th>
+                                                        <td className="py-2 pr-4">
+                                                            <Badge
+                                                                variant={severityVariant(
+                                                                    risk.severity,
+                                                                )}
+                                                            >
+                                                                {risk.severity}
+                                                            </Badge>
+                                                        </td>
+                                                        <td className="py-2 pr-4 text-muted-foreground">
+                                                            {risk.impact}
+                                                        </td>
+                                                        <td className="py-2 text-right tabular-nums">
+                                                            {risk.occurrences}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ) : (
+                                    <p className="text-sm text-muted-foreground">
+                                        No risks identified.
+                                    </p>
+                                )}
                             </div>
                         </div>
 
-                        {/* Statistics */}
-                        {audit.summary_statistics && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm">
-                                    Summary Statistics
+                        {issueDetails.length > 0 && (
+                            <section
+                                aria-labelledby="issue-details-heading"
+                                className="bg-card p-6"
+                            >
+                                <h2
+                                    id="issue-details-heading"
+                                    className="mb-4 text-sm"
+                                >
+                                    Issue Details
                                 </h2>
-                                <div className="grid grid-cols-5 gap-3 text-center">
-                                    {(
-                                        [
-                                            {
-                                                key: 'total_issues',
-                                                label: 'Total',
-                                            },
-                                            {
-                                                key: 'critical',
-                                                label: 'Critical',
-                                            },
-                                            {
-                                                key: 'serious',
-                                                label: 'Serious',
-                                            },
-                                            {
-                                                key: 'moderate',
-                                                label: 'Moderate',
-                                            },
-                                            { key: 'minor', label: 'Minor' },
-                                        ] as {
-                                            key: keyof SummaryStatistics;
-                                            label: string;
-                                        }[]
-                                    ).map(({ key, label }) => (
-                                        <div
-                                            key={key}
-                                            className="rounded border p-3"
-                                        >
-                                            <div className="text-2xl font-bold">
-                                                {audit.summary_statistics![
-                                                    key
-                                                ] ?? 0}
-                                            </div>
-                                            <div className="text-xs text-muted-foreground">
-                                                {label}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Compliance Status */}
-                        {audit.compliance_status && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm">
-                                    WCAG Compliance
-                                </h2>
-                                <div className="grid grid-cols-3 gap-4">
-                                    {(
-                                        [
-                                            { key: 'wcag_a', label: 'WCAG A' },
-                                            {
-                                                key: 'wcag_aa',
-                                                label: 'WCAG AA',
-                                            },
-                                            {
-                                                key: 'wcag_aaa',
-                                                label: 'WCAG AAA',
-                                            },
-                                        ] as {
-                                            key: keyof ComplianceStatus;
-                                            label: string;
-                                        }[]
-                                    ).map(({ key, label }) => {
-                                        const item =
-                                            audit.compliance_status![key];
-                                        return (
-                                            <div
-                                                key={key}
-                                                className="rounded border p-4"
-                                            >
-                                                <div className="mb-1 font-semibold">
-                                                    {label}
-                                                </div>
-                                                <div
-                                                    className={`text-sm font-medium capitalize ${complianceColor(item?.status)}`}
-                                                >
-                                                    {item?.status ?? '—'}
-                                                </div>
-                                                <div className="mt-1 text-xs text-muted-foreground">
-                                                    {item?.notes}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Top Risks */}
-                        {audit.top_risks && audit.top_risks.length > 0 && (
-                            <div className="rounded border bg-card p-6">
-                                <h2 className="mb-4 text-sm">Top Risks</h2>
-                                <div className="overflow-x-auto">
+                                <div
+                                    className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    tabIndex={0}
+                                    role="region"
+                                    aria-labelledby="issue-details-heading"
+                                >
                                     <table className="data-table w-full text-sm">
                                         <caption className="sr-only">
-                                            Top risks, ranked by severity and
-                                            impact
+                                            Issue details by rule, with affected
+                                            pages and quick fixes
                                         </caption>
                                         <thead className="border-b text-xs text-muted-foreground">
                                             <tr>
@@ -702,13 +849,13 @@ export default function Show({
                                                     scope="col"
                                                     className="pr-4 pb-2 text-left font-medium"
                                                 >
-                                                    #
+                                                    Rule
                                                 </th>
                                                 <th
                                                     scope="col"
                                                     className="pr-4 pb-2 text-left font-medium"
                                                 >
-                                                    Risk
+                                                    Title
                                                 </th>
                                                 <th
                                                     scope="col"
@@ -724,263 +871,212 @@ export default function Show({
                                                 </th>
                                                 <th
                                                     scope="col"
-                                                    className="pr-4 pb-2 text-left font-medium"
+                                                    className="pr-4 pb-2 text-right font-medium"
                                                 >
-                                                    Impact
+                                                    Pages
                                                 </th>
                                                 <th
                                                     scope="col"
-                                                    className="pb-2 text-right font-medium"
+                                                    className="pb-2 text-left font-medium"
                                                 >
-                                                    Occurrences
+                                                    Quick Fix
                                                 </th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y">
-                                            {audit.top_risks.map((risk) => (
+                                            {issueDetails.map((issue, i) => (
                                                 <tr
-                                                    key={risk.rank}
+                                                    key={i}
                                                     className="hover:bg-muted/30"
                                                 >
-                                                    <td className="py-2 pr-4 text-muted-foreground tabular-nums">
-                                                        {risk.rank}
+                                                    <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">
+                                                        {issue.rule_key}
                                                     </td>
                                                     <th
                                                         scope="row"
                                                         className="py-2 pr-4 text-left font-medium"
                                                     >
-                                                        {risk.title}
+                                                        {issue.title}
                                                     </th>
                                                     <td className="py-2 pr-4">
                                                         <Badge
                                                             variant={severityVariant(
-                                                                risk.severity,
+                                                                issue.severity,
                                                             )}
                                                         >
-                                                            {risk.severity}
+                                                            {issue.severity}
                                                         </Badge>
                                                     </td>
                                                     <td className="py-2 pr-4 font-mono text-xs">
-                                                        {risk.wcag_criteria}
+                                                        {issue.wcag_criteria}
                                                     </td>
-                                                    <td className="py-2 pr-4 text-muted-foreground">
-                                                        {risk.impact}
+                                                    <td className="py-2 pr-4 text-right tabular-nums">
+                                                        {issue.affected_pages}
                                                     </td>
-                                                    <td className="py-2 text-right tabular-nums">
-                                                        {risk.occurrences}
+                                                    <td className="py-2 text-muted-foreground">
+                                                        {issue.remediation_hint}
                                                     </td>
                                                 </tr>
                                             ))}
                                         </tbody>
                                     </table>
                                 </div>
-                            </div>
+                            </section>
                         )}
 
-                        {/* Issue Details */}
-                        {audit.issue_details &&
-                            audit.issue_details.length > 0 && (
-                                <div className="rounded border bg-card p-6">
-                                    <h2 className="mb-4 text-sm">
-                                        Issue Details
-                                    </h2>
-                                    <div className="overflow-x-auto">
-                                        <table className="data-table w-full text-sm">
-                                            <caption className="sr-only">
-                                                Issue details by rule, with
-                                                affected pages and quick fixes
-                                            </caption>
-                                            <thead className="border-b text-xs text-muted-foreground">
-                                                <tr>
-                                                    <th
-                                                        scope="col"
-                                                        className="pr-4 pb-2 text-left font-medium"
+                        {remediations.length > 0 && (
+                            <section
+                                aria-labelledby="remediations-heading"
+                                className="bg-card p-6 print:border-0 print:p-0"
+                            >
+                                <h2
+                                    id="remediations-heading"
+                                    className="mb-4 text-sm"
+                                >
+                                    Remediations
+                                </h2>
+                                <div className="space-y-3">
+                                    {remediations.map((remediation, i) => {
+                                        const isExpanded =
+                                            expandedRemediation === i;
+                                        const panelId = `remediation-panel-${i}`;
+                                        return (
+                                            <div key={i} className="border">
+                                                <h3>
+                                                    <button
+                                                        type="button"
+                                                        className="flex w-full items-start justify-between gap-4 px-4 py-4 text-left"
+                                                        onClick={() =>
+                                                            setExpandedRemediation(
+                                                                isExpanded
+                                                                    ? null
+                                                                    : i,
+                                                            )
+                                                        }
+                                                        aria-expanded={
+                                                            isExpanded
+                                                        }
+                                                        aria-controls={panelId}
                                                     >
-                                                        Rule
-                                                    </th>
-                                                    <th
-                                                        scope="col"
-                                                        className="pr-4 pb-2 text-left font-medium"
-                                                    >
-                                                        Title
-                                                    </th>
-                                                    <th
-                                                        scope="col"
-                                                        className="pr-4 pb-2 text-left font-medium"
-                                                    >
-                                                        Severity
-                                                    </th>
-                                                    <th
-                                                        scope="col"
-                                                        className="pr-4 pb-2 text-left font-medium"
-                                                    >
-                                                        WCAG
-                                                    </th>
-                                                    <th
-                                                        scope="col"
-                                                        className="pr-4 pb-2 text-right font-medium"
-                                                    >
-                                                        Pages
-                                                    </th>
-                                                    <th
-                                                        scope="col"
-                                                        className="pb-2 text-left font-medium"
-                                                    >
-                                                        Quick Fix
-                                                    </th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y">
-                                                {audit.issue_details.map(
-                                                    (issue, i) => (
-                                                        <tr
-                                                            key={i}
-                                                            className="hover:bg-muted/30"
-                                                        >
-                                                            <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">
-                                                                {issue.rule_key}
-                                                            </td>
-                                                            <th
-                                                                scope="row"
-                                                                className="py-2 pr-4 text-left font-medium"
+                                                        <span className="flex min-w-0 items-start gap-4">
+                                                            <Badge
+                                                                variant={priorityVariant(
+                                                                    remediation.priority,
+                                                                )}
+                                                                className="mt-1 shrink-0 capitalize"
                                                             >
-                                                                {issue.title}
-                                                            </th>
-                                                            <td className="py-2 pr-4">
-                                                                <Badge
-                                                                    variant={severityVariant(
-                                                                        issue.severity,
-                                                                    )}
-                                                                >
+                                                                {
+                                                                    remediation.priority
+                                                                }{' '}
+                                                                priority
+                                                            </Badge>
+                                                            <span className="min-w-0">
+                                                                <span className="block text-lg font-bold">
                                                                     {
-                                                                        issue.severity
+                                                                        remediation.title
                                                                     }
-                                                                </Badge>
-                                                            </td>
-                                                            <td className="py-2 pr-4 font-mono text-xs">
-                                                                {
-                                                                    issue.wcag_criteria
-                                                                }
-                                                            </td>
-                                                            <td className="py-2 pr-4 text-right tabular-nums">
-                                                                {
-                                                                    issue.affected_pages
-                                                                }
-                                                            </td>
-                                                            <td className="py-2 text-muted-foreground">
-                                                                {
-                                                                    issue.remediation_hint
-                                                                }
-                                                            </td>
-                                                        </tr>
-                                                    ),
-                                                )}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            )}
-
-                        {/* Remediations */}
-                        {audit.remediations &&
-                            audit.remediations.length > 0 && (
-                                <div className="rounded border bg-card p-6">
-                                    <h2 className="mb-4 text-sm">
-                                        Remediations
-                                    </h2>
-                                    <div className="flex flex-col gap-4">
-                                        {audit.remediations.map((rem, i) => (
-                                            <div
-                                                key={i}
-                                                className="rounded border p-4"
-                                            >
-                                                <div className="mb-2 flex items-center gap-2">
-                                                    <Badge
-                                                        variant={priorityVariant(
-                                                            rem.priority,
+                                                                </span>
+                                                                <span className="block text-sm font-normal">
+                                                                    {
+                                                                        remediation
+                                                                            .steps
+                                                                            .length
+                                                                    }{' '}
+                                                                    {remediation
+                                                                        .steps
+                                                                        .length ===
+                                                                    1
+                                                                        ? 'step'
+                                                                        : 'steps'}
+                                                                </span>
+                                                            </span>
+                                                        </span>
+                                                        {isExpanded ? (
+                                                            <ChevronUp
+                                                                aria-hidden="true"
+                                                                className="mt-3 h-6 w-6 shrink-0 text-muted-foreground"
+                                                            />
+                                                        ) : (
+                                                            <ChevronDown
+                                                                aria-hidden="true"
+                                                                className="mt-3 h-6 w-6 shrink-0 text-muted-foreground"
+                                                            />
                                                         )}
-                                                    >
-                                                        {rem.priority} priority
-                                                    </Badge>
-                                                    <span className="font-medium">
-                                                        {rem.title}
-                                                    </span>
-                                                </div>
-                                                <p className="mb-3 text-sm text-muted-foreground">
-                                                    {rem.description}
-                                                </p>
-                                                {rem.steps.length > 0 && (
-                                                    <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm">
-                                                        {rem.steps.map(
-                                                            (step, si) => (
-                                                                <li key={si}>
-                                                                    {step}
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ol>
-                                                )}
-                                                {rem.code_example && (
-                                                    <pre className="overflow-x-auto rounded bg-muted px-4 py-3 text-xs">
-                                                        <code>
-                                                            {rem.code_example}
-                                                        </code>
-                                                    </pre>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
+                                                    </button>
+                                                </h3>
 
-                        {/* Legal Precedents */}
-                        {audit.legal_precedents &&
-                            audit.legal_precedents.length > 0 && (
-                                <div className="rounded border bg-card p-6">
-                                    <div className="mb-4 flex items-center gap-2">
-                                        <Scale className="h-4 w-4 text-muted-foreground" />
-                                        <h2 className="text-sm">
-                                            Legal Precedents
-                                        </h2>
-                                    </div>
-                                    <div className="space-y-3">
-                                        {audit.legal_precedents.map(
-                                            (prec, i) => (
                                                 <div
-                                                    key={i}
-                                                    className="rounded border p-4"
+                                                    id={panelId}
+                                                    hidden={!isExpanded}
+                                                    className="grid gap-4 border-t p-8 sm:grid-cols-1 lg:grid-cols-3"
                                                 >
-                                                    <div className="flex items-start justify-between gap-3">
-                                                        <div className="min-w-0">
-                                                            <p className="text-sm font-medium">
-                                                                {prec.case_name}
-                                                            </p>
-                                                            {prec.year && (
-                                                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                                                    {prec.year}
-                                                                </p>
-                                                            )}
-                                                        </div>
-                                                        <Badge
-                                                            variant={outcomeVariant(
-                                                                prec.outcome,
-                                                            )}
-                                                            className="shrink-0"
-                                                        >
-                                                            {outcomeLabel(
-                                                                prec.outcome,
-                                                            )}
-                                                        </Badge>
+                                                    <div>
+                                                        <p className="pb-2 font-bold">
+                                                            Description:
+                                                        </p>
+                                                        <p>
+                                                            {
+                                                                remediation.description
+                                                            }
+                                                        </p>
                                                     </div>
-                                                    <p className="mt-2 text-sm text-muted-foreground">
-                                                        {prec.relevance}
-                                                    </p>
+                                                    {remediation.steps.length >
+                                                        0 && (
+                                                        <div>
+                                                            <p className="pb-2 font-bold">
+                                                                Steps:
+                                                            </p>
+                                                            <ol className="list-decimal space-y-1 pl-5">
+                                                                {remediation.steps.map(
+                                                                    (
+                                                                        step,
+                                                                        si,
+                                                                    ) => (
+                                                                        <li
+                                                                            key={
+                                                                                si
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                step
+                                                                            }
+                                                                        </li>
+                                                                    ),
+                                                                )}
+                                                            </ol>
+                                                        </div>
+                                                    )}
+                                                    {remediation.code_example && (
+                                                        <div className="min-w-0">
+                                                            <p
+                                                                id={`code-label-${i}`}
+                                                                className="pb-2 font-bold"
+                                                            >
+                                                                Code example:
+                                                            </p>
+                                                            <div
+                                                                role="group"
+                                                                aria-labelledby={`code-label-${i}`}
+                                                                tabIndex={0}
+                                                                className="overflow-x-auto rounded bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                            >
+                                                                <pre className="px-4 py-3 text-xs">
+                                                                    <code>
+                                                                        {
+                                                                            remediation.code_example
+                                                                        }
+                                                                    </code>
+                                                                </pre>
+                                                            </div>
+                                                        </div>
+                                                    )}
                                                 </div>
-                                            ),
-                                        )}
-                                    </div>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
-                            )}
+                            </section>
+                        )}
                     </>
                 )}
             </div>

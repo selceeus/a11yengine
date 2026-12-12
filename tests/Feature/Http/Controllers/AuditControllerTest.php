@@ -118,7 +118,24 @@ it('returns the audit show page', function (): void {
 
     $this->get(route('audits.show', $audit))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('audits/show'));
+        ->assertInertia(fn ($page) => $page->component('audits/show')->where('canDelete', true));
+});
+
+it('does not allow viewers to delete from the audit show page', function (): void {
+    $audit = Audit::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->completed()
+        ->create();
+    $viewer = User::factory()
+        ->withRole(UserRoleEnum::Viewer, agencyId: $this->agency->id, orgId: $this->organization->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($viewer)
+        ->get(route('audits.show', $audit))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('canDelete', false));
 });
 
 it('returns 404 when viewing an audit from another agency', function (): void {
