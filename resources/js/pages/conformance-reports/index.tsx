@@ -1,8 +1,18 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ConformanceReportController from '@/actions/App/Http/Controllers/ConformanceReportController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -66,6 +76,7 @@ export default function Index({
     const formRef = useRef<HTMLFormElement>(null);
     const pageHeadingRef = useRef<HTMLHeadingElement>(null);
     const [isTakingLong, setIsTakingLong] = useState(false);
+    const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const form = useForm<CreateReportForm>({
         property_id: '',
         product_name: '',
@@ -117,285 +128,313 @@ export default function Index({
             <Head title="ACR / VPAT Reports" />
 
             <div className="flex flex-col gap-6 p-6">
-                <header>
-                    <h1
-                        ref={pageHeadingRef}
-                        tabIndex={-1}
-                        className="text-2xl font-bold"
-                    >
-                        Accessibility Conformance Reports
-                    </h1>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        Create a WCAG 2.2 Level A and AA report, review the
-                        evidence, and publish an internal report.
-                    </p>
-                </header>
-
-                <section
-                    aria-labelledby="create-report-heading"
-                    className="rounded-lg border p-5"
-                >
-                    <h2
-                        id="create-report-heading"
-                        className="text-lg font-semibold"
-                    >
-                        Create a report
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Automated scan results provide evidence only. They do
-                        not determine conformance.
-                    </p>
-
-                    <form
-                        ref={formRef}
-                        action={ConformanceReportController.store.url()}
-                        method="post"
-                        onSubmit={submit}
-                        className="mt-5 grid gap-4 md:grid-cols-2"
-                    >
-                        <p
-                            role="status"
-                            aria-live="polite"
-                            aria-atomic="true"
-                            className={`text-sm font-medium md:col-span-2 ${
-                                hasValidationErrors
-                                    ? 'text-[#d0000a] dark:text-destructive'
-                                    : 'text-muted-foreground'
-                            }`}
+                <header className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h1
+                            ref={pageHeadingRef}
+                            tabIndex={-1}
+                            className="text-2xl font-bold"
                         >
-                            {hasValidationErrors
-                                ? 'Please correct the errors listed below and submit the form again.'
-                                : form.processing && isTakingLong
-                                  ? 'Creating report…'
-                                  : ''}
+                            Accessibility Conformance Reports
+                        </h1>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            Create a WCAG 2.2 Level A and AA report, review the
+                            evidence, and publish an internal report.
                         </p>
+                    </div>
 
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="property-id">
-                                Property{' '}
-                                <span className="text-sm font-normal text-muted-foreground">
-                                    (required)
-                                </span>
-                            </Label>
-                            <Select
-                                name="property_id"
-                                required
-                                value={form.data.property_id}
-                                onValueChange={(value) =>
-                                    form.setData('property_id', value)
-                                }
-                            >
-                                <SelectTrigger
-                                    id="property-id"
-                                    aria-invalid={Boolean(
-                                        form.errors.property_id,
-                                    )}
-                                    aria-describedby={
-                                        form.errors.property_id
-                                            ? 'property-id-error'
-                                            : undefined
-                                    }
-                                >
-                                    <SelectValue placeholder="Choose a property" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {properties.map((property) => (
-                                        <SelectItem
-                                            key={property.id}
-                                            value={String(property.id)}
-                                        >
-                                            {property.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {form.errors.property_id && (
-                                <p
-                                    id="property-id-error"
-                                    className="text-sm text-[#d0000a] dark:text-destructive"
-                                >
-                                    {form.errors.property_id}
-                                </p>
-                            )}
-                        </div>
+                    <Dialog
+                        open={isCreateDialogOpen}
+                        onOpenChange={(isOpen) => {
+                            setIsCreateDialogOpen(isOpen);
 
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="product-name">
-                                Product or service name{' '}
-                                <span className="text-sm font-normal text-muted-foreground">
-                                    (required)
-                                </span>
-                            </Label>
-                            <Input
-                                id="product-name"
-                                name="product_name"
-                                value={form.data.product_name}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'product_name',
-                                        event.target.value,
-                                    )
-                                }
-                                required
-                                maxLength={255}
-                                aria-invalid={Boolean(form.errors.product_name)}
-                                aria-describedby={
-                                    form.errors.product_name
-                                        ? 'product-name-error'
-                                        : undefined
-                                }
-                            />
-                            {form.errors.product_name && (
-                                <p
-                                    id="product-name-error"
-                                    className="text-sm text-[#d0000a] dark:text-destructive"
-                                >
-                                    {form.errors.product_name}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="product-version">
-                                Product version{' '}
-                                <span className="font-normal text-muted-foreground">
-                                    (optional)
-                                </span>
-                            </Label>
-                            <Input
-                                id="product-version"
-                                name="product_version"
-                                value={form.data.product_version}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'product_version',
-                                        event.target.value,
-                                    )
-                                }
-                                maxLength={100}
-                                aria-invalid={Boolean(
-                                    form.errors.product_version,
-                                )}
-                                aria-describedby={
-                                    form.errors.product_version
-                                        ? 'product-version-error'
-                                        : undefined
-                                }
-                            />
-                            {form.errors.product_version && (
-                                <p
-                                    id="product-version-error"
-                                    className="text-sm text-[#d0000a] dark:text-destructive"
-                                >
-                                    {form.errors.product_version}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="evaluation-date">
-                                Evaluation date{' '}
-                                <span className="text-sm font-normal text-muted-foreground">
-                                    (required)
-                                </span>
-                            </Label>
-                            <Input
-                                id="evaluation-date"
-                                name="evaluation_date"
-                                type="date"
-                                value={form.data.evaluation_date}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'evaluation_date',
-                                        event.target.value,
-                                    )
-                                }
-                                required
-                                max={today}
-                                aria-invalid={Boolean(
-                                    form.errors.evaluation_date,
-                                )}
-                                aria-describedby={
-                                    form.errors.evaluation_date
-                                        ? 'evaluation-date-error'
-                                        : undefined
-                                }
-                            />
-                            {form.errors.evaluation_date && (
-                                <p
-                                    id="evaluation-date-error"
-                                    className="text-sm text-[#d0000a] dark:text-destructive"
-                                >
-                                    {form.errors.evaluation_date}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="flex flex-col gap-1.5 md:col-span-2">
-                            <Label htmlFor="evaluation-methods">
-                                Evaluation methods{' '}
-                                <span className="text-sm font-normal text-muted-foreground">
-                                    (required)
-                                </span>
-                            </Label>
-                            <Textarea
-                                id="evaluation-methods"
-                                name="evaluation_methods"
-                                value={form.data.evaluation_methods.join('\n')}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'evaluation_methods',
-                                        event.target.value.split(/\r?\n/),
-                                    )
-                                }
-                                required
-                                aria-invalid={Boolean(evaluationMethodsError)}
-                                aria-describedby={[
-                                    'evaluation-methods-help',
-                                    evaluationMethodsError
-                                        ? 'evaluation-methods-error'
-                                        : '',
-                                ]
-                                    .filter(Boolean)
-                                    .join(' ')}
-                            />
-                            <p
-                                id="evaluation-methods-help"
-                                className="text-sm text-muted-foreground"
-                            >
-                                Enter one method per line, such as manual
-                                keyboard testing or automated checks.
-                            </p>
-                            {evaluationMethodsError && (
-                                <p
-                                    id="evaluation-methods-error"
-                                    className="text-sm text-[#d0000a] dark:text-destructive"
-                                >
-                                    {evaluationMethodsError}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="md:col-span-2">
-                            <Button
-                                type="submit"
-                                disabled={
-                                    form.processing || properties.length === 0
-                                }
-                            >
-                                {form.processing
-                                    ? 'Creating report…'
-                                    : 'Create draft report'}
+                            if (!isOpen) {
+                                form.clearErrors();
+                            }
+                        }}
+                    >
+                        <DialogTrigger asChild>
+                            <Button>
+                                <Plus aria-hidden="true" />
+                                Create a report
                             </Button>
-                            {properties.length === 0 && (
-                                <p className="mt-2 text-sm text-muted-foreground">
-                                    Add a property before creating a conformance
-                                    report.
+                        </DialogTrigger>
+                        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
+                            <DialogHeader>
+                                <DialogTitle>Create a report</DialogTitle>
+                                <DialogDescription>
+                                    Automated scan results provide evidence
+                                    only. They do not determine conformance.
+                                    {properties.length === 0 && (
+                                        <span className="mt-2 block font-medium text-foreground">
+                                            Add a property before creating a
+                                            conformance report.
+                                        </span>
+                                    )}
+                                </DialogDescription>
+                            </DialogHeader>
+
+                            <form
+                                ref={formRef}
+                                action={ConformanceReportController.store.url()}
+                                method="post"
+                                onSubmit={submit}
+                                className="grid gap-4 md:grid-cols-2"
+                            >
+                                <p
+                                    role="status"
+                                    aria-live="polite"
+                                    aria-atomic="true"
+                                    className={`text-sm font-medium md:col-span-2 ${
+                                        hasValidationErrors
+                                            ? 'text-[#d0000a] dark:text-destructive'
+                                            : 'text-muted-foreground'
+                                    }`}
+                                >
+                                    {hasValidationErrors
+                                        ? 'Please correct the errors listed below and submit the form again.'
+                                        : form.processing && isTakingLong
+                                          ? 'Creating report…'
+                                          : ''}
                                 </p>
-                            )}
-                        </div>
-                    </form>
-                </section>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="property-id">
+                                        Property{' '}
+                                        <span className="text-sm font-normal text-muted-foreground">
+                                            (required)
+                                        </span>
+                                    </Label>
+                                    <Select
+                                        name="property_id"
+                                        required
+                                        value={form.data.property_id}
+                                        onValueChange={(value) =>
+                                            form.setData('property_id', value)
+                                        }
+                                    >
+                                        <SelectTrigger
+                                            id="property-id"
+                                            aria-invalid={Boolean(
+                                                form.errors.property_id,
+                                            )}
+                                            aria-describedby={
+                                                form.errors.property_id
+                                                    ? 'property-id-error'
+                                                    : undefined
+                                            }
+                                        >
+                                            <SelectValue placeholder="Choose a property" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {properties.map((property) => (
+                                                <SelectItem
+                                                    key={property.id}
+                                                    value={String(property.id)}
+                                                >
+                                                    {property.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    {form.errors.property_id && (
+                                        <p
+                                            id="property-id-error"
+                                            className="text-sm text-[#d0000a] dark:text-destructive"
+                                        >
+                                            {form.errors.property_id}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="product-name">
+                                        Product or service name{' '}
+                                        <span className="text-sm font-normal text-muted-foreground">
+                                            (required)
+                                        </span>
+                                    </Label>
+                                    <Input
+                                        id="product-name"
+                                        name="product_name"
+                                        value={form.data.product_name}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'product_name',
+                                                event.target.value,
+                                            )
+                                        }
+                                        required
+                                        maxLength={255}
+                                        aria-invalid={Boolean(
+                                            form.errors.product_name,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.product_name
+                                                ? 'product-name-error'
+                                                : undefined
+                                        }
+                                    />
+                                    {form.errors.product_name && (
+                                        <p
+                                            id="product-name-error"
+                                            className="text-sm text-[#d0000a] dark:text-destructive"
+                                        >
+                                            {form.errors.product_name}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="product-version">
+                                        Product version{' '}
+                                        <span className="font-normal text-muted-foreground">
+                                            (optional)
+                                        </span>
+                                    </Label>
+                                    <Input
+                                        id="product-version"
+                                        name="product_version"
+                                        value={form.data.product_version}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'product_version',
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={100}
+                                        aria-invalid={Boolean(
+                                            form.errors.product_version,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.product_version
+                                                ? 'product-version-error'
+                                                : undefined
+                                        }
+                                    />
+                                    {form.errors.product_version && (
+                                        <p
+                                            id="product-version-error"
+                                            className="text-sm text-[#d0000a] dark:text-destructive"
+                                        >
+                                            {form.errors.product_version}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="evaluation-date">
+                                        Evaluation date{' '}
+                                        <span className="text-sm font-normal text-muted-foreground">
+                                            (required)
+                                        </span>
+                                    </Label>
+                                    <Input
+                                        id="evaluation-date"
+                                        name="evaluation_date"
+                                        type="date"
+                                        value={form.data.evaluation_date}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'evaluation_date',
+                                                event.target.value,
+                                            )
+                                        }
+                                        required
+                                        max={today}
+                                        aria-invalid={Boolean(
+                                            form.errors.evaluation_date,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.evaluation_date
+                                                ? 'evaluation-date-error'
+                                                : undefined
+                                        }
+                                    />
+                                    {form.errors.evaluation_date && (
+                                        <p
+                                            id="evaluation-date-error"
+                                            className="text-sm text-[#d0000a] dark:text-destructive"
+                                        >
+                                            {form.errors.evaluation_date}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5 md:col-span-2">
+                                    <Label htmlFor="evaluation-methods">
+                                        Evaluation methods{' '}
+                                        <span className="text-sm font-normal text-muted-foreground">
+                                            (required)
+                                        </span>
+                                    </Label>
+                                    <Textarea
+                                        id="evaluation-methods"
+                                        name="evaluation_methods"
+                                        value={form.data.evaluation_methods.join(
+                                            '\n',
+                                        )}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'evaluation_methods',
+                                                event.target.value.split(
+                                                    /\r?\n/,
+                                                ),
+                                            )
+                                        }
+                                        required
+                                        aria-invalid={Boolean(
+                                            evaluationMethodsError,
+                                        )}
+                                        aria-describedby={[
+                                            'evaluation-methods-help',
+                                            evaluationMethodsError
+                                                ? 'evaluation-methods-error'
+                                                : '',
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' ')}
+                                    />
+                                    <p
+                                        id="evaluation-methods-help"
+                                        className="text-sm text-muted-foreground"
+                                    >
+                                        Enter one method per line, such as
+                                        manual keyboard testing or automated
+                                        checks.
+                                    </p>
+                                    {evaluationMethodsError && (
+                                        <p
+                                            id="evaluation-methods-error"
+                                            className="text-sm text-[#d0000a] dark:text-destructive"
+                                        >
+                                            {evaluationMethodsError}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-2 sm:flex-row sm:justify-end md:col-span-2">
+                                    <DialogClose asChild>
+                                        <Button type="button" variant="outline">
+                                            Cancel
+                                        </Button>
+                                    </DialogClose>
+                                    <Button
+                                        type="submit"
+                                        disabled={
+                                            form.processing ||
+                                            properties.length === 0
+                                        }
+                                    >
+                                        {form.processing
+                                            ? 'Creating report…'
+                                            : 'Create draft report'}
+                                    </Button>
+                                </div>
+                            </form>
+                        </DialogContent>
+                    </Dialog>
+                </header>
 
                 <section
                     aria-labelledby="reports-heading"
