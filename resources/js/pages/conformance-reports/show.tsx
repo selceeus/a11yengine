@@ -405,7 +405,6 @@ export default function Show({
                                 : 'Draft'}
                         </Badge>
                         <ReportExportLinks
-                            formats={['html', 'pdf']}
                             urlFor={(format) =>
                                 ConformanceReportController.exportMethod.url({
                                     report: report.id,

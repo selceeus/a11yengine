@@ -161,3 +161,36 @@ it('exports an ACR PDF through the tagged PDF renderer', function (): void {
         'report_id' => $report->id,
     ]);
 });
+
+it('exports an ACR as JSON and CSV with one entry per criterion', function (): void {
+    $report = ConformanceReport::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->create();
+
+    $report->criteria()->create([
+        'criterion' => '1.1.1',
+        'level' => 'A',
+        'title' => 'Non-text Content',
+        'conformance' => ConformanceValue::PartiallySupports,
+        'remarks' => 'Some images lack alt text.',
+    ]);
+
+    $this->get(route('conformance-reports.export', [$report, 'json']))
+        ->assertOk()
+        ->assertHeader('content-disposition', 'attachment; filename="accessibility-conformance-report-'.$report->id.'.json"')
+        ->assertJsonPath('product_name', $report->product_name)
+        ->assertJsonPath('criteria.0.criterion', '1.1.1')
+        ->assertJsonPath('criteria.0.conformance', ConformanceValue::PartiallySupports->value);
+
+    $csv = $this->get(route('conformance-reports.export', [$report, 'csv']))
+        ->assertOk()
+        ->assertHeader('content-disposition', 'attachment; filename=accessibility-conformance-report-'.$report->id.'.csv')
+        ->streamedContent();
+
+    expect($csv)
+        ->toContain('Criterion,Level,Title,Conformance,Remarks,"Issue Count","Affected Pages"')
+        ->toContain('1.1.1,A,"Non-text Content"')
+        ->toContain('Some images lack alt text.');
+});

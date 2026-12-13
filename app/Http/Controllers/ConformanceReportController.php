@@ -14,11 +14,13 @@ use App\Models\ConformanceReportCriterion;
 use App\Models\Property;
 use App\Services\ShareLinkService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ConformanceReportController extends Controller
 {
@@ -136,19 +138,60 @@ class ConformanceReportController extends Controller
             ->with('success', 'Accessibility Conformance Report published.');
     }
 
-    public function export(ConformanceReport $report, string $format): Response
+    public function export(ConformanceReport $report, string $format): Response|JsonResponse|StreamedResponse
     {
         $this->authorize('view', $report);
         $report->load(['property:id,name,base_url', 'criteria']);
 
-        return $this->exportDocument(
-            'conformance-reports.pdf',
-            ['report' => $report],
-            'accessibility-conformance-report-'.$report->id,
-            $format,
-            $report,
-            $report->product_name,
-            'conformance_report',
-        );
+        $basename = 'accessibility-conformance-report-'.$report->id;
+
+        return match ($format) {
+            'json' => $this->exportJson([
+                'id' => $report->id,
+                'product_name' => $report->product_name,
+                'product_version' => $report->product_version,
+                'edition' => $report->edition,
+                'status' => $report->status->value,
+                'evaluation_methods' => $report->evaluation_methods,
+                'evaluation_date' => $report->evaluation_date->toDateString(),
+                'published_at' => $report->published_at?->toIso8601String(),
+                'property' => [
+                    'id' => $report->property->id,
+                    'name' => $report->property->name,
+                    'base_url' => $report->property->base_url,
+                ],
+                'criteria' => $report->criteria->map(fn (ConformanceReportCriterion $criterion): array => [
+                    'criterion' => $criterion->criterion,
+                    'level' => $criterion->level,
+                    'title' => $criterion->title,
+                    'conformance' => $criterion->conformance->value,
+                    'remarks' => $criterion->remarks,
+                    'issue_count' => $criterion->issue_count,
+                    'affected_page_count' => $criterion->affected_page_count,
+                ])->all(),
+            ], $basename.'.json'),
+            'csv' => $this->exportCsv(
+                $report->criteria->map(fn (ConformanceReportCriterion $criterion): array => [
+                    $criterion->criterion,
+                    $criterion->level,
+                    $criterion->title,
+                    ucwords(str_replace('_', ' ', $criterion->conformance->value)),
+                    $criterion->remarks,
+                    $criterion->issue_count,
+                    $criterion->affected_page_count,
+                ])->all(),
+                ['Criterion', 'Level', 'Title', 'Conformance', 'Remarks', 'Issue Count', 'Affected Pages'],
+                $basename.'.csv',
+            ),
+            default => $this->exportDocument(
+                'conformance-reports.pdf',
+                ['report' => $report],
+                $basename,
+                $format,
+                $report,
+                $report->product_name,
+                'conformance_report',
+            ),
+        };
     }
 }

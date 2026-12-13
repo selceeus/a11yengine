@@ -21,13 +21,9 @@ const formatOrder: ReportExportFormat[] = ['html', 'pdf', 'csv', 'json'];
 
 type ReportExportLinksProps = {
     urlFor: (format: ReportExportFormat) => string;
-    formats?: ReportExportFormat[];
 };
 
-export function ReportExportLinks({
-    urlFor,
-    formats = formatOrder,
-}: ReportExportLinksProps) {
+export function ReportExportLinks({ urlFor }: ReportExportLinksProps) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -48,15 +44,13 @@ export function ReportExportLinks({
                     }
                 }}
             >
-                {formatOrder
-                    .filter((format) => formats.includes(format))
-                    .map((format) => (
-                        <DropdownMenuItem key={format} asChild>
-                            <a href={urlFor(format)} download>
-                                {formatLabels[format]}
-                            </a>
-                        </DropdownMenuItem>
-                    ))}
+                {formatOrder.map((format) => (
+                    <DropdownMenuItem key={format} asChild>
+                        <a href={urlFor(format)} download>
+                            {formatLabels[format]}
+                        </a>
+                    </DropdownMenuItem>
+                ))}
             </DropdownMenuContent>
         </DropdownMenu>
     );

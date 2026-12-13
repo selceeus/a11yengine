@@ -225,7 +225,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('conformance-reports/{report}/publish', [ConformanceReportController::class, 'publish'])
         ->name('conformance-reports.publish');
     Route::get('conformance-reports/{report}/export/{format}', [ConformanceReportController::class, 'export'])
-        ->where('format', 'pdf|html')
+        ->where('format', 'json|csv|pdf|html')
         ->name('conformance-reports.export');
 
     Route::get('issue-clusters', [IssueClusterController::class, 'index'])->name('issue-clusters.index');

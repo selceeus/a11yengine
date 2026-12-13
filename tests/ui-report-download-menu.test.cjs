@@ -16,14 +16,24 @@ test('report download menus preserve formats, downloads, sharing permissions and
         'components/ui/button.tsx',
         'components/ui/dropdown-menu.tsx',
         'components/ui/dialog.tsx',
-        ...['audits', 'governance', 'conformance-reports', 'content-audit', 'risk-advisory']
-            .map((page) => `pages/${page}/show.tsx`),
+        ...[
+            'audits',
+            'governance',
+            'conformance-reports',
+            'content-audit',
+            'risk-advisory',
+        ].map((page) => `pages/${page}/show.tsx`),
     ];
     const scanner = new Scanner({ sources: [] });
-    const candidates = scanner.scanFiles(sources.map((file) => ({
-        content: fs.readFileSync(path.join(root, 'resources', 'js', file), 'utf8'),
-        extension: 'tsx',
-    })));
+    const candidates = scanner.scanFiles(
+        sources.map((file) => ({
+            content: fs.readFileSync(
+                path.join(root, 'resources', 'js', file),
+                'utf8',
+            ),
+            extension: 'tsx',
+        })),
+    );
     const tailwind = await compile('@import "tailwindcss" source(none);', {
         base: root,
         onDependency() {},
@@ -72,18 +82,27 @@ test('report download menus preserve formats, downloads, sharing permissions and
             resolveDir: root,
             loader: 'tsx',
         },
-        plugins: [{
-            name: 'mock-report-shell',
-            setup(build) {
-                build.onResolve({ filter: /^(@inertiajs\/react|@\/layouts\/app-layout)$/ }, (args) => ({
-                    path: args.path, namespace: 'test',
-                }));
-                build.onLoad({ filter: /.*/, namespace: 'test' }, (args) => ({
-                    resolveDir: root,
-                    loader: 'jsx',
-                    contents: args.path.includes('app-layout')
-                        ? "import React from 'react'; export default function Layout({children}) { return <main>{children}</main>; }"
-                        : `
+        plugins: [
+            {
+                name: 'mock-report-shell',
+                setup(build) {
+                    build.onResolve(
+                        {
+                            filter: /^(@inertiajs\/react|@\/layouts\/app-layout)$/,
+                        },
+                        (args) => ({
+                            path: args.path,
+                            namespace: 'test',
+                        }),
+                    );
+                    build.onLoad(
+                        { filter: /.*/, namespace: 'test' },
+                        (args) => ({
+                            resolveDir: root,
+                            loader: 'jsx',
+                            contents: args.path.includes('app-layout')
+                                ? "import React from 'react'; export default function Layout({children}) { return <main>{children}</main>; }"
+                                : `
                             import React, { useState } from 'react';
                             export const Head = () => null;
                             export const Link = ({children, ...props}) => <a {...props}>{children}</a>;
@@ -97,9 +116,11 @@ test('report download menus preserve formats, downloads, sharing permissions and
                                 };
                             }
                         `,
-                }));
+                        }),
+                    );
+                },
             },
-        }],
+        ],
         alias: { '@': path.join(root, 'resources', 'js') },
         bundle: true,
         write: false,
@@ -109,18 +130,25 @@ test('report download menus preserve formats, downloads, sharing permissions and
         const format = request.url.match(/\/export\/(html|pdf|csv|json)/)?.[1];
         if (format) {
             response.setHeader('Content-Type', 'application/octet-stream');
-            response.setHeader('Content-Disposition', `attachment; filename="report.${format}"`);
+            response.setHeader(
+                'Content-Disposition',
+                `attachment; filename="report.${format}"`,
+            );
             response.end(`Report in ${format} format`);
             return;
         }
         response.setHeader('Content-Type', 'text/html');
-        response.end(`<html lang="en"><head><title>Report actions test</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text}</script></body></html>`);
+        response.end(
+            `<html lang="en"><head><title>Report actions test</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text}</script></body></html>`,
+        );
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     let browser;
     try {
         browser = await chromium.launch({ headless: true });
-        const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+        const page = await browser.newPage({
+            viewport: { width: 1280, height: 800 },
+        });
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         async function waitForFocus(locator) {
@@ -130,10 +158,20 @@ test('report download menus preserve formats, downloads, sharing permissions and
             );
         }
         const url = `http://127.0.0.1:${server.address().port}`;
-        for (const kind of ['audit', 'governance', 'conformance', 'content', 'risk']) {
+        for (const kind of [
+            'audit',
+            'governance',
+            'conformance',
+            'content',
+            'risk',
+        ]) {
             await page.setViewportSize({ width: 1280, height: 800 });
             await page.goto(`${url}?page=${kind}`);
-            const trigger = page.getByRole('button', { name: 'Download report', exact: true, includeHidden: true });
+            const trigger = page.getByRole('button', {
+                name: 'Download report',
+                exact: true,
+                includeHidden: true,
+            });
             const menu = page.getByRole('menu', { name: 'Download report' });
             await trigger.waitFor();
             assert.equal(await page.getByRole('menuitem').count(), 0);
@@ -141,31 +179,59 @@ test('report download menus preserve formats, downloads, sharing permissions and
             assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
             await page.keyboard.press('Enter');
             await menu.waitFor();
-            const formats = kind === 'conformance' ? ['html', 'pdf'] : ['html', 'pdf', 'csv', 'json'];
-            const labels = formats.map((format) => format === 'pdf'
-                ? 'Download tagged PDF report' : `Download ${format.toUpperCase()} report`);
-            assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), labels);
+            const formats = ['html', 'pdf', 'csv', 'json'];
+            const labels = formats.map((format) =>
+                format === 'pdf'
+                    ? 'Download tagged PDF report'
+                    : `Download ${format.toUpperCase()} report`,
+            );
+            assert.deepEqual(
+                await menu.getByRole('menuitem').allTextContents(),
+                labels,
+            );
             assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
             for (const [index, format] of formats.entries()) {
                 const item = menu.getByRole('menuitem').nth(index);
-                assert.match(await item.getAttribute('href'), new RegExp(`/7/export/${format}$`));
+                assert.match(
+                    await item.getAttribute('href'),
+                    new RegExp(`/7/export/${format}$`),
+                );
                 assert.equal(await item.getAttribute('download'), '');
             }
-            await page.waitForFunction(() => document.activeElement?.textContent === 'Download HTML report');
+            await page.waitForFunction(
+                () =>
+                    document.activeElement?.textContent ===
+                    'Download HTML report',
+            );
             await page.keyboard.press('End');
             await waitForFocus(menu.getByRole('menuitem').last());
-            assert.equal(await menu.getByRole('menuitem').last()
-                .evaluate((node) => node === document.activeElement), true);
+            assert.equal(
+                await menu
+                    .getByRole('menuitem')
+                    .last()
+                    .evaluate((node) => node === document.activeElement),
+                true,
+            );
             await page.keyboard.press('Home');
             await waitForFocus(menu.getByRole('menuitem').first());
             await page.keyboard.press('ArrowDown');
             await waitForFocus(menu.getByRole('menuitem').nth(1));
-            assert.equal(await menu.getByRole('menuitem').nth(1)
-                .evaluate((node) => node === document.activeElement), true);
+            assert.equal(
+                await menu
+                    .getByRole('menuitem')
+                    .nth(1)
+                    .evaluate((node) => node === document.activeElement),
+                true,
+            );
             await page.keyboard.press('Escape');
             await menu.waitFor({ state: 'hidden' });
             await waitForFocus(trigger);
-            assert.equal(await trigger.evaluate((node) => node === document.activeElement), true);
+            assert.equal(
+                await trigger.evaluate(
+                    (node) => node === document.activeElement,
+                ),
+                true,
+            );
             await page.keyboard.press('ArrowDown');
             await menu.waitFor();
             await waitForFocus(menu.getByRole('menuitem').first());
@@ -180,7 +246,9 @@ test('report download menus preserve formats, downloads, sharing permissions and
                 await waitForFocus(menu.getByRole('menuitem').first());
                 for (let step = 0; step < index; step++) {
                     await page.keyboard.press('ArrowDown');
-                    await waitForFocus(menu.getByRole('menuitem').nth(step + 1));
+                    await waitForFocus(
+                        menu.getByRole('menuitem').nth(step + 1),
+                    );
                 }
                 const downloaded = page.waitForEvent('download');
                 await page.keyboard.press('Enter');
@@ -190,11 +258,21 @@ test('report download menus preserve formats, downloads, sharing permissions and
                 await menu.waitFor({ state: 'hidden' });
             }
 
-            const share = page.getByRole('button', { name: 'Share report', exact: true });
+            const share = page.getByRole('button', {
+                name: 'Share report',
+                exact: true,
+            });
             if (['audit', 'governance', 'conformance'].includes(kind)) {
-                assert.equal(await share.evaluate((node) =>
-                    node.previousElementSibling?.textContent === 'Download report' &&
-                    node.previousElementSibling.parentElement === node.parentElement), true);
+                assert.equal(
+                    await share.evaluate(
+                        (node) =>
+                            node.previousElementSibling?.textContent ===
+                                'Download report' &&
+                            node.previousElementSibling.parentElement ===
+                                node.parentElement,
+                    ),
+                    true,
+                );
                 const downloadBounds = await trigger.boundingBox();
                 const shareBounds = await share.boundingBox();
                 assert.equal(downloadBounds.y, shareBounds.y);
@@ -206,14 +284,26 @@ test('report download menus preserve formats, downloads, sharing permissions and
                 await waitForFocus(trigger);
                 await page.keyboard.press('Tab');
                 await waitForFocus(share);
-                assert.equal(await share.evaluate((node) => node === document.activeElement), true);
+                assert.equal(
+                    await share.evaluate(
+                        (node) => node === document.activeElement,
+                    ),
+                    true,
+                );
                 await page.keyboard.press('Enter');
-                const dialog = page.getByRole('dialog', { name: 'Share this report' });
+                const dialog = page.getByRole('dialog', {
+                    name: 'Share this report',
+                });
                 await dialog.waitFor();
                 await page.keyboard.press('Escape');
                 await dialog.waitFor({ state: 'hidden' });
                 await waitForFocus(share);
-                assert.equal(await share.evaluate((node) => node === document.activeElement), true);
+                assert.equal(
+                    await share.evaluate(
+                        (node) => node === document.activeElement,
+                    ),
+                    true,
+                );
             } else {
                 assert.equal(await share.count(), 0);
             }
@@ -221,29 +311,66 @@ test('report download menus preserve formats, downloads, sharing permissions and
             await page.setViewportSize({ width: 320, height: 480 });
             await trigger.click();
             await menu.waitFor();
-            assert.equal(await menu.evaluate((node) => {
-                const rect = node.getBoundingClientRect();
-                return rect.left >= 0 && rect.right <= innerWidth &&
-                    rect.top >= 0 && rect.bottom <= innerHeight;
-            }), true);
-            assert.equal(await trigger.evaluate((node) => {
-                const rect = node.getBoundingClientRect();
-                return rect.left >= 0 && rect.right <= innerWidth;
-            }), true);
+            assert.equal(
+                await menu.evaluate((node) => {
+                    const rect = node.getBoundingClientRect();
+                    return (
+                        rect.left >= 0 &&
+                        rect.right <= innerWidth &&
+                        rect.top >= 0 &&
+                        rect.bottom <= innerHeight
+                    );
+                }),
+                true,
+            );
+            assert.equal(
+                await trigger.evaluate((node) => {
+                    const rect = node.getBoundingClientRect();
+                    return rect.left >= 0 && rect.right <= innerWidth;
+                }),
+                true,
+            );
             await page.keyboard.press('Escape');
         }
 
         for (const kind of ['audit', 'governance', 'conformance']) {
             await page.goto(`${url}?page=${kind}&canShare=0`);
-            await page.getByRole('button', { name: 'Download report', exact: true }).waitFor();
-            assert.equal(await page.getByRole('button', { name: 'Share report', exact: true }).count(), 0);
-            await page.goto(`${url}?page=${kind}&canCreate=0&status=${kind === 'conformance' ? 'draft' : 'processing'}`);
-            const share = page.getByRole('button', { name: 'Share report', exact: true });
+            await page
+                .getByRole('button', { name: 'Download report', exact: true })
+                .waitFor();
+            assert.equal(
+                await page
+                    .getByRole('button', { name: 'Share report', exact: true })
+                    .count(),
+                0,
+            );
+            await page.goto(
+                `${url}?page=${kind}&canCreate=0&status=${kind === 'conformance' ? 'draft' : 'processing'}`,
+            );
+            const share = page.getByRole('button', {
+                name: 'Share report',
+                exact: true,
+            });
             await share.click();
-            assert.equal(await page.getByRole('button', { name: 'Create share link', exact: true }).count(), 0);
+            assert.equal(
+                await page
+                    .getByRole('button', {
+                        name: 'Create share link',
+                        exact: true,
+                    })
+                    .count(),
+                0,
+            );
             await page.keyboard.press('Escape');
-            assert.equal(await page.getByRole('button', { name: 'Download report', exact: true }).count(),
-                kind === 'conformance' ? 1 : 0);
+            assert.equal(
+                await page
+                    .getByRole('button', {
+                        name: 'Download report',
+                        exact: true,
+                    })
+                    .count(),
+                kind === 'conformance' ? 1 : 0,
+            );
         }
         assert.deepEqual(errors, []);
     } finally {
