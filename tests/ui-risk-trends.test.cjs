@@ -142,6 +142,13 @@ test('risk trend views match their tables and exclude zero raw scores from log p
                 name: `${indexName} – line chart`,
             });
             await indexChart.waitFor();
+            assert.equal(
+                await section.getByText(/Severity points: Critical 4/).count(),
+                0,
+            );
+            if (context === 'organization') {
+                await section.getByText(/Risk index comparison/).waitFor();
+            }
             await section
                 .getByText(
                     /up 15 points \(30%\) since 2025-01-02 \(30 days earlier\)\./,

@@ -510,25 +510,6 @@ export function PropertyRiskTrendsChart({
             )}
             {!loading && !error && view === 'index' && data && (
                 <p className="text-sm text-muted-foreground">
-                    {data.trend_definition?.formula ??
-                        'Index is based on severity-weighted points per distinct audited page.'}{' '}
-                    Severity points: Critical 4, High 3, Medium 2, Low 1. Age
-                    calendar-day multipliers: 0–30 days 1, 31–60 days 1.25,
-                    61–90 days 1.5, over 90 days 2. WCAG multipliers: A 1.5, AA
-                    1.25, AAA 1. Bands: Low 0–24, Moderate 25–49, High 50–74,
-                    Critical 75–100. Coverage is the distinct page URLs audited
-                    in any completed scan; only issues on those pages are
-                    included. An index is unavailable when the page denominator
-                    or historical status is unknown. Missing or unknown WCAG
-                    criteria use a neutral multiplier. Historical snapshots
-                    remain unavailable until explicitly rebuilt. Distinct linked
-                    scan persistence is shown separately and is not included in
-                    the index. This index is a prioritization aid, not a
-                    compliance determination.
-                </p>
-            )}
-            {!loading && !error && view === 'index' && data && (
-                <p className="text-sm text-muted-foreground">
                     Risk index change: {changeLabel(data.risk_index_change_30d)}
                 </p>
             )}

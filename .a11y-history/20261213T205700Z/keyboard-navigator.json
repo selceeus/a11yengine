@@ -1,0 +1,6 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": ["C:\\laragon\\www\\a11yengine\\resources\\js\\components\\charts\\OrgRiskTrendsChart.tsx"],
+  "findings": [],
+  "passed": ["The static explanation paragraph has no focusable descendants, so removing it does not alter Tab order or require focus management."]
+}

@@ -1,0 +1,7 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": ["C:\\laragon\\www\\a11yengine\\resources\\js\\components\\charts\\PropertyRiskTrendsChart.tsx"],
+  "findings": [],
+  "passed": ["The static explanation at lines 512–528 is a plain paragraph with no tabindex or interaction handlers; removing it would not change tab order or move focus."],
+  "notes": ["Source-only review; runtime keyboard behavior was not tested."]
+}

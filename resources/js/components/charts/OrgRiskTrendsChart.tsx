@@ -602,24 +602,6 @@ export function OrgRiskTrendsChart({
             )}
             {!loading && !error && view === 'index' && data && (
                 <div className="space-y-2 text-sm text-muted-foreground">
-                    <p>
-                        {data.trend_definition?.formula ??
-                            'Index is based on severity-weighted points per distinct audited page.'}{' '}
-                        Severity points: Critical 4, High 3, Medium 2, Low 1.
-                        Calendar-day age multipliers: 0–30 days 1, 31–60 days
-                        1.25, 61–90 days 1.5, over 90 days 2. WCAG multipliers:
-                        A 1.5, AA 1.25, AAA 1. Bands: Low 0–24, Moderate 25–49,
-                        High 50–74, Critical 75–100. Coverage is the distinct
-                        page URLs audited in any completed scan; issues outside
-                        a property's coverage are excluded. Organization totals
-                        include only properties with audited pages. Historical
-                        status must be recoverable. Missing or unknown WCAG
-                        criteria use a neutral multiplier. Historical snapshots
-                        remain unavailable until explicitly rebuilt. Distinct
-                        linked scan persistence is shown separately and is not
-                        included in the index. This index is a prioritization
-                        aid, not a compliance determination.
-                    </p>
                     <div>
                         <p className="font-medium text-foreground">
                             Risk index comparison (latest snapshot at least 30
