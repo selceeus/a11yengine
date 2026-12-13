@@ -144,6 +144,32 @@ test('exports displayed risk priorities safely in the selected order', async () 
         await page.goto(`http://127.0.0.1:${server.address().port}`);
         const exportButton = page.getByRole('button', { name: 'Export Risk Priorities CSV' });
         await exportButton.waitFor();
+        await page.getByRole('heading', { name: 'Start with these' }).waitFor();
+        await page
+            .getByRole('heading', { name: 'Café, "image"', level: 5 })
+            .waitFor();
+        const priorityTable = page.getByRole('table', {
+            name: 'All risk priorities, ranked by recommendation order.',
+        });
+        await priorityTable.waitFor();
+        assert.equal(
+            await priorityTable.locator('thead th[scope="col"]').count(),
+            9,
+        );
+        assert.equal(
+            await priorityTable.locator('tbody th[scope="row"]').count(),
+            2,
+        );
+        const priorityRegion = page.getByRole('region', {
+            name: 'All risk priorities',
+        });
+        await priorityRegion.focus();
+        assert.equal(
+            await priorityRegion.evaluate(
+                (element) => document.activeElement === element,
+            ),
+            true,
+        );
         await page.getByRole('button', { name: 'Rank' }).click();
         await exportButton.focus();
         const pendingDownload = page.waitForEvent('download');
@@ -175,7 +201,10 @@ test('exports displayed risk priorities safely in the selected order', async () 
         await exportButton.click();
         await page.getByRole('alert').getByText('Could not export risk priorities. Please try again.').waitFor();
         await page.goto(`http://127.0.0.1:${server.address().port}/?empty`);
-        await page.getByText('No open issues found to prioritise.').waitFor();
+        await page
+            .locator('p.text-sm')
+            .filter({ hasText: 'No open issues found to prioritise.' })
+            .waitFor();
         assert.equal(await page.getByRole('button', { name: 'Export Risk Priorities CSV' }).count(), 0);
         await page.goto(`http://127.0.0.1:${server.address().port}/?pending`);
         await page.getByText('Analysing and ranking your open issues…').waitFor();

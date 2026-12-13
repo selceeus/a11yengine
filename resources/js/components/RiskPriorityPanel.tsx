@@ -1,4 +1,3 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import {
     ArrowDown,
     ArrowUp,
@@ -6,8 +5,8 @@ import {
     RefreshCw,
     ShieldAlert,
     Sparkles,
-    Zap,
 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,13 +32,22 @@ type PriorityItem = {
 
 type AdvisoryReport = {
     id: number | null;
-    status: string | null;
+    status: 'pending' | 'processing' | 'completed' | 'failed' | null;
     priorities: PriorityItem[];
     total_recommendations: number;
     issues_analyzed: number;
     generated_at: string | null;
     error_message: string | null;
 };
+
+export type RiskPrioritySummary = Pick<
+    AdvisoryReport,
+    | 'id'
+    | 'status'
+    | 'total_recommendations'
+    | 'issues_analyzed'
+    | 'generated_at'
+>;
 
 type SortKey = keyof Pick<
     PriorityItem,
@@ -101,9 +109,9 @@ function impactVariant(v: string): 'default' | 'secondary' | 'outline' {
 }
 
 function riskBarColor(score: number): string {
-    if (score >= 70) return 'bg-red-500';
-    if (score >= 40) return 'bg-orange-500';
-    return 'bg-green-500';
+    if (score >= 70) return 'bg-red-500 dark:bg-red-400';
+    if (score >= 40) return 'bg-orange-700 dark:bg-orange-400';
+    return 'bg-green-700 dark:bg-green-400';
 }
 
 const SORT_ORDER: Record<
@@ -149,19 +157,19 @@ function sortItems(
 export type RiskPriorityPanelProps = {
     propertyId: number;
     onPrioritiesChange?: (priorities: PriorityItem[]) => void;
+    onReportChange?: (propertyId: number, report: RiskPrioritySummary) => void;
 };
 
 export function RiskPriorityPanel({
     propertyId,
     onPrioritiesChange,
+    onReportChange,
 }: RiskPriorityPanelProps) {
     const [report, setReport] = useState<AdvisoryReport | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [exportError, setExportError] = useState<string | null>(null);
+    const [loading, setLoading] = useState(true);
     const [generating, setGenerating] = useState(false);
-    const [expandedRationale, setExpandedRationale] = useState<number | null>(
-        null,
-    );
     const [sortKey, setSortKey] = useState<SortKey>('rank');
     const [sortDir, setSortDir] = useState<SortDir>('asc');
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -177,6 +185,20 @@ export function RiskPriorityPanel({
             report?.status === 'completed' ? report.priorities : [],
         );
     }, [onPrioritiesChange, report]);
+
+    useEffect(() => {
+        if (!report) {
+            return;
+        }
+
+        onReportChange?.(propertyId, {
+            id: report.id,
+            status: report.status,
+            total_recommendations: report.total_recommendations,
+            issues_analyzed: report.issues_analyzed,
+            generated_at: report.generated_at,
+        });
+    }, [onReportChange, propertyId, report]);
 
     const fetchReport = useCallback(
         async (signal?: AbortSignal) => {
@@ -196,12 +218,18 @@ export function RiskPriorityPanel({
     useEffect(() => {
         const ctrl = new AbortController();
         setLoadError(null);
+        setLoading(true);
 
         fetchReport(ctrl.signal)
             .then(setReport)
             .catch((err: unknown) => {
                 if (err instanceof Error && err.name !== 'AbortError') {
                     setLoadError('Failed to load risk advisory data.');
+                }
+            })
+            .finally(() => {
+                if (!ctrl.signal.aborted) {
+                    setLoading(false);
                 }
             });
 
@@ -272,17 +300,29 @@ export function RiskPriorityPanel({
     function SortIcon({ col }: { col: SortKey }) {
         if (col !== sortKey)
             return (
-                <ArrowUpDown className="ml-1 inline h-3 w-3 text-muted-foreground/50" />
+                <ArrowUpDown
+                    aria-hidden="true"
+                    className="ml-1 inline h-3 w-3 text-muted-foreground/50"
+                />
             );
         return sortDir === 'asc' ? (
-            <ArrowUp className="ml-1 inline h-4 w-4 text-primary" />
+            <ArrowUp
+                aria-hidden="true"
+                className="ml-1 inline h-4 w-4 text-primary"
+            />
         ) : (
-            <ArrowDown className="ml-1 inline h-4 w-4 text-primary" />
+            <ArrowDown
+                aria-hidden="true"
+                className="ml-1 inline h-4 w-4 text-primary"
+            />
         );
     }
 
     const sortedPriorities = hasResult
         ? sortItems(report.priorities, sortKey, sortDir)
+        : [];
+    const topPriorities = hasResult
+        ? [...report.priorities].sort((a, b) => a.rank - b.rank).slice(0, 3)
         : [];
 
     function handleExport() {
@@ -339,16 +379,20 @@ export function RiskPriorityPanel({
     }
 
     return (
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h3 className="mb-4">Risk Priorities</h3>
+                    <h3 className="mb-2 text-base font-semibold">
+                        Risk Priorities
+                    </h3>
                     {hasResult && report.generated_at && (
-                        <p className="mb-4">
+                        <p className="text-sm text-muted-foreground">
                             {report.total_recommendations} recommendations
                             &middot; {report.issues_analyzed} issues analysed
                             &middot;{' '}
-                            {new Date(report.generated_at).toLocaleDateString()}
+                            {new Intl.DateTimeFormat(undefined, {
+                                dateStyle: 'medium',
+                            }).format(new Date(report.generated_at))}
                         </p>
                     )}
                 </div>
@@ -372,11 +416,20 @@ export function RiskPriorityPanel({
                         disabled={generating || isInProgress}
                     >
                         {generating || isInProgress ? (
-                            <Spinner className="mr-1.5 h-3.5 w-3.5" />
+                            <Spinner
+                                aria-hidden="true"
+                                className="mr-1.5 h-3.5 w-3.5"
+                            />
                         ) : hasResult ? (
-                            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                            <RefreshCw
+                                aria-hidden="true"
+                                className="mr-1.5 h-3.5 w-3.5"
+                            />
                         ) : (
-                            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                            <Sparkles
+                                aria-hidden="true"
+                                className="mr-1.5 h-3.5 w-3.5"
+                            />
                         )}
                         {hasResult ? 'Regenerate' : 'Generate Priorities'}
                     </Button>
@@ -384,14 +437,24 @@ export function RiskPriorityPanel({
             </div>
 
             <p role="status" className="sr-only">
-                {generating || isInProgress
-                    ? 'Analysing and ranking your open issues.'
-                    : hasResult && report.priorities.length > 0
-                      ? 'Risk priorities are ready to export.'
-                      : ''}
+                {loading
+                    ? 'Loading risk priorities…'
+                    : generating || isInProgress
+                      ? 'Analysing and ranking your open issues.'
+                      : hasFailed
+                        ? 'Risk priority analysis failed.'
+                        : hasNoData
+                          ? 'No risk advisory has been generated.'
+                          : hasResult && report.priorities.length === 0
+                            ? 'No open issues found to prioritise.'
+                            : hasResult
+                              ? 'Risk priorities are ready.'
+                              : ''}
             </p>
             {loadError && (
-                <p className="text-sm text-destructive">{loadError}</p>
+                <p role="alert" className="text-sm text-destructive">
+                    {loadError}
+                </p>
             )}
             {exportError && (
                 <p role="alert" className="text-sm text-destructive">
@@ -410,7 +473,7 @@ export function RiskPriorityPanel({
                     {Array.from({ length: 5 }).map((_, i) => (
                         <Skeleton key={i} className="h-12 w-full" />
                     ))}
-                    <p className="animate-pulse text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                         Analysing and ranking your open issues&hellip;
                     </p>
                 </div>
@@ -418,7 +481,10 @@ export function RiskPriorityPanel({
 
             {hasNoData && !loadError && (
                 <div className="flex flex-col items-center gap-2 py-8 text-center">
-                    <ShieldAlert className="h-8 w-8 text-muted-foreground/50" />
+                    <ShieldAlert
+                        aria-hidden="true"
+                        className="h-8 w-8 text-muted-foreground/50"
+                    />
                     <p className="text-sm">
                         No risk advisory generated yet. Click &ldquo;Generate
                         Priorities&rdquo; to start.
@@ -430,12 +496,75 @@ export function RiskPriorityPanel({
                 <p className="text-sm">No open issues found to prioritise.</p>
             )}
 
+            {topPriorities.length > 0 && (
+                <section aria-labelledby="top-risk-priorities-heading">
+                    <h4
+                        id="top-risk-priorities-heading"
+                        className="mb-3 text-sm font-semibold"
+                    >
+                        Start with these
+                    </h4>
+                    <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        {topPriorities.map((item) => (
+                            <li
+                                key={item.issue_id}
+                                className="min-w-0 rounded border p-4"
+                            >
+                                <div className="mb-2 flex flex-wrap items-center gap-2">
+                                    <span className="text-sm font-semibold tabular-nums">
+                                        #{item.rank}
+                                    </span>
+                                    <Badge
+                                        variant={severityVariant(item.severity)}
+                                        className="capitalize"
+                                    >
+                                        {item.severity}
+                                    </Badge>
+                                    {item.quick_win && (
+                                        <Badge variant="outline">
+                                            Quick win
+                                        </Badge>
+                                    )}
+                                </div>
+                                <h5 className="font-semibold break-words">
+                                    {item.title}
+                                </h5>
+                                <p className="mt-1 text-xs break-words text-muted-foreground">
+                                    {item.rule_key}
+                                </p>
+                                <p className="mt-3 text-sm">{item.rationale}</p>
+                                <p className="mt-3 text-xs text-muted-foreground">
+                                    Risk reduction score:{' '}
+                                    <span className="font-medium text-foreground tabular-nums">
+                                        {item.risk_reduction_score}
+                                    </span>
+                                    <span aria-hidden="true"> · </span>
+                                    {item.affected_pages}{' '}
+                                    {item.affected_pages === 1
+                                        ? 'page affected'
+                                        : 'pages affected'}
+                                </p>
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+            )}
+
             {hasResult && report.priorities.length > 0 && (
-                <div className="overflow-x-auto border">
-                    <table className="w-full">
+                <div
+                    role="region"
+                    aria-label="All risk priorities"
+                    tabIndex={0}
+                    className="max-w-full overflow-x-auto rounded border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                    <table className="w-full min-w-[900px]">
+                        <caption className="sr-only">
+                            All risk priorities, ranked by recommendation order.
+                        </caption>
                         <thead className="border-b bg-muted/50">
                             <tr className="text-muted-foreground">
                                 <th
+                                    scope="col"
                                     className="px-3 py-2.5 text-center font-medium"
                                     aria-sort={
                                         sortKey === 'rank'
@@ -452,10 +581,14 @@ export function RiskPriorityPanel({
                                         Rank <SortIcon col="rank" />
                                     </button>
                                 </th>
-                                <th className="px-3 py-2.5 text-left font-medium">
+                                <th
+                                    scope="col"
+                                    className="px-3 py-2.5 text-left font-medium"
+                                >
                                     Issue
                                 </th>
                                 <th
+                                    scope="col"
                                     className="px-3 py-2.5 text-center font-medium"
                                     aria-sort={
                                         sortKey === 'severity'
@@ -473,6 +606,7 @@ export function RiskPriorityPanel({
                                     </button>
                                 </th>
                                 <th
+                                    scope="col"
                                     className="px-3 py-2.5 text-center font-medium"
                                     aria-sort={
                                         sortKey === 'risk_reduction_score'
@@ -493,6 +627,7 @@ export function RiskPriorityPanel({
                                     </button>
                                 </th>
                                 <th
+                                    scope="col"
                                     className="px-3 py-2.5 text-center font-medium"
                                     aria-sort={
                                         sortKey === 'ease_of_remediation'
@@ -512,13 +647,20 @@ export function RiskPriorityPanel({
                                         <SortIcon col="ease_of_remediation" />
                                     </button>
                                 </th>
-                                <th className="px-3 py-2.5 text-center font-medium">
+                                <th
+                                    scope="col"
+                                    className="px-3 py-2.5 text-center font-medium"
+                                >
                                     Impact
                                 </th>
-                                <th className="px-3 py-2.5 text-center font-medium">
+                                <th
+                                    scope="col"
+                                    className="px-3 py-2.5 text-center font-medium"
+                                >
                                     Compliance
                                 </th>
                                 <th
+                                    scope="col"
                                     className="px-3 py-2.5 text-center font-medium"
                                     aria-sort={
                                         sortKey === 'affected_pages'
@@ -537,109 +679,104 @@ export function RiskPriorityPanel({
                                         Pages <SortIcon col="affected_pages" />
                                     </button>
                                 </th>
-                                <th className="px-3 py-2.5 text-center font-medium">
+                                <th
+                                    scope="col"
+                                    className="px-3 py-2.5 text-center font-medium"
+                                >
                                     Quick Win
                                 </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
                             {sortedPriorities.map((item) => (
-                                <Fragment key={item.issue_id}>
-                                    <tr
-                                        className="cursor-pointer transition-colors hover:bg-muted/30"
-                                        onClick={() =>
-                                            setExpandedRationale((prev) =>
-                                                prev === item.issue_id
-                                                    ? null
-                                                    : item.issue_id,
-                                            )
-                                        }
+                                <tr key={item.issue_id}>
+                                    <td className="px-3 py-2.5 text-center text-muted-foreground tabular-nums">
+                                        {item.rank}
+                                    </td>
+                                    <th
+                                        scope="row"
+                                        className="px-4 py-4 text-left font-normal"
                                     >
-                                        <td className="px-3 py-2.5 text-center text-muted-foreground tabular-nums">
-                                            {item.rank}
-                                        </td>
-                                        <td className="px-4 py-4">
-                                            <p className="font-bold text-foreground">
-                                                {item.title}
-                                            </p>
-                                            <code className="text-[14px]">
-                                                {item.rule_key}
-                                            </code>
-                                            <div
-                                                id={`rationale-${item.issue_id}`}
-                                                className="my-2 italic"
-                                            >
-                                                {item.rationale}
-                                            </div>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-center">
-                                            <Badge
-                                                variant={severityVariant(
-                                                    item.severity,
-                                                )}
-                                                className="text-[14px] capitalize"
-                                            >
-                                                {item.severity}
-                                            </Badge>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-center">
-                                            <div className="flex items-center justify-center gap-2">
-                                                <div className="h-2 w-20 overflow-hidden bg-muted">
-                                                    <div
-                                                        className={`h-full rounded-full ${riskBarColor(item.risk_reduction_score)}`}
-                                                        style={{
-                                                            width: `${item.risk_reduction_score}%`,
-                                                        }}
-                                                    />
-                                                </div>
-                                                <span className="w-6 text-right tabular-nums">
-                                                    {item.risk_reduction_score}
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-center">
-                                            <Badge
-                                                variant={easeVariant(
-                                                    item.ease_of_remediation,
-                                                )}
-                                                className="text-[10px] capitalize"
-                                            >
-                                                {item.ease_of_remediation}
-                                            </Badge>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-center">
-                                            <Badge
-                                                variant={impactVariant(
-                                                    item.user_impact,
-                                                )}
-                                                className="text-[10px] capitalize"
-                                            >
-                                                {item.user_impact}
-                                            </Badge>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-center">
-                                            <Badge
-                                                variant={impactVariant(
-                                                    item.compliance_importance,
-                                                )}
-                                                className="text-[10px] capitalize"
-                                            >
-                                                {item.compliance_importance}
-                                            </Badge>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-center text-muted-foreground tabular-nums">
-                                            {item.affected_pages}
-                                        </td>
-                                        <td className="px-3 py-2.5 text-center">
-                                            {item.quick_win && (
-                                                <Zap
-                                                    className="mx-auto h-3.5 w-3.5 text-amber-500"
-                                                    aria-label="Quick win"
-                                                />
+                                        <p className="font-bold text-foreground">
+                                            {item.title}
+                                        </p>
+                                        <code className="text-[14px]">
+                                            {item.rule_key}
+                                        </code>
+                                        <div className="my-2 italic">
+                                            {item.rationale}
+                                        </div>
+                                    </th>
+                                    <td className="px-3 py-2.5 text-center">
+                                        <Badge
+                                            variant={severityVariant(
+                                                item.severity,
                                             )}
-                                        </td>
-                                    </tr>
-                                </Fragment>
+                                            className="text-[14px] capitalize"
+                                        >
+                                            {item.severity}
+                                        </Badge>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-center">
+                                        <div className="flex items-center justify-center gap-2">
+                                            <div className="h-2 w-20 overflow-hidden bg-muted">
+                                                <div
+                                                    className={`h-full rounded-full ${riskBarColor(item.risk_reduction_score)}`}
+                                                    style={{
+                                                        width: `${item.risk_reduction_score}%`,
+                                                    }}
+                                                />
+                                            </div>
+                                            <span className="w-6 text-right tabular-nums">
+                                                {item.risk_reduction_score}
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-center">
+                                        <Badge
+                                            variant={easeVariant(
+                                                item.ease_of_remediation,
+                                            )}
+                                            className="text-[10px] capitalize"
+                                        >
+                                            {item.ease_of_remediation}
+                                        </Badge>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-center">
+                                        <Badge
+                                            variant={impactVariant(
+                                                item.user_impact,
+                                            )}
+                                            className="text-[10px] capitalize"
+                                        >
+                                            {item.user_impact}
+                                        </Badge>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-center">
+                                        <Badge
+                                            variant={impactVariant(
+                                                item.compliance_importance,
+                                            )}
+                                            className="text-[10px] capitalize"
+                                        >
+                                            {item.compliance_importance}
+                                        </Badge>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-center text-muted-foreground tabular-nums">
+                                        {item.affected_pages}
+                                    </td>
+                                    <td className="px-3 py-2.5 text-center">
+                                        {item.quick_win ? (
+                                            <Badge variant="outline">
+                                                Quick win
+                                            </Badge>
+                                        ) : (
+                                            <span className="text-muted-foreground">
+                                                —
+                                            </span>
+                                        )}
+                                    </td>
+                                </tr>
                             ))}
                         </tbody>
                     </table>
