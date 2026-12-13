@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\IssueSeverity;
 use App\Enums\UserRole;
 use App\Events\ScanCompleted;
 use App\Listeners\NotifyScanCompleted;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Issue;
 use App\Models\Organization;
@@ -79,6 +81,26 @@ it('sends scan completed notification to all agency users', function (): void {
 
     Notification::assertSentTo($user1, ScanCompletedNotification::class);
     Notification::assertSentTo($user2, ScanCompletedNotification::class);
+});
+
+it('runs each scan completed listener once when the event is dispatched', function (): void {
+    Notification::fake();
+
+    [$user, $agency, $organization, $property] = setupTenant();
+
+    $scan = Scan::factory()->completed()->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $organization->id,
+        'property_id' => $property->id,
+    ]);
+
+    ScanCompleted::dispatch($scan);
+
+    Notification::assertSentToTimes($user, ScanCompletedNotification::class, 1);
+    expect(ActivityLog::query()
+        ->where('event', ActivityLogEvent::ScanCompleted)
+        ->where('subject_id', $scan->id)
+        ->count())->toBe(1);
 });
 
 it('includes correct data in scan completed notification', function (): void {

@@ -9,6 +9,15 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Support\Env;
+
+/*
+ * Thread-safe PHP SAPIs (e.g. Apache mod_php on Windows) share one process
+ * environment between concurrent requests, and PHP removes putenv() values
+ * when each request ends. Keeping dotenv values in per-request $_ENV/$_SERVER
+ * prevents one request from erasing another request's configuration.
+ */
+Env::disablePutenv();
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
