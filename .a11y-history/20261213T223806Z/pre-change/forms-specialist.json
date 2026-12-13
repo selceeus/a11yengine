@@ -1,0 +1,29 @@
+{
+  "skill": "forms-specialist",
+  "scope": ["resources/js/pages/scans/index.tsx"],
+  "findings": [
+    {
+      "rule": "FORM-REQUIRED-01",
+      "wcag": "3.3.2 A",
+      "severity": "moderate",
+      "location": "resources/js/pages/scans/index.tsx:454",
+      "summary": "Required Property, Page URL, and Journey fields lack a visible required indication, while Start scan can remain disabled without explaining why.",
+      "fix": "Add visible “(required)” text to each applicable label and explain unavailable submission or allow submission to reveal actionable errors."
+    },
+    {
+      "rule": "FORM-ERROR-STALE-01",
+      "wcag": "3.3.1 A",
+      "severity": "moderate",
+      "location": "resources/js/pages/scans/index.tsx:532",
+      "summary": "Changing a rejected value leaves its old error and invalid state in place until another submission, potentially misleading screen reader users.",
+      "fix": "Clear or revalidate the corresponding error when the user corrects a field, including when changing property, mode, or journey."
+    }
+  ],
+  "passed": [
+    "Existing scan fields have associated labels; the scan-mode radios have a fieldset and legend.",
+    "Displayed field errors are associated with their controls, and submission errors focus the first invalid control."
+  ],
+  "notes": [
+    "The sitemap toggle and page-limit input were not present during this pre-implementation review. Recommendations were applied during implementation."
+  ]
+}

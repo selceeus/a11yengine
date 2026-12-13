@@ -1,0 +1,36 @@
+{
+  "skill": "forms-specialist",
+  "scope": [
+    "resources/js/components/scheduled-scan-form.tsx",
+    "resources/js/pages/properties/show.tsx",
+    "resources/js/pages/settings/scheduled-scan-show.tsx",
+    "resources/js/pages/settings/scheduled-scans.tsx",
+    "resources/js/pages/scans/index.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "FORM-VAL-001",
+      "wcag": "3.3.1 A; 3.3.3 AA",
+      "severity": "serious",
+      "confidence": "high",
+      "location": "resources/js/components/scheduled-scan-form.tsx:268-282",
+      "summary": "The shared form discards server field errors, so users may only hear a generic save failure instead of which setting needs correction.",
+      "fix": "Preserve the response errors in per-field state. Render each message beside its input, set aria-invalid on invalid inputs, and associate the message with aria-describedby; keep the focused alert for general failures.",
+      "evidence": "The response's errors object is read only for scan_journey_id; other failures use result.message or a generic HTTP error.",
+      "component": "ScheduledScanForm"
+    },
+    {
+      "rule": "FORM-STATE-001",
+      "wcag": "n/a",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "resources/js/components/scheduled-scan-form.tsx:15-32, 64-101, 224-241",
+      "summary": "The edit data contract and submitted body omit page-limit and sitemap settings, preventing the planned controls from reflecting and saving existing values.",
+      "fix": "Extend ScheduledScanDetails with the saved full-site scan configuration, initialize the controls from it, provide explicit create defaults, and include both settings in the create and update request bodies.",
+      "evidence": "ScheduledScanDetails has no scan configuration fields, and submit builds a body containing schedule and journey fields only.",
+      "component": "ScheduledScanForm"
+    }
+  ],
+  "passed": [],
+  "notes": []
+}

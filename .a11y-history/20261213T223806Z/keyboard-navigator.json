@@ -1,0 +1,13 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": ["resources/js/pages/scans/index.tsx"],
+  "findings": [],
+  "passed": [
+    "The sitemap checkbox follows the page-limit input in DOM and Tab order.",
+    "The UI integration test verifies keyboard focus and Space activation at 320 CSS pixels.",
+    "The existing scan dialog still closes with Escape and returns focus to its opener."
+  ],
+  "notes": [
+    "The new scan controls were exercised by the UI test; the pre-implementation review had not covered them."
+  ]
+}

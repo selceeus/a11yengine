@@ -1,0 +1,14 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": ["resources/js/pages/scans/index.tsx"],
+  "findings": [],
+  "passed": [
+    "The scan form’s controls follow DOM order; scan modes use native radio inputs, and the property and page URL controls have labels.",
+    "The scan dialog uses Radix dialog behavior and restores focus to its opener on close.",
+    "Buttons, inputs, and select triggers have visible focus styles in their shared components."
+  ],
+  "notes": [
+    "Source review only; runtime Tab traversal was not run.",
+    "The planned sitemap-discovery toggle and page-limit input were not present during this pre-implementation review."
+  ]
+}

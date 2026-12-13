@@ -1,0 +1,12 @@
+{
+  "skill": "modal-specialist",
+  "scope": ["resources/js/pages/scans/index.tsx"],
+  "findings": [],
+  "passed": [
+    "The scan modal retains focus containment, Escape dismissal, and focus return.",
+    "The UI integration test verifies the new page-limit and sitemap controls remain within the 320 CSS pixel viewport."
+  ],
+  "notes": [
+    "The existing dialog structure was retained; additional form controls remain in its scrollable, wrapping content."
+  ]
+}

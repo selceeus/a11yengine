@@ -1,0 +1,13 @@
+{
+  "skill": "aria-specialist",
+  "scope": ["resources/js/pages/scans/index.tsx"],
+  "findings": [],
+  "passed": [
+    "Existing scan fields have associated labels and conditional error descriptions reference rendered error messages.",
+    "Scan mode radios are grouped with a fieldset and legend, and each radio has a visible label.",
+    "Submission errors move focus to the first invalid field; journey loading and failure states use status and alert announcements."
+  ],
+  "notes": [
+    "The sitemap toggle and page-limit input were not present during this pre-implementation review."
+  ]
+}

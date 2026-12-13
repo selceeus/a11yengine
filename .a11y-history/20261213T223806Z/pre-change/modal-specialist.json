@@ -1,0 +1,14 @@
+{
+  "skill": "modal-specialist",
+  "scope": ["resources/js/pages/scans/index.tsx"],
+  "findings": [],
+  "passed": [
+    "Radix DialogContent provides modal focus containment and Escape dismissal.",
+    "Dialog close restores focus to the recorded opener.",
+    "The scan dialog has a viewport-based max height and vertical scrolling.",
+    "The dialog width is constrained on small screens, and the form uses flex-wrap."
+  ],
+  "notes": [
+    "The sitemap-discovery toggle and page-limit input were not present during this pre-implementation review."
+  ]
+}

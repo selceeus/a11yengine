@@ -1,0 +1,34 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "resources/js/components/scheduled-scan-form.tsx",
+    "resources/js/pages/properties/show.tsx",
+    "resources/js/pages/settings/scheduled-scan-show.tsx",
+    "resources/js/pages/settings/scheduled-scans.tsx",
+    "resources/js/pages/scans/index.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "FORM-SCHEDULE-EDIT-CONFIG",
+      "wcag": "n/a",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "resources/js/components/scheduled-scan-form.tsx:15-28,221-230",
+      "summary": "The schedule model and save payload omit max_pages and discover_sitemap, so edit mode cannot load saved values and resubmitting may lose them.",
+      "fix": "Add both values to ScheduledScanDetails, initialize the controls from the saved schedule, and include them in create/update JSON when mode is full.",
+      "evidence": "ScheduledScanDetails contains no scan configuration fields; the request body currently includes only type, timezone, and scan_journey_id."
+    },
+    {
+      "rule": "FORM-SCHEDULE-FIELD-ERROR",
+      "wcag": "3.3.1 A",
+      "severity": "serious",
+      "confidence": "high",
+      "location": "resources/js/components/scheduled-scan-form.tsx:268-289,607-615",
+      "summary": "The shared form discards server field errors and shows only a general alert, so a rejected page limit will not be identified or associated with its input.",
+      "fix": "Store the page-limit field error, render it with a stable ID, set aria-invalid on the input, reference the error with aria-describedby, and focus the invalid input when the server rejects it.",
+      "evidence": "The response type includes errors, but only a general message is thrown and rendered in a role=\"alert\" paragraph."
+    }
+  ],
+  "passed": [],
+  "notes": []
+}

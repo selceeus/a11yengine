@@ -1,0 +1,13 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": ["resources/js/components/scheduled-scan-form.tsx"],
+  "findings": [],
+  "passed": [
+    "The new page limit and sitemap controls are native inputs in the form's DOM order.",
+    "The page-limit control is focused when its server validation fails.",
+    "The controls are rendered only for full-site scans; no custom keyboard handlers or positive tabindex values were added."
+  ],
+  "notes": [
+    "The pre-implementation keyboard finding was addressed; no post-change specialist re-review was performed."
+  ]
+}

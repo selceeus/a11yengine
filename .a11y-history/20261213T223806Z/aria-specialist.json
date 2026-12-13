@@ -1,0 +1,13 @@
+{
+  "skill": "aria-specialist",
+  "scope": ["resources/js/pages/scans/index.tsx"],
+  "findings": [],
+  "passed": [
+    "The page-limit input has a visible label, help text, and a valid conditional error description.",
+    "The sitemap option uses a labeled native checkbox with a valid description reference.",
+    "The disabled Start scan state is explained in a status region."
+  ],
+  "notes": [
+    "The pre-implementation review findings were addressed in the form."
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "resources/js/components/scheduled-scan-form.tsx",
+    "resources/js/pages/properties/show.tsx",
+    "resources/js/pages/settings/scheduled-scan-show.tsx",
+    "resources/js/pages/settings/scheduled-scans.tsx",
+    "resources/js/pages/scans/index.tsx"
+  ],
+  "findings": [
+    {
+      "rule": "KBD-ERROR-TARGET",
+      "wcag": "3.3.1 A",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "resources/js/components/scheduled-scan-form.tsx:269-279",
+      "summary": "Server-side page-limit validation errors would be reduced to a generic alert instead of being associated with the conditional input.",
+      "fix": "When adding the page-limit field, handle its keyed server error, render it beside the input, set aria-invalid and aria-describedby, and focus the input on validation failure in both create and edit flows.",
+      "evidence": "The response errors map is only checked for scan_journey_id; other field errors are discarded."
+    }
+  ],
+  "passed": [],
+  "notes": []
+}

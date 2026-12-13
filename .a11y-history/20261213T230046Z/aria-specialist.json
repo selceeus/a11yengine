@@ -1,0 +1,13 @@
+{
+  "skill": "aria-specialist",
+  "scope": ["resources/js/components/scheduled-scan-form.tsx"],
+  "findings": [],
+  "passed": [
+    "The page-limit field has a visible label, range guidance, and conditional error description.",
+    "The sitemap option is a natively labeled checkbox with associated help and conditional error text.",
+    "Both inputs expose aria-invalid only when their corresponding server error is present."
+  ],
+  "notes": [
+    "The pre-implementation findings were addressed. No post-change specialist re-review was performed."
+  ]
+}
