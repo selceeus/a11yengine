@@ -221,6 +221,7 @@ export default function Show({
         number | null
     >(null);
     const [deleting, setDeleting] = useState(false);
+    const [loadedWhilePending] = useState(isPending);
 
     useEffect(() => {
         if (!isPending) return;
@@ -536,7 +537,7 @@ export default function Show({
 
                     {audit.status === 'failed' && (
                         <div className="border border-destructive/40 bg-destructive/5 p-4">
-                            <p className="text-sm font-medium text-destructive dark:text-red-400">
+                            <p className="text-sm font-medium text-red-700 dark:text-red-400">
                                 Audit failed.
                             </p>
                             <p className="mt-1 text-xs text-muted-foreground">
@@ -544,6 +545,12 @@ export default function Show({
                                     'An unknown error occurred.'}
                             </p>
                         </div>
+                    )}
+
+                    {loadedWhilePending && isCompleted && (
+                        <p className="sr-only">
+                            Audit complete. Results are shown below.
+                        </p>
                     )}
                 </div>
 
@@ -565,7 +572,7 @@ export default function Show({
                                 <div
                                     className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                     tabIndex={0}
-                                    role="region"
+                                    role="group"
                                     aria-labelledby="top-issues-heading"
                                 >
                                     <table className="data-table w-full text-sm">
@@ -731,7 +738,7 @@ export default function Show({
                                     <div
                                         className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         tabIndex={0}
-                                        role="region"
+                                        role="group"
                                         aria-labelledby="top-risks-heading"
                                     >
                                         <table className="data-table w-full text-sm">
@@ -835,7 +842,7 @@ export default function Show({
                                 <div
                                     className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                     tabIndex={0}
-                                    role="region"
+                                    role="group"
                                     aria-labelledby="issue-details-heading"
                                 >
                                     <table className="data-table w-full text-sm">
