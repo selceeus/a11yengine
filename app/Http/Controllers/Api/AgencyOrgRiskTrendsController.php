@@ -53,6 +53,7 @@ class AgencyOrgRiskTrendsController extends Controller
                 'trend_index_unavailable_reason',
                 'trend_raw_score',
                 'audited_page_count',
+                'audited_property_count',
                 'trend_persistence_count',
                 'severity_breakdown',
                 'trend_new_issue_count',

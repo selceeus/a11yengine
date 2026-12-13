@@ -58,6 +58,7 @@ it('defaults to dry-run and leaves occurrence counts and snapshots unchanged', f
 });
 
 it('repairs occurrence counts from distinct linked scans and rebuilds snapshots with apply', function (): void {
+    $pageUrl = 'https://example.test/page';
     $issue = Issue::factory()->create([
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
@@ -66,6 +67,7 @@ it('repairs occurrence counts from distinct linked scans and rebuilds snapshots 
         'status' => IssueStatus::Open,
         'wcag_criteria' => '1.4.3 AA',
         'risk_weight' => 10,
+        'page_url' => $pageUrl,
         'first_detected_at' => now()->subDays(10),
         'occurrence_count' => 12,
     ]);
@@ -97,7 +99,7 @@ it('repairs occurrence counts from distinct linked scans and rebuilds snapshots 
     ScanPage::factory()->scanned()->create([
         'agency_id' => $this->agency->id,
         'scan_id' => $pageScan->id,
-        'url' => 'https://example.test/page',
+        'url' => $pageUrl,
         'status' => ScanPageStatus::Scanned,
         'created_at' => now()->subDay(),
         'updated_at' => now()->subDay(),
@@ -125,5 +127,7 @@ it('repairs occurrence counts from distinct linked scans and rebuilds snapshots 
         ->and($propertySnapshot->fresh()->trend_risk_index)->not->toBeNull()
         ->and($riskSnapshot->fresh()->trend_raw_score)->toBe(10)
         ->and($propertySnapshot->fresh()->trend_raw_score)->toBe(10)
+        ->and($riskSnapshot->fresh()->audited_property_count)->toBe(1)
+        ->and($propertySnapshot->fresh()->audited_property_count)->toBe(1)
         ->and($riskSnapshot->fresh()->total_risk_score)->toBe(25);
 });

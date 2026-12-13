@@ -15,6 +15,7 @@ type TrendPoint = {
     risk_index_unavailable_reason: string | null;
     raw_score: number | null;
     audited_page_count: number | null;
+    audited_property_count: number | null;
     persistence_count: number | null;
     severity_breakdown: SeverityBreakdown | null;
     new_issues: number | null;
@@ -29,6 +30,7 @@ type RiskIndexChange = {
     change_percent: number | null;
     current_date: string;
     comparison_date: string;
+    comparison_days: number;
 } | null;
 type SeriesPoint = {
     date: string;
@@ -91,7 +93,7 @@ function unavailableLabel(point: TrendPoint): string {
 
 function changeLabel(change: RiskIndexChange | undefined): string {
     if (change === undefined || change === null) {
-        return 'Not enough snapshot history to compare 30 days.';
+        return 'Not enough snapshot history for a comparison at least 30 days apart.';
     }
 
     const direction =
@@ -105,7 +107,7 @@ function changeLabel(change: RiskIndexChange | undefined): string {
             ? ''
             : ` (${Math.abs(change.change_percent)}%)`;
 
-    return `${direction} ${Math.abs(change.change_points)} points${percent} since ${change.comparison_date}.`;
+    return `${direction} ${Math.abs(change.change_points)} points${percent} since ${change.comparison_date} (${change.comparison_days} days earlier).`;
 }
 
 export function PropertyRiskTrendsChart({
@@ -295,7 +297,7 @@ export function PropertyRiskTrendsChart({
                             return [
                                 `Risk index: ${point.trend.risk_index ?? unavailableLabel(point.trend)}`,
                                 `Band: ${point.trend.risk_band ?? unavailableLabel(point.trend)}`,
-                                `Distinct audited pages: ${point.trend.audited_page_count ?? unavailableLabel(point.trend)}`,
+                                `Audited pages in coverage inventory: ${point.trend.audited_page_count ?? unavailableLabel(point.trend)}`,
                                 `Distinct linked scans (persistence; not in index): ${point.trend.persistence_count ?? unavailableLabel(point.trend)}`,
                             ];
                         }
@@ -409,7 +411,7 @@ export function PropertyRiskTrendsChart({
                   'Date',
                   'Risk index',
                   'Risk band',
-                  'Distinct audited pages',
+                  'Audited pages in coverage inventory',
                   'Distinct linked scans (persistence; not in index)',
               ]
             : view === 'severity'
@@ -511,11 +513,13 @@ export function PropertyRiskTrendsChart({
                     {data.trend_definition?.formula ??
                         'Index is based on severity-weighted points per distinct audited page.'}{' '}
                     Severity points: Critical 4, High 3, Medium 2, Low 1. Age
-                    multipliers: 0–30 days 1, 31–60 days 1.25, 61–90 days 1.5,
-                    over 90 days 2. WCAG multipliers: A 1.5, AA 1.25, AAA 1.
-                    Bands: Low 0–24, Moderate 25–49, High 50–74, Critical
-                    75–100. An index is unavailable when the page denominator,
-                    historical status is unknown. Missing or unknown WCAG
+                    calendar-day multipliers: 0–30 days 1, 31–60 days 1.25,
+                    61–90 days 1.5, over 90 days 2. WCAG multipliers: A 1.5, AA
+                    1.25, AAA 1. Bands: Low 0–24, Moderate 25–49, High 50–74,
+                    Critical 75–100. Coverage is the distinct page URLs audited
+                    in any completed scan; only issues on those pages are
+                    included. An index is unavailable when the page denominator
+                    or historical status is unknown. Missing or unknown WCAG
                     criteria use a neutral multiplier. Historical snapshots
                     remain unavailable until explicitly rebuilt. Distinct linked
                     scan persistence is shown separately and is not included in
@@ -525,8 +529,7 @@ export function PropertyRiskTrendsChart({
             )}
             {!loading && !error && view === 'index' && data && (
                 <p className="text-sm text-muted-foreground">
-                    Risk index compared with 30 days earlier:{' '}
-                    {changeLabel(data.risk_index_change_30d)}
+                    Risk index change: {changeLabel(data.risk_index_change_30d)}
                 </p>
             )}
             {!loading && !error && view === 'raw' && (

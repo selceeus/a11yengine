@@ -24,6 +24,7 @@ test('risk trend views match their tables and exclude zero raw scores from log p
                         risk_index_unavailable_reason: null,
                         raw_score: 0,
                         audited_page_count: 2,
+                        audited_property_count: 1,
                         persistence_count: 3,
                         severity_breakdown: {critical: 1, high: 1, medium: 0, low: 0},
                         new_issues: 1,
@@ -50,6 +51,7 @@ test('risk trend views match their tables and exclude zero raw scores from log p
                                 change_percent: 30,
                                 current_date: '2025-02-01',
                                 comparison_date: '2025-01-02',
+                                comparison_days: 30,
                             },
                         }],
                         days: [point.date],
@@ -67,6 +69,7 @@ test('risk trend views match their tables and exclude zero raw scores from log p
                             change_percent: 30,
                             current_date: '2025-02-01',
                             comparison_date: '2025-01-02',
+                            comparison_days: 30,
                         },
                         trend_definition: definition,
                     }
@@ -140,7 +143,9 @@ test('risk trend views match their tables and exclude zero raw scores from log p
             });
             await indexChart.waitFor();
             await section
-                .getByText(/up 15 points \(30%\) since 2025-01-02\./)
+                .getByText(
+                    /up 15 points \(30%\) since 2025-01-02 \(30 days earlier\)\./,
+                )
                 .waitFor();
             await section
                 .getByText(`View ${indexName.toLowerCase()} data table`, {
@@ -158,6 +163,7 @@ test('risk trend views match their tables and exclude zero raw scores from log p
                           '2025-01-02',
                           '65',
                           'High',
+                          '1',
                           '2',
                           '3',
                       ]

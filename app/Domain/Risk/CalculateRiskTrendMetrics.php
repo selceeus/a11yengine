@@ -49,6 +49,7 @@ class CalculateRiskTrendMetrics
      *     risk_index_unavailable_reason: string|null,
      *     raw_weighted_score: int|null,
      *     audited_page_count: int,
+     *     audited_property_count: int,
      *     severity_breakdown: array{critical: int, high: int, medium: int, low: int}|null,
      *     persistence_count: int|null,
      *     new_issue_count: int,
@@ -59,8 +60,13 @@ class CalculateRiskTrendMetrics
     public function handle(Organization|Property $entity, CarbonInterface $asOf): array
     {
         $asOf = CarbonImmutable::instance($asOf)->endOfDay();
-        $pagesCount = $this->auditedPageCount($entity, $asOf);
-        $issues = $this->issuesFor($entity);
+        $auditedPagesByProperty = $this->auditedPagesByProperty($entity, $asOf);
+        $pagesCount = array_sum(array_map('count', $auditedPagesByProperty));
+        $issues = $this->issuesFor($entity)
+            ->filter(fn (Issue $issue): bool => isset(
+                $auditedPagesByProperty[$issue->property_id][$issue->page_url],
+            ))
+            ->values();
         $issueIds = $issues->modelKeys();
         $eligibleScanIds = $this->eligibleScans($entity, $asOf)->select('id');
 
@@ -152,7 +158,7 @@ class CalculateRiskTrendMetrics
             $severityBreakdown[$severity]++;
             $wcagLevel = $this->wcagLevel($issue->wcag_criteria);
 
-            $ageInDays = max(0, $detectedAt->diffInDays($asOf, false));
+            $ageInDays = max(0, $this->calendarDaysBetween($detectedAt, $asOf));
             $ageMultiplier = match (true) {
                 $ageInDays <= 30 => self::AGE_MULTIPLIERS['under_31_days'],
                 $ageInDays <= 60 => self::AGE_MULTIPLIERS['31_to_60_days'],
@@ -180,6 +186,7 @@ class CalculateRiskTrendMetrics
             'risk_index_unavailable_reason' => $unavailableReason,
             'raw_weighted_score' => $statusHistoryUnavailable ? null : $rawWeightedScore,
             'audited_page_count' => $pagesCount,
+            'audited_property_count' => count($auditedPagesByProperty),
             'persistence_count' => $statusHistoryUnavailable ? null : $persistenceCount,
             'severity_breakdown' => $statusHistoryUnavailable ? null : $severityBreakdown,
             'new_issue_count' => $newCount,
@@ -202,7 +209,9 @@ class CalculateRiskTrendMetrics
             'severity_points' => self::SEVERITY_POINTS,
             'age_multipliers' => self::AGE_MULTIPLIERS,
             'wcag_level_multipliers' => self::WCAG_MULTIPLIERS,
-            'audited_page_definition' => 'Count distinct page URLs from the latest completed scan for each property as of the snapshot date.',
+            'audited_page_definition' => 'Count distinct page URLs successfully audited in any completed scan for each property as of the snapshot date. Organization totals include only properties with audited pages.',
+            'issue_scope_definition' => 'Only issues whose property and page URL match the audited-page inventory are included in risk and activity metrics.',
+            'age_definition' => 'Age is measured in whole calendar days from the detection date to the snapshot date.',
             'persistence_definition' => 'Sum of distinct linked scan IDs for active issues, independent of the risk index.',
             'bands' => [
                 ['name' => 'Low', 'min' => 0, 'max' => 24],
@@ -212,34 +221,48 @@ class CalculateRiskTrendMetrics
             ],
             'raw_score_axis' => 'logarithmic',
             'raw_score_zero_handling' => 'Zero values are excluded from the raw-score plot and retained in the data table.',
-            'raw_score_definition' => 'Sum of risk_weight once per active issue, with no occurrence multiplier or page normalization.',
+            'raw_score_definition' => 'Sum of risk_weight once per active issue in the audited-page inventory, with no occurrence multiplier or page normalization.',
             'unknown_wcag_handling' => 'Unknown or missing criteria use a neutral 1.0 multiplier and do not increase or decrease the index.',
         ];
     }
 
-    private function auditedPageCount(Organization|Property $entity, CarbonImmutable $asOf): int
+    /**
+     * @return array<int, array<string, true>>
+     */
+    private function auditedPagesByProperty(Organization|Property $entity, CarbonImmutable $asOf): array
     {
-        $latestScanIds = $this->eligibleScans($entity, $asOf)
-            ->where('status', ScanStatus::Completed->value)
-            ->orderByRaw('COALESCE(completed_at, updated_at) DESC')
-            ->orderByDesc('id')
-            ->get(['id', 'property_id'])
+        $pages = ScanPage::withoutGlobalScopes()
+            ->join('scans', 'scans.id', '=', 'scan_pages.scan_id')
+            ->whereColumn('scans.agency_id', 'scan_pages.agency_id')
+            ->where('scans.agency_id', $entity->agency_id)
+            ->where('scans.status', ScanStatus::Completed->value)
+            ->where('scan_pages.status', ScanPageStatus::Scanned->value)
+            ->where(function ($query) use ($asOf): void {
+                $query->where('scans.completed_at', '<=', $asOf)
+                    ->orWhere(function ($fallback) use ($asOf): void {
+                        $fallback->whereNull('scans.completed_at')
+                            ->where('scans.updated_at', '<=', $asOf);
+                    });
+            })
+            ->when(
+                $entity instanceof Organization,
+                fn ($query) => $query->where('scans.organization_id', $entity->id),
+                fn ($query) => $query->where('scans.property_id', $entity->id),
+            )
+            ->whereNotNull('scan_pages.url')
+            ->distinct()
+            ->get(['scans.property_id', 'scan_pages.url']);
+
+        return $pages
             ->groupBy('property_id')
-            ->map(fn ($scans) => $scans->first()->id)
-            ->values();
+            ->map(fn ($propertyPages): array => array_fill_keys($propertyPages->pluck('url')->all(), true))
+            ->all();
+    }
 
-        if ($latestScanIds->isEmpty()) {
-            return 0;
-        }
-
-        return ScanPage::withoutGlobalScopes()
-            ->where('agency_id', $entity->agency_id)
-            ->whereIn('scan_id', $latestScanIds)
-            ->where('status', ScanPageStatus::Scanned->value)
-            ->where('updated_at', '<=', $asOf)
-            ->get(['scan_id', 'url'])
-            ->unique(fn (ScanPage $page): string => $page->scan_id.'|'.$page->url)
-            ->count();
+    private function calendarDaysBetween(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        return (int) CarbonImmutable::parse($from->toDateString(), 'UTC')
+            ->diffInDays(CarbonImmutable::parse($to->toDateString(), 'UTC'), false);
     }
 
     private function eligibleScans(Organization|Property $entity, CarbonImmutable $asOf): \Illuminate\Database\Eloquent\Builder
@@ -268,6 +291,8 @@ class CalculateRiskTrendMetrics
             ->where($entity instanceof Organization ? 'organization_id' : 'property_id', $entity->id)
             ->get([
                 'id',
+                'property_id',
+                'page_url',
                 'severity',
                 'status',
                 'wcag_criteria',

@@ -15,6 +15,7 @@ type TrendPoint = {
     risk_index_unavailable_reason: string | null;
     raw_score: number | null;
     audited_page_count: number | null;
+    audited_property_count: number | null;
     persistence_count: number | null;
     severity_breakdown: SeverityBreakdown | null;
     new_issues: number | null;
@@ -29,6 +30,7 @@ type RiskIndexChange = {
     change_percent: number | null;
     current_date: string;
     comparison_date: string;
+    comparison_days: number;
 } | null;
 const EMPTY_ORGANIZATIONS: OrgSeries[] = [];
 type SeriesPoint = {
@@ -116,7 +118,7 @@ function unavailableLabel(point: TrendPoint): string {
 
 function changeLabel(change: RiskIndexChange): string {
     if (change === undefined || change === null) {
-        return 'Not enough snapshot history to compare 30 days.';
+        return 'Not enough snapshot history for a comparison at least 30 days apart.';
     }
 
     const direction =
@@ -130,7 +132,7 @@ function changeLabel(change: RiskIndexChange): string {
             ? ''
             : ` (${Math.abs(change.change_percent)}%)`;
 
-    return `${direction} ${Math.abs(change.change_points)} points${percent} since ${change.comparison_date}.`;
+    return `${direction} ${Math.abs(change.change_points)} points${percent} since ${change.comparison_date} (${change.comparison_days} days earlier).`;
 }
 
 export function OrgRiskTrendsChart({
@@ -375,7 +377,7 @@ export function OrgRiskTrendsChart({
                                     item.dataIndex
                                 ];
 
-                            return `${item.dataset.label}: ${point?.trend.risk_index ?? 'Unavailable'} (${point?.trend.risk_band ?? 'no band'}; ${point?.trend.persistence_count ?? 'unavailable'} distinct linked scans)`;
+                            return `${item.dataset.label}: ${point?.trend.risk_index ?? 'Unavailable'} (${point?.trend.audited_property_count ?? 'not recorded'} properties with coverage, ${point?.trend.audited_page_count ?? 'unavailable'} audited pages)`;
                         }
 
                         if (view === 'severity') {
@@ -441,6 +443,7 @@ export function OrgRiskTrendsChart({
                               unavailableLabel(point.trend),
                           point.trend.risk_band ??
                               unavailableLabel(point.trend),
+                          point.trend.audited_property_count ?? 'Not recorded',
                           point.trend.audited_page_count ??
                               unavailableLabel(point.trend),
                           point.trend.persistence_count ??
@@ -497,7 +500,8 @@ export function OrgRiskTrendsChart({
                   'Date',
                   'Risk index',
                   'Risk band',
-                  'Distinct audited pages',
+                  'Properties with audited pages',
+                  'Audited pages in coverage inventory',
                   'Distinct linked scans (persistence; not in index)',
               ]
             : view === 'severity'
@@ -602,20 +606,24 @@ export function OrgRiskTrendsChart({
                         {data.trend_definition?.formula ??
                             'Index is based on severity-weighted points per distinct audited page.'}{' '}
                         Severity points: Critical 4, High 3, Medium 2, Low 1.
-                        Age multipliers: 0–30 days 1, 31–60 days 1.25, 61–90
-                        days 1.5, over 90 days 2. WCAG multipliers: A 1.5, AA
-                        1.25, AAA 1. Bands: Low 0–24, Moderate 25–49, High
-                        50–74, Critical 75–100. Historical status must be
-                        recoverable. Missing or unknown WCAG criteria use a
-                        neutral multiplier. Historical snapshots remain
-                        unavailable until explicitly rebuilt. Distinct linked
-                        scan persistence is shown separately and is not included
-                        in the index. This index is a prioritization aid, not a
-                        compliance determination.
+                        Calendar-day age multipliers: 0–30 days 1, 31–60 days
+                        1.25, 61–90 days 1.5, over 90 days 2. WCAG multipliers:
+                        A 1.5, AA 1.25, AAA 1. Bands: Low 0–24, Moderate 25–49,
+                        High 50–74, Critical 75–100. Coverage is the distinct
+                        page URLs audited in any completed scan; issues outside
+                        a property's coverage are excluded. Organization totals
+                        include only properties with audited pages. Historical
+                        status must be recoverable. Missing or unknown WCAG
+                        criteria use a neutral multiplier. Historical snapshots
+                        remain unavailable until explicitly rebuilt. Distinct
+                        linked scan persistence is shown separately and is not
+                        included in the index. This index is a prioritization
+                        aid, not a compliance determination.
                     </p>
                     <div>
                         <p className="font-medium text-foreground">
-                            Risk index compared with 30 days earlier
+                            Risk index comparison (latest snapshot at least 30
+                            days earlier)
                         </p>
                         <ul>
                             {organizations.map((organization) => (

@@ -35,11 +35,17 @@ class RiskTrendSpine
         $snapshots = (clone $query)
             ->where('snapshot_date', '>=', $windowStart->toDateString())
             ->orderBy('snapshot_date')
+            ->orderBy('created_at')
+            ->orderBy('id')
             ->get($columns);
 
         $allTime = false;
         if ($snapshots->isEmpty()) {
-            $snapshots = $query->orderBy('snapshot_date')->get($columns);
+            $snapshots = $query
+                ->orderBy('snapshot_date')
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get($columns);
             $allTime = $snapshots->isNotEmpty();
         }
 
@@ -100,6 +106,7 @@ class RiskTrendSpine
             'risk_index_unavailable_reason' => $snapshot->trend_index_unavailable_reason,
             'raw_score' => $snapshot->trend_raw_score,
             'audited_page_count' => $snapshot->audited_page_count,
+            'audited_property_count' => $snapshot->audited_property_count,
             'persistence_count' => $snapshot->trend_persistence_count,
             'severity_breakdown' => $snapshot->severity_breakdown,
             'new_issues' => $snapshot->trend_new_issue_count,
@@ -119,7 +126,8 @@ class RiskTrendSpine
      *     change_points: int,
      *     change_percent: float|null,
      *     current_date: string,
-     *     comparison_date: string
+     *     comparison_date: string,
+     *     comparison_days: int
      * }|null
      */
     public static function resolveIndexChange30Days(Builder $query): ?array
@@ -128,6 +136,8 @@ class RiskTrendSpine
             ->whereNotNull('trend_risk_index')
             ->whereDate('snapshot_date', '<=', CarbonImmutable::today()->toDateString())
             ->orderByDesc('snapshot_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->first(['snapshot_date', 'trend_risk_index']);
 
         if ($current === null) {
@@ -139,6 +149,8 @@ class RiskTrendSpine
             ->whereNotNull('trend_risk_index')
             ->whereDate('snapshot_date', '<=', $currentDate->subDays(30)->toDateString())
             ->orderByDesc('snapshot_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->first(['snapshot_date', 'trend_risk_index']);
 
         if ($comparison === null) {
@@ -158,7 +170,17 @@ class RiskTrendSpine
                 : round(($changePoints / $previousIndex) * 100, 1),
             'current_date' => $currentDate->toDateString(),
             'comparison_date' => CarbonImmutable::parse($comparison->snapshot_date)->toDateString(),
+            'comparison_days' => self::calendarDaysBetween(
+                CarbonImmutable::parse($comparison->snapshot_date),
+                $currentDate,
+            ),
         ];
+    }
+
+    private static function calendarDaysBetween(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        return (int) CarbonImmutable::parse($from->toDateString(), 'UTC')
+            ->diffInDays(CarbonImmutable::parse($to->toDateString(), 'UTC'), false);
     }
 
     /**
@@ -180,6 +202,7 @@ class RiskTrendSpine
             'risk_index_unavailable_reason' => null,
             'raw_score' => null,
             'audited_page_count' => null,
+            'audited_property_count' => null,
             'persistence_count' => null,
             'severity_breakdown' => null,
             'new_issues' => null,
