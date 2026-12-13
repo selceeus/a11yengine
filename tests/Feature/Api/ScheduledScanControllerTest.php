@@ -59,6 +59,39 @@ it('creates a recurring scheduled scan', function (): void {
     Carbon::setTestNow();
 });
 
+it('stores the page limit and sitemap setting for a scheduled scan', function (): void {
+    $scanConfig = [
+        'max_pages' => 180,
+        'discover_sitemap' => false,
+    ];
+
+    $this->actingAs($this->actor)
+        ->postJson(route('api.properties.scheduled-scan.store', $this->property), [
+            'type' => 'recurring',
+            'frequency' => 'weekly',
+            'scan_config' => $scanConfig,
+        ])
+        ->assertOk()
+        ->assertJsonPath('scheduledScan.scan_config.max_pages', 180)
+        ->assertJsonPath('scheduledScan.scan_config.discover_sitemap', false);
+
+    expect(ScheduledScan::query()->sole()->scan_config)->toBe($scanConfig);
+});
+
+it('rejects scheduled scan page limits above the crawler maximum', function (): void {
+    $this->actingAs($this->actor)
+        ->postJson(route('api.properties.scheduled-scan.store', $this->property), [
+            'type' => 'recurring',
+            'frequency' => 'weekly',
+            'scan_config' => [
+                'max_pages' => 501,
+                'discover_sitemap' => true,
+            ],
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('scan_config.max_pages');
+});
+
 it('creates a one-time scheduled scan', function (): void {
     $scheduledAt = now()->addDay()->format('Y-m-d\TH:i');
 
@@ -304,17 +337,31 @@ it('updates an existing scheduled scan', function (): void {
         'property_id' => $this->property->id,
         'type' => 'recurring',
         'frequency' => 'daily',
+        'scan_config' => [
+            'max_pages' => 60,
+            'discover_sitemap' => true,
+        ],
     ]);
 
     $this->actingAs($this->actor)
         ->putJson(route('api.properties.scheduled-scan.update', [$this->property, $schedule]), [
             'type' => 'recurring',
             'frequency' => 'monthly',
+            'scan_config' => [
+                'max_pages' => 90,
+                'discover_sitemap' => false,
+            ],
         ])
         ->assertOk()
-        ->assertJsonPath('scheduledScan.frequency', 'monthly');
+        ->assertJsonPath('scheduledScan.frequency', 'monthly')
+        ->assertJsonPath('scheduledScan.scan_config.max_pages', 90)
+        ->assertJsonPath('scheduledScan.scan_config.discover_sitemap', false);
 
-    expect($schedule->fresh()->frequency)->toBe('monthly');
+    expect($schedule->fresh()->frequency)->toBe('monthly')
+        ->and($schedule->fresh()->scan_config)->toBe([
+            'max_pages' => 90,
+            'discover_sitemap' => false,
+        ]);
     expect(ActivityLog::where('event', ActivityLogEvent::ScheduledScanUpdated->value)->exists())->toBeTrue();
 });
 

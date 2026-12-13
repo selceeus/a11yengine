@@ -26,6 +26,43 @@ it('returns the scheduled scans settings page', function (): void {
         ->assertInertia(fn ($page) => $page->component('settings/scheduled-scans'));
 });
 
+it('provides property scan defaults for scheduled scan creation', function (): void {
+    $this->property->update([
+        'scan_config' => [
+            'max_pages' => 120,
+            'discover_sitemap' => false,
+        ],
+    ]);
+
+    $this->get(route('scheduled-scans.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('properties.0.id', $this->property->id)
+            ->where('properties.0.max_pages', 120)
+            ->where('properties.0.discover_sitemap', false)
+        );
+});
+
+it('provides property scan defaults when reviewing a legacy schedule', function (): void {
+    $this->property->update([
+        'scan_config' => [
+            'max_pages' => 75,
+            'discover_sitemap' => false,
+        ],
+    ]);
+    $schedule = ScheduledScan::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->create(['scan_config' => null]);
+
+    $this->get(route('scheduled-scans.show', $schedule))
+        ->assertInertia(fn ($page) => $page
+            ->where('scheduledScan.scan_config', null)
+            ->where('scheduledScan.property.scan_config.max_pages', 75)
+            ->where('scheduledScan.property.scan_config.discover_sitemap', false)
+        );
+});
+
 it('passes the agency scheduled scans to the page', function (): void {
     ScheduledScan::factory()
         ->for($this->agency)

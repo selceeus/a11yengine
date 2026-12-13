@@ -46,13 +46,19 @@ it('dispatches RunScanJob for each due schedule', function (): void {
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
         'property_id' => $this->property->id,
+        'scan_config' => [
+            'max_pages' => 25,
+            'discover_sitemap' => false,
+        ],
     ]);
 
     $this->artisan('scans:run-scheduled')->assertSuccessful();
 
     Queue::assertPushed(RunScanJob::class, 1);
-    expect(Scan::where('property_id', $this->property->id)->firstOrFail()->scan_config['wcag_version'])
-        ->toBe('wcag22');
+    $scanConfig = Scan::where('property_id', $this->property->id)->firstOrFail()->scan_config;
+    expect($scanConfig['wcag_version'])->toBe('wcag22')
+        ->and($scanConfig['max_pages'])->toBe(25)
+        ->and($scanConfig['discover_sitemap'])->toBeFalse();
 
     $activity = ActivityLog::where('event', ActivityLogEvent::ScanStarted)->firstOrFail();
     expect($activity->actor_type)->toBe('system')

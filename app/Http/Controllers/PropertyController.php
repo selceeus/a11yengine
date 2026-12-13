@@ -236,6 +236,7 @@ class PropertyController extends Controller
                 'timezone' => $scheduledScan->timezone,
                 'run_day_of_week' => $scheduledScan->run_day_of_week,
                 'run_day_of_month' => $scheduledScan->run_day_of_month,
+                'scan_config' => $scheduledScan->scan_config,
                 'is_active' => $scheduledScan->is_active,
                 'last_run_at' => $scheduledScan->last_run_at?->toIso8601String(),
                 'scan_journey_id' => $scheduledScan->scan_journey_id,

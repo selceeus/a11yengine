@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\Agency;
+use App\Models\Property;
 use App\Models\Scan;
 use App\Models\ScheduledScan;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -53,9 +54,19 @@ class ScheduledScansController extends Controller
         return Inertia::render('settings/scheduled-scans', [
             'scheduledScans' => $scheduledScans,
             'properties' => $this->agency->properties()
-                ->select(['id', 'name'])
+                ->select(['id', 'name', 'scan_config'])
                 ->orderBy('name')
-                ->get(),
+                ->get()
+                ->map(function (Property $property): array {
+                    $scanConfig = $property->defaultScanConfig()->toArray();
+
+                    return [
+                        'id' => $property->id,
+                        'name' => $property->name,
+                        'max_pages' => $scanConfig['max_pages'],
+                        'discover_sitemap' => $scanConfig['discover_sitemap'],
+                    ];
+                }),
         ]);
     }
 
@@ -63,7 +74,7 @@ class ScheduledScansController extends Controller
     {
         $this->authorize('viewAny', Scan::class);
 
-        $scheduledScan->load('property:id,name,base_url', 'organization:id,name', 'scanJourney:id,name');
+        $scheduledScan->load('property:id,name,base_url,scan_config', 'organization:id,name', 'scanJourney:id,name');
 
         $recentScans = $scheduledScan->property
             ? Scan::query()
@@ -95,6 +106,7 @@ class ScheduledScansController extends Controller
                 'last_run_at' => $scheduledScan->last_run_at?->toIso8601String(),
                 'is_active' => $scheduledScan->is_active,
                 'scan_journey_id' => $scheduledScan->scan_journey_id,
+                'scan_config' => $scheduledScan->scan_config,
                 'journey_missing' => $scheduledScan->scan_journey_id === null && $scheduledScan->journey_fingerprint !== null,
                 'pause_reason' => $scheduledScan->pause_reason,
                 'journey' => $scheduledScan->scanJourney ? [
@@ -105,6 +117,7 @@ class ScheduledScansController extends Controller
                     'id' => $scheduledScan->property->id,
                     'name' => $scheduledScan->property->name,
                     'base_url' => $scheduledScan->property->base_url,
+                    'scan_config' => $scheduledScan->property->scan_config,
                 ] : null,
                 'organization' => $scheduledScan->organization ? [
                     'id' => $scheduledScan->organization->id,

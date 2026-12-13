@@ -21,7 +21,15 @@ import { index as scheduledScansIndex } from '@/routes/scheduled-scans';
 import type { BreadcrumbItem } from '@/types';
 
 type Organization = { id: number; name: string };
-type Property = { id: number; name: string; base_url: string };
+type Property = {
+    id: number;
+    name: string;
+    base_url: string;
+    scan_config?: {
+        max_pages?: number;
+        discover_sitemap?: boolean;
+    } | null;
+};
 
 type ScheduledScan = ScheduledScanDetails & {
     property: Property | null;
@@ -476,6 +484,9 @@ export default function ScheduledScanShow({
                     {scheduledScan.property && (
                         <ScheduledScanForm
                             propertyId={scheduledScan.property.id}
+                            defaultScanConfig={
+                                scheduledScan.property.scan_config
+                            }
                             schedule={scheduledScan}
                             onSaved={() => {
                                 setEditOpen(false);

@@ -130,6 +130,7 @@ class ScheduledScanController extends Controller
                 'agency_id' => $property->agency_id,
                 'organization_id' => $property->organization_id,
                 ...$journey,
+                'scan_config' => array_key_exists('scan_config', $data) ? $data['scan_config'] : $current?->scan_config,
                 'type' => $data['type'],
                 'frequency' => $data['frequency'] ?? null,
                 'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
@@ -200,6 +201,7 @@ class ScheduledScanController extends Controller
 
             $current->update([
                 ...$journey,
+                'scan_config' => array_key_exists('scan_config', $data) ? $data['scan_config'] : $current->scan_config,
                 'type' => $data['type'],
                 'frequency' => $data['frequency'] ?? null,
                 'scheduled_at' => isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
@@ -384,6 +386,7 @@ class ScheduledScanController extends Controller
             'run_day_of_week' => $schedule->run_day_of_week,
             'run_day_of_month' => $schedule->run_day_of_month,
             'scan_journey_id' => $schedule->scan_journey_id,
+            'scan_config' => $schedule->scan_config,
             'journey_missing' => $schedule->scan_journey_id === null && $schedule->journey_fingerprint !== null,
             'pause_reason' => $schedule->pause_reason,
             'is_active' => $schedule->is_active,

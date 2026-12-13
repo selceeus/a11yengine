@@ -42,6 +42,10 @@ type Property = {
     industry_label: string | null;
     legal_risk_level: 'high' | 'medium' | 'low' | null;
     status: string;
+    scan_config?: {
+        max_pages?: number;
+        discover_sitemap?: boolean;
+    } | null;
     organization: Organization | null;
 };
 
@@ -1017,7 +1021,14 @@ export default function Show({
                     </DialogHeader>
 
                     <ScheduledScanForm
+                        key={
+                            scheduleDialog.open &&
+                            scheduleDialog.mode === 'edit'
+                                ? `edit-${scheduledScan?.id ?? ''}`
+                                : 'create'
+                        }
                         propertyId={property.id}
+                        defaultScanConfig={property.scan_config}
                         schedule={
                             scheduleDialog.open &&
                             scheduleDialog.mode === 'edit'

@@ -25,14 +25,27 @@ export type ScheduledScanDetails = {
     is_active: boolean;
     last_run_at: string | null;
     scan_journey_id: number | null;
+    scan_config?: {
+        max_pages?: number;
+        discover_sitemap?: boolean;
+    } | null;
     journey_missing: boolean;
     pause_reason: string | null;
     journey: { id: number; name: string } | null;
 };
 
+type ScanConfigDefaults = {
+    max_pages?: number;
+    discover_sitemap?: boolean;
+};
+
 type Props = {
     propertyId?: number;
-    properties?: { id: number; name: string }[];
+    properties?: ({
+        id: number;
+        name: string;
+    } & ScanConfigDefaults)[];
+    defaultScanConfig?: ScanConfigDefaults | null;
     schedule?: ScheduledScanDetails;
     onSaved: (schedule: ScheduledScanDetails) => void;
     onCancel: () => void;
@@ -54,6 +67,7 @@ function localDateTime(value: string): string {
 export default function ScheduledScanForm({
     propertyId: fixedPropertyId,
     properties = [],
+    defaultScanConfig,
     schedule,
     onSaved,
     onCancel,
@@ -63,6 +77,23 @@ export default function ScheduledScanForm({
     const journeyRequest = useRef(0);
     const [propertyId, setPropertyId] = useState(
         fixedPropertyId ? String(fixedPropertyId) : '',
+    );
+    const initialDefaults =
+        defaultScanConfig ??
+        properties.find(
+            (property) => String(property.id) === String(fixedPropertyId),
+        );
+    const [maxPages, setMaxPages] = useState(
+        String(
+            schedule?.scan_config?.max_pages ??
+                initialDefaults?.max_pages ??
+                50,
+        ),
+    );
+    const [discoverSitemap, setDiscoverSitemap] = useState(
+        schedule?.scan_config?.discover_sitemap ??
+            initialDefaults?.discover_sitemap ??
+            true,
     );
     const [mode, setMode] = useState<'full' | 'journey' | ''>(
         schedule?.scan_journey_id
@@ -97,6 +128,7 @@ export default function ScheduledScanForm({
     );
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const timezone =
         schedule?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     const selectedJourney =
@@ -160,10 +192,16 @@ export default function ScheduledScanForm({
     }, [error]);
 
     function changeProperty(value: string) {
+        const selectedProperty = properties.find(
+            (property) => String(property.id) === value,
+        );
         journeyRequest.current++;
         setPropertyId(value);
+        setMaxPages(String(selectedProperty?.max_pages ?? 50));
+        setDiscoverSitemap(selectedProperty?.discover_sitemap ?? true);
         setJourneyId('');
         setAcknowledged(false);
+        setFieldErrors({});
         setOptions({
             propertyId: value,
             status: mode === 'journey' ? 'loading' : 'idle',
@@ -183,6 +221,16 @@ export default function ScheduledScanForm({
             journeys: [],
         });
         setError(null);
+        setFieldErrors({});
+    }
+
+    function clearFieldError(field: string) {
+        setFieldErrors((current) => {
+            const next = { ...current };
+            delete next[field];
+
+            return next;
+        });
     }
 
     function retryJourneys() {
@@ -195,6 +243,7 @@ export default function ScheduledScanForm({
     async function submit(event: React.FormEvent) {
         event.preventDefault();
         setError(null);
+        setFieldErrors({});
 
         if (!propertyId) {
             setError('Choose a property.');
@@ -219,10 +268,17 @@ export default function ScheduledScanForm({
         }
 
         const journey = mode === 'journey' ? selectedJourney : undefined;
-        const body: Record<string, string | number | boolean | null> = {
+        const body: Record<string, unknown> = {
             type,
             timezone,
             scan_journey_id: journey?.id ?? null,
+            scan_config:
+                mode === 'full'
+                    ? {
+                          max_pages: Number(maxPages),
+                          discover_sitemap: discoverSitemap,
+                      }
+                    : null,
         };
         if (journey) {
             body.journey_fingerprint = journey.fingerprint;
@@ -270,6 +326,31 @@ export default function ScheduledScanForm({
                     message?: string;
                     errors?: Record<string, string[]>;
                 } | null = await response.json().catch(() => null);
+                const pageLimitError =
+                    result?.errors?.['scan_config.max_pages']?.[0];
+                const sitemapError =
+                    result?.errors?.['scan_config.discover_sitemap']?.[0];
+                if (pageLimitError || sitemapError) {
+                    setFieldErrors({
+                        ...(pageLimitError
+                            ? { 'scan_config.max_pages': pageLimitError }
+                            : {}),
+                        ...(sitemapError
+                            ? { 'scan_config.discover_sitemap': sitemapError }
+                            : {}),
+                    });
+                    setError(null);
+                    requestAnimationFrame(() => {
+                        document
+                            .getElementById(
+                                pageLimitError
+                                    ? `${id}-max-pages`
+                                    : `${id}-discover-sitemap`,
+                            )
+                            ?.focus();
+                    });
+                    return;
+                }
                 if (mode === 'journey' && result?.errors?.scan_journey_id) {
                     retryJourneys();
                 }
@@ -366,6 +447,108 @@ export default function ScheduledScanForm({
                     Saved journey
                 </label>
             </fieldset>
+
+            {mode !== 'journey' && propertyId && (
+                <fieldset className="grid gap-3">
+                    <legend className="text-sm font-medium">
+                        Full-site scan options
+                    </legend>
+                    <p className="text-sm text-muted-foreground">
+                        These settings apply when you select Full site.
+                    </p>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor={`${id}-max-pages`}>
+                            Maximum pages (required)
+                        </Label>
+                        <Input
+                            id={`${id}-max-pages`}
+                            name="scan_config[max_pages]"
+                            type="number"
+                            min={1}
+                            max={500}
+                            step={1}
+                            value={maxPages}
+                            onChange={(event) => {
+                                setMaxPages(event.target.value);
+                                clearFieldError('scan_config.max_pages');
+                            }}
+                            required
+                            aria-invalid={
+                                fieldErrors['scan_config.max_pages']
+                                    ? true
+                                    : undefined
+                            }
+                            aria-describedby={
+                                fieldErrors['scan_config.max_pages']
+                                    ? `${id}-max-pages-help ${id}-max-pages-error`
+                                    : `${id}-max-pages-help`
+                            }
+                        />
+                        <p
+                            id={`${id}-max-pages-help`}
+                            className="text-sm text-muted-foreground"
+                        >
+                            Choose 1–500 pages. The base page and discovered
+                            pages count toward this limit.
+                        </p>
+                        {fieldErrors['scan_config.max_pages'] && (
+                            <p
+                                id={`${id}-max-pages-error`}
+                                className="text-sm text-destructive-foreground"
+                            >
+                                {fieldErrors['scan_config.max_pages']}
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="grid gap-1.5">
+                        <label
+                            htmlFor={`${id}-discover-sitemap`}
+                            className="flex min-h-6 cursor-pointer items-center gap-2 text-sm font-medium"
+                        >
+                            <input
+                                id={`${id}-discover-sitemap`}
+                                name="scan_config[discover_sitemap]"
+                                type="checkbox"
+                                checked={discoverSitemap}
+                                onChange={(event) => {
+                                    setDiscoverSitemap(event.target.checked);
+                                    clearFieldError(
+                                        'scan_config.discover_sitemap',
+                                    );
+                                }}
+                                className="h-4 w-4 cursor-pointer accent-primary"
+                                aria-invalid={
+                                    fieldErrors['scan_config.discover_sitemap']
+                                        ? true
+                                        : undefined
+                                }
+                                aria-describedby={
+                                    fieldErrors['scan_config.discover_sitemap']
+                                        ? `${id}-sitemap-help ${id}-sitemap-error`
+                                        : `${id}-sitemap-help`
+                                }
+                            />
+                            Discover pages from sitemap.xml
+                        </label>
+                        <p
+                            id={`${id}-sitemap-help`}
+                            className="text-sm text-muted-foreground"
+                        >
+                            Uses same-host sitemap URLs when available. The page
+                            limit still applies.
+                        </p>
+                        {fieldErrors['scan_config.discover_sitemap'] && (
+                            <p
+                                id={`${id}-sitemap-error`}
+                                className="text-sm text-destructive-foreground"
+                            >
+                                {fieldErrors['scan_config.discover_sitemap']}
+                            </p>
+                        )}
+                    </div>
+                </fieldset>
+            )}
 
             {mode === 'journey' && (
                 <div className="grid gap-3">

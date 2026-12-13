@@ -15,7 +15,12 @@ import AppLayout from '@/layouts/app-layout';
 import { index as scheduledScansIndex } from '@/routes/scheduled-scans';
 import type { BreadcrumbItem } from '@/types';
 
-type SimpleProperty = { id: number; name: string };
+type SimpleProperty = {
+    id: number;
+    name: string;
+    max_pages?: number;
+    discover_sitemap?: boolean;
+};
 type Organization = { id: number; name: string };
 type Property = { id: number; name: string; base_url: string };
 

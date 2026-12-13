@@ -76,6 +76,7 @@ class RunScheduledScansCommand extends Command
                     $scan = $queueScan->handle(
                         $schedule->property->fresh(),
                         journeyId: $schedule->scan_journey_id,
+                        options: $schedule->scan_config ?? [],
                         systemMetadata: ['source' => 'scheduled_scan'],
                         actionsAcknowledged: $schedule->journey_fingerprint !== null,
                         expectedJourneyFingerprint: $schedule->journey_fingerprint,
