@@ -5,6 +5,7 @@ import {
     Filler,
     Legend,
     LinearScale,
+    LogarithmicScale,
     LineElement,
     PointElement,
     Tooltip,
@@ -13,6 +14,7 @@ import {
 Chart.register(
     CategoryScale,
     LinearScale,
+    LogarithmicScale,
     PointElement,
     LineElement,
     BarElement,

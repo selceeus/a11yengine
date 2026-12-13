@@ -340,7 +340,24 @@ test('chart data tables expose the plotted values and tooltip details', async ()
                 import { PriorityRiskMap } from './resources/js/components/charts/PriorityRiskMap';
                 import { IssueSeverityChart } from './resources/js/components/charts/IssueSeverityChart';
                 const history = window.location.search.includes('history');
-                const point = { date: '2025-01-02', risk_score: history ? 0 : 42, open_issues: 5 };
+                const point = {
+                    date: '2025-01-02',
+                    risk_score: history ? 0 : 42,
+                    open_issues: 5,
+                    trend: {
+                        risk_index: history ? 0 : 42,
+                        risk_band: history ? 'Low' : 'Moderate',
+                        risk_index_unavailable_reason: null,
+                        raw_score: history ? 0 : 42,
+                        audited_page_count: 2,
+                        persistence_count: 4,
+                        severity_breakdown: {critical: 1, high: 1, medium: 0, low: 0},
+                        new_issues: 1,
+                        resolved_issues: 0,
+                        net_issue_delta_30d: 1,
+                        metrics_available: true,
+                    },
+                };
                 const day = { date: '2025-01-02', scans: 3, violations: 7 };
                 window.fetch = async (url) => new Response(JSON.stringify(
                     url.includes('/sites/2/risk-map') ? [
@@ -411,7 +428,7 @@ test('chart data tables expose the plotted values and tooltip details', async ()
                     window.fetch = async () => new Response(JSON.stringify({
                         all_time: true,
                         has_data: true,
-                        series: ['2025-01-01', '2025-01-02', '2025-01-11'].map((date) => ({date, risk_score: 10, open_issues: 1})),
+                        series: ['2025-01-01', '2025-01-02', '2025-01-11'].map((date) => ({date, risk_score: 10, open_issues: 1, trend: {risk_index: 42, risk_band: 'Moderate', raw_score: 10, audited_page_count: 2, persistence_count: 3, severity_breakdown: {critical: 0, high: 1, medium: 0, low: 0}, new_issues: 1, resolved_issues: 0, net_issue_delta_30d: 1}})),
                     }), {status: 200, headers: {'Content-Type': 'application/json'}});
                     createRoot(document.getElementById('root')).render(<PropertyRiskTrendsChart propertyId={1} />);
                 `,
@@ -470,10 +487,17 @@ test('chart data tables expose the plotted values and tooltip details', async ()
         await page.goto(`http://127.0.0.1:${server.address().port}`);
         const expectations = [
             [
-                'Organisation risk trends',
-                ['Example organisation', '2025-01-02', '42', '5'],
+                'Organisation risk index',
+                [
+                    'Example organisation',
+                    '2025-01-02',
+                    '42',
+                    'Moderate',
+                    '2',
+                    '4',
+                ],
             ],
-            ['Property risk trends', ['2025-01-02', '42', '5']],
+            ['Property risk index', ['2025-01-02', '42', 'Moderate', '2', '4']],
             ['Scan activity', ['2025-01-02', '3', '7']],
             ['Property scan activity', ['2025-01-02', '3', '7']],
             [
@@ -562,9 +586,11 @@ test('chart data tables expose the plotted values and tooltip details', async ()
         );
         assert.equal(
             await page
-                .getByText(
-                    'No audits in the last 30 days. Showing all available history.',
-                )
+                .locator('p:not(.sr-only)')
+                .filter({
+                    hasText:
+                        'No audits in the last 30 days. Showing all available history.',
+                })
                 .count(),
             1,
         );
@@ -602,8 +628,8 @@ test('chart data tables expose the plotted values and tooltip details', async ()
             assert.equal(chart.x.max, timestamp + 12 * 60 * 60 * 1000);
         }
         for (const caption of [
-            'Organisation risk trends — all available history',
-            'Property risk trends — all available history',
+            'Organisation risk index — all available history',
+            'Property risk index — all available history',
             'Scan activity — all available history',
             'Property scan activity — all available history',
         ]) {
@@ -620,11 +646,11 @@ test('chart data tables expose the plotted values and tooltip details', async ()
         assert.deepEqual(
             await page
                 .getByRole('table', {
-                    name: 'Property risk trends — all available history',
+                    name: 'Property risk index — all available history',
                 })
                 .locator('tbody td')
                 .allTextContents(),
-            ['2025-01-02', '0', '5'],
+            ['2025-01-02', '0', 'Low', '2', '4'],
         );
     } finally {
         if (browser) {
