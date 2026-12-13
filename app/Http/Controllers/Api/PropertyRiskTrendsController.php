@@ -25,11 +25,28 @@ class PropertyRiskTrendsController extends Controller
 
         $windowStart = CarbonImmutable::now()->subDays($days - 1)->startOfDay();
 
+        $snapshotQuery = PropertyRiskSnapshot::query()->where('property_id', $property->id);
+        $indexChange = RiskTrendSpine::resolveIndexChange30Days(clone $snapshotQuery);
+
         $result = RiskTrendSpine::resolveSnapshots(
-            PropertyRiskSnapshot::query()->where('property_id', $property->id),
+            $snapshotQuery,
             $windowStart,
             $days,
-            ['snapshot_date', 'risk_score', 'open_issue_count'],
+            [
+                'snapshot_date',
+                'risk_score',
+                'open_issue_count',
+                'trend_risk_index',
+                'trend_risk_band',
+                'trend_index_unavailable_reason',
+                'trend_raw_score',
+                'audited_page_count',
+                'trend_persistence_count',
+                'severity_breakdown',
+                'trend_new_issue_count',
+                'trend_resolved_issue_count',
+                'net_issue_delta_30d',
+            ],
         );
         $snapshots = $result['snapshots'];
         $dateSpine = $result['days'];
@@ -39,6 +56,7 @@ class PropertyRiskTrendsController extends Controller
             $indexed[$snap->snapshot_date->toDateString()] = [
                 'risk_score' => $snap->risk_score,
                 'open_issues' => $snap->open_issue_count,
+                'trend' => RiskTrendSpine::snapshotTrend($snap),
             ];
         }
 
@@ -49,7 +67,9 @@ class PropertyRiskTrendsController extends Controller
             'days' => $dateSpine,
             'all_time' => $result['all_time'],
             'has_data' => $snapshots->isNotEmpty(),
+            'risk_index_change_30d' => $indexChange,
             'generated_at' => now()->toISOString(),
+            'trend_definition' => RiskTrendSpine::definition(),
         ]);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Domain\Risk;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
 class RiskTrendSpine
@@ -68,9 +69,9 @@ class RiskTrendSpine
     /**
      * Build a zero-filled series from a date-indexed snapshot map.
      *
-     * @param  array<string, array{risk_score: int, open_issues: int}>  $indexed
+     * @param  array<string, array{risk_score: int, open_issues: int, trend: array<string, mixed>}>  $indexed
      * @param  list<string>  $dateSpine
-     * @return list<array{date: string, risk_score: int|null, open_issues: int|null}>
+     * @return list<array{date: string, risk_score: int|null, open_issues: int|null, trend: array<string, mixed>}>
      */
     public static function buildSeries(array $indexed, array $dateSpine, bool $missingAsNull = false): array
     {
@@ -81,10 +82,112 @@ class RiskTrendSpine
                 'date' => $date,
                 'risk_score' => $indexed[$date]['risk_score'] ?? ($missingAsNull ? null : 0),
                 'open_issues' => $indexed[$date]['open_issues'] ?? ($missingAsNull ? null : 0),
+                'trend' => $indexed[$date]['trend'] ?? self::emptyTrend(),
             ];
         }
 
         return $series;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function snapshotTrend(Model $snapshot): array
+    {
+        return [
+            'risk_index' => $snapshot->trend_risk_index,
+            'risk_band' => $snapshot->trend_risk_band,
+            'risk_index_unavailable_reason' => $snapshot->trend_index_unavailable_reason,
+            'raw_score' => $snapshot->trend_raw_score,
+            'audited_page_count' => $snapshot->audited_page_count,
+            'persistence_count' => $snapshot->trend_persistence_count,
+            'severity_breakdown' => $snapshot->severity_breakdown,
+            'new_issues' => $snapshot->trend_new_issue_count,
+            'resolved_issues' => $snapshot->trend_resolved_issue_count,
+            'net_issue_delta_30d' => $snapshot->net_issue_delta_30d,
+            'snapshot_recorded' => true,
+            'metrics_available' => $snapshot->trend_risk_index !== null
+                || $snapshot->trend_index_unavailable_reason !== null,
+        ];
+    }
+
+    /**
+     * @param  Builder<\Illuminate\Database\Eloquent\Model>  $query
+     * @return array{
+     *     current_index: int,
+     *     previous_index: int,
+     *     change_points: int,
+     *     change_percent: float|null,
+     *     current_date: string,
+     *     comparison_date: string
+     * }|null
+     */
+    public static function resolveIndexChange30Days(Builder $query): ?array
+    {
+        $current = (clone $query)
+            ->whereNotNull('trend_risk_index')
+            ->whereDate('snapshot_date', '<=', CarbonImmutable::today()->toDateString())
+            ->orderByDesc('snapshot_date')
+            ->first(['snapshot_date', 'trend_risk_index']);
+
+        if ($current === null) {
+            return null;
+        }
+
+        $currentDate = CarbonImmutable::parse($current->snapshot_date);
+        $comparison = (clone $query)
+            ->whereNotNull('trend_risk_index')
+            ->whereDate('snapshot_date', '<=', $currentDate->subDays(30)->toDateString())
+            ->orderByDesc('snapshot_date')
+            ->first(['snapshot_date', 'trend_risk_index']);
+
+        if ($comparison === null) {
+            return null;
+        }
+
+        $currentIndex = (int) $current->trend_risk_index;
+        $previousIndex = (int) $comparison->trend_risk_index;
+        $changePoints = $currentIndex - $previousIndex;
+
+        return [
+            'current_index' => $currentIndex,
+            'previous_index' => $previousIndex,
+            'change_points' => $changePoints,
+            'change_percent' => $previousIndex === 0
+                ? null
+                : round(($changePoints / $previousIndex) * 100, 1),
+            'current_date' => $currentDate->toDateString(),
+            'comparison_date' => CarbonImmutable::parse($comparison->snapshot_date)->toDateString(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function definition(): array
+    {
+        return CalculateRiskTrendMetrics::definition();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function emptyTrend(): array
+    {
+        return [
+            'risk_index' => null,
+            'risk_band' => null,
+            'risk_index_unavailable_reason' => null,
+            'raw_score' => null,
+            'audited_page_count' => null,
+            'persistence_count' => null,
+            'severity_breakdown' => null,
+            'new_issues' => null,
+            'resolved_issues' => null,
+            'net_issue_delta_30d' => null,
+            'snapshot_recorded' => false,
+            'metrics_available' => false,
+        ];
     }
 
     /**

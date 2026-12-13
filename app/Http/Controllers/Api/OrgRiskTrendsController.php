@@ -24,11 +24,28 @@ class OrgRiskTrendsController extends Controller
 
         $windowStart = CarbonImmutable::now()->subDays($days - 1)->startOfDay();
 
+        $snapshotQuery = RiskSnapshot::query()->where('organization_id', $organization->id);
+        $indexChange = RiskTrendSpine::resolveIndexChange30Days(clone $snapshotQuery);
+
         $result = RiskTrendSpine::resolveSnapshots(
-            RiskSnapshot::query()->where('organization_id', $organization->id),
+            $snapshotQuery,
             $windowStart,
             $days,
-            ['snapshot_date', 'total_risk_score', 'open_issue_count'],
+            [
+                'snapshot_date',
+                'total_risk_score',
+                'open_issue_count',
+                'trend_risk_index',
+                'trend_risk_band',
+                'trend_index_unavailable_reason',
+                'trend_raw_score',
+                'audited_page_count',
+                'trend_persistence_count',
+                'severity_breakdown',
+                'trend_new_issue_count',
+                'trend_resolved_issue_count',
+                'net_issue_delta_30d',
+            ],
         );
         $snapshots = $result['snapshots'];
         $dateSpine = $result['days'];
@@ -38,6 +55,7 @@ class OrgRiskTrendsController extends Controller
             $indexed[$snap->snapshot_date->toDateString()] = [
                 'risk_score' => $snap->total_risk_score,
                 'open_issues' => $snap->open_issue_count,
+                'trend' => RiskTrendSpine::snapshotTrend($snap),
             ];
         }
 
@@ -47,6 +65,7 @@ class OrgRiskTrendsController extends Controller
             'id' => $organization->id,
             'name' => $organization->name,
             'series' => $series,
+            'risk_index_change_30d' => $indexChange,
         ];
 
         return response()->json([
@@ -58,7 +77,9 @@ class OrgRiskTrendsController extends Controller
             'organizations' => [$orgEntry],
             'days' => $dateSpine,
             'all_time' => $result['all_time'],
+            'risk_index_change_30d' => $indexChange,
             'generated_at' => now()->toISOString(),
+            'trend_definition' => RiskTrendSpine::definition(),
         ]);
     }
 }

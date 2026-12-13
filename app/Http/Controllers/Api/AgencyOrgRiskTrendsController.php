@@ -31,14 +31,34 @@ class AgencyOrgRiskTrendsController extends Controller
             ->pluck('name', 'id');
 
         if ($orgIds->isEmpty()) {
-            return response()->json(['organizations' => [], 'days' => [], 'generated_at' => now()->toISOString()]);
+            return response()->json([
+                'organizations' => [],
+                'days' => [],
+                'generated_at' => now()->toISOString(),
+                'trend_definition' => RiskTrendSpine::definition(),
+            ]);
         }
 
         $result = RiskTrendSpine::resolveSnapshots(
             RiskSnapshot::query()->whereIn('organization_id', $orgIds->keys()),
             $windowStart,
             $days,
-            ['organization_id', 'snapshot_date', 'total_risk_score', 'open_issue_count'],
+            [
+                'organization_id',
+                'snapshot_date',
+                'total_risk_score',
+                'open_issue_count',
+                'trend_risk_index',
+                'trend_risk_band',
+                'trend_index_unavailable_reason',
+                'trend_raw_score',
+                'audited_page_count',
+                'trend_persistence_count',
+                'severity_breakdown',
+                'trend_new_issue_count',
+                'trend_resolved_issue_count',
+                'net_issue_delta_30d',
+            ],
         );
         $snapshots = $result['snapshots'];
         $dateSpine = $result['days'];
@@ -49,6 +69,7 @@ class AgencyOrgRiskTrendsController extends Controller
             $indexed[$snap->organization_id][$snap->snapshot_date->toDateString()] = [
                 'risk_score' => $snap->total_risk_score,
                 'open_issues' => $snap->open_issue_count,
+                'trend' => RiskTrendSpine::snapshotTrend($snap),
             ];
         }
 
@@ -60,6 +81,9 @@ class AgencyOrgRiskTrendsController extends Controller
                 'id' => $id,
                 'name' => $name,
                 'series' => $series,
+                'risk_index_change_30d' => RiskTrendSpine::resolveIndexChange30Days(
+                    RiskSnapshot::query()->where('organization_id', $id),
+                ),
             ];
         }
 
@@ -68,6 +92,7 @@ class AgencyOrgRiskTrendsController extends Controller
             'days' => $dateSpine,
             'all_time' => $result['all_time'],
             'generated_at' => now()->toISOString(),
+            'trend_definition' => RiskTrendSpine::definition(),
         ]);
     }
 }
