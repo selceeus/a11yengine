@@ -23,7 +23,12 @@ test('exports every content audit issue safely regardless of the active category
                      issue: '=HYPERLINK("x")', suggestion: '  @danger', suggested_alt_text: '',
                      severity: 'critical', wcag_criteria: '1.1.1', writer_note: null, developer_note: 'Add alt'}
                 ];
-                window.fetch = async () => Response.json({
+                window.fetch = async (_url, options = {}) => {
+                    if (location.search === '?load-error' && !window.retried ||
+                        location.search === '?generate-error' && options.method === 'POST') {
+                        return new Response('Unavailable', { status: 500 });
+                    }
+                    return Response.json({
                     id: 9, status: location.search === '?pending' ? 'processing' : 'completed',
                     content_issues: location.search === '?empty' ? [] : issues,
                     total_issues: 2, pages_analyzed: 2,
@@ -31,7 +36,8 @@ test('exports every content audit issue safely regardless of the active category
                         reading_time: '1 min', reading_time_seconds: 60, word_count: 1200, flesch_score: 61.6}],
                     avg_reading_level: 'Grade 8', avg_reading_time_seconds: 60,
                     generated_at: '2026-01-02T00:00:00Z', error_message: null,
-                });
+                    });
+                };
                 createRoot(document.getElementById('root')).render(<ContentAuditPanel propertyId={7} />);
             `,
             resolveDir: root,
@@ -54,7 +60,16 @@ test('exports every content audit issue safely regardless of the active category
         await page.goto(`http://127.0.0.1:${server.address().port}`);
         const exportButton = page.getByRole('button', { name: 'Export Content Audit CSV' });
         await exportButton.waitFor();
+        const issueToggle = page.getByRole('button', { name: /Vague link/ });
+        assert.equal(await issueToggle.locator('a').count(), 0);
+        assert.equal(await page.getByRole('link', { name: 'Issue #12' }).getAttribute('href'), '/issues/12');
+        await issueToggle.focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await issueToggle.getAttribute('aria-expanded'), 'true');
+        await page.getByRole('button', { name: /^Images/ }).click();
+        assert.equal(await page.getByRole('button', { name: /Missing alt/ }).getAttribute('aria-expanded'), 'false');
         await page.getByRole('button', { name: /^Links/ }).click();
+        assert.equal(await issueToggle.getAttribute('aria-expanded'), 'false');
         await exportButton.focus();
         const pendingDownload = page.waitForEvent('download');
         await page.keyboard.press('Enter');
@@ -94,6 +109,18 @@ test('exports every content audit issue safely regardless of the active category
         await page.goto(`http://127.0.0.1:${server.address().port}/?pending`);
         await page.getByText('Analysing page content…').waitFor();
         assert.equal(await page.getByRole('button', { name: 'Export Content Audit CSV' }).count(), 0);
+        await page.evaluate(() => { window.fetch = async () => new Response('Unavailable', { status: 500 }); });
+        await page.getByRole('alert').getByText('Could not refresh the content audit. Retrying automatically.').waitFor();
+        await page.goto(`http://127.0.0.1:${server.address().port}/?load-error`);
+        await page.getByRole('alert').getByText('Failed to load content audit data. Please try again.').waitFor();
+        assert.equal(await page.getByRole('button', { name: 'Generate Audit' }).isDisabled(), true);
+        await page.evaluate(() => { window.retried = true; });
+        await page.getByRole('button', { name: 'Retry loading audit' }).click();
+        await page.getByRole('button', { name: 'Export Content Audit CSV' }).waitFor();
+        assert.equal(await page.getByRole('alert').count(), 0);
+        await page.goto(`http://127.0.0.1:${server.address().port}/?generate-error`);
+        await page.getByRole('button', { name: 'Regenerate' }).click();
+        await page.getByRole('alert').getByText('Failed to start content audit. Please try again.').waitFor();
     } finally {
         if (browser) await browser.close();
         await new Promise((resolve, reject) =>

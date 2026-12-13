@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     BookOpenCheck,
     BookText,
@@ -12,6 +11,7 @@ import {
     Terminal,
     UserPen,
 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -52,7 +52,7 @@ type ContentIssue = {
 
 type ContentAuditReport = {
     id: number | null;
-    status: string | null;
+    status: 'pending' | 'processing' | 'completed' | 'failed' | null;
     content_issues: ContentIssue[];
     total_issues: number;
     pages_analyzed: number;
@@ -107,11 +107,20 @@ function severityVariant(
     }
 }
 
+export type ContentAuditSummary = Pick<
+    ContentAuditReport,
+    'id' | 'status' | 'total_issues' | 'pages_analyzed' | 'generated_at'
+>;
+
 export type ContentAuditPanelProps = {
     propertyId: number;
+    onReportChange?: (propertyId: number, report: ContentAuditSummary) => void;
 };
 
-export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
+export function ContentAuditPanel({
+    propertyId,
+    onReportChange,
+}: ContentAuditPanelProps) {
     const [report, setReport] = useState<ContentAuditReport | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [exportError, setExportError] = useState<string | null>(null);
@@ -125,6 +134,18 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
         report?.status === 'pending' || report?.status === 'processing';
     const hasResult = report?.status === 'completed';
     const hasFailed = report?.status === 'failed';
+
+    useEffect(() => {
+        if (report) {
+            onReportChange?.(propertyId, {
+                id: report.id,
+                status: report.status,
+                total_issues: report.total_issues,
+                pages_analyzed: report.pages_analyzed,
+                generated_at: report.generated_at,
+            });
+        }
+    }, [onReportChange, propertyId, report]);
 
     const fetchReport = useCallback(
         async (signal?: AbortSignal) => {
@@ -148,8 +169,10 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
         fetchReport(ctrl.signal)
             .then(setReport)
             .catch((err: unknown) => {
-                if (err instanceof Error && err.name !== 'AbortError') {
-                    setLoadError('Failed to load content audit data.');
+                if (!(err instanceof Error && err.name === 'AbortError')) {
+                    setLoadError(
+                        'Failed to load content audit data. Please try again.',
+                    );
                 }
             });
 
@@ -164,15 +187,24 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
 
         if (!isInProgress) return;
 
+        const ctrl = new AbortController();
         pollRef.current = setInterval(() => {
-            fetchReport()
-                .then(setReport)
-                .catch(() => {
-                    // silent poll failure
+            fetchReport(ctrl.signal)
+                .then((result) => {
+                    setReport(result);
+                    setLoadError(null);
+                })
+                .catch((err: unknown) => {
+                    if (!(err instanceof Error && err.name === 'AbortError')) {
+                        setLoadError(
+                            'Could not refresh the content audit. Retrying automatically.',
+                        );
+                    }
                 });
         }, 3000);
 
         return () => {
+            ctrl.abort();
             if (pollRef.current) {
                 clearInterval(pollRef.current);
             }
@@ -311,11 +343,13 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
     );
 
     return (
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h3 className="mb-4">Content Audit</h3>
+                    <h3 className="mb-2 text-base font-semibold">
+                        Content issues
+                    </h3>
                     {hasResult && report.generated_at && (
                         <p className="mb-4">
                             {report.total_issues} issues &middot;{' '}
@@ -352,17 +386,24 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                         </Button>
                     )}
                     <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         onClick={handleGenerate}
-                        disabled={generating || isInProgress}
+                        disabled={generating || isInProgress || report === null}
                     >
                         {generating || isInProgress ? (
                             <Spinner className="mr-1.5 h-3.5 w-3.5" />
                         ) : hasResult ? (
-                            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                            <RefreshCw
+                                aria-hidden="true"
+                                className="mr-1.5 h-3.5 w-3.5"
+                            />
                         ) : (
-                            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                            <Sparkles
+                                aria-hidden="true"
+                                className="mr-1.5 h-3.5 w-3.5"
+                            />
                         )}
                         {hasResult ? 'Regenerate' : 'Generate Audit'}
                     </Button>
@@ -370,14 +411,18 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
             </div>
 
             <p role="status" className="sr-only">
-                {generating || isInProgress
-                    ? 'Analysing page content.'
-                    : hasResult && report.content_issues.length > 0
-                      ? 'Content audit is ready to export.'
-                      : ''}
+                {report === null && !loadError
+                    ? 'Loading content audit.'
+                    : generating || isInProgress
+                      ? 'Analysing page content.'
+                      : hasResult
+                        ? `Content audit complete: ${report.total_issues} issues across ${report.pages_analyzed} pages.`
+                        : ''}
             </p>
             {loadError && (
-                <p className="text-sm text-destructive">{loadError}</p>
+                <p role="alert" className="text-sm text-destructive">
+                    {loadError}
+                </p>
             )}
             {exportError && (
                 <p role="alert" className="text-sm text-destructive">
@@ -385,9 +430,33 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                 </p>
             )}
             {hasFailed && (
-                <p className="text-sm text-destructive">
+                <p role="alert" className="text-sm text-destructive">
                     Audit failed: {report.error_message ?? 'Unknown error'}
                 </p>
+            )}
+
+            {report === null && !loadError && (
+                <p className="text-sm text-muted-foreground">
+                    Loading content audit…
+                </p>
+            )}
+            {report === null && loadError && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                        setLoadError(null);
+                        fetchReport()
+                            .then(setReport)
+                            .catch(() => {
+                                setLoadError(
+                                    'Failed to load content audit data. Please try again.',
+                                );
+                            });
+                    }}
+                >
+                    Retry loading audit
+                </Button>
             )}
 
             {/* Skeleton while processing */}
@@ -396,7 +465,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                     {Array.from({ length: 4 }).map((_, i) => (
                         <Skeleton
                             key={i}
-                            className="h-16 w-full animate-pulse rounded"
+                            className="h-16 w-full rounded motion-safe:animate-pulse"
                         />
                     ))}
                     <p className="text-center text-xs text-muted-foreground">
@@ -408,7 +477,10 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
             {/* Empty / no data */}
             {!isInProgress && report !== null && report.status === null && (
                 <div className="flex flex-col items-center gap-3 py-10 text-center text-muted-foreground">
-                    <FileText className="h-8 w-8 opacity-40" />
+                    <FileText
+                        aria-hidden="true"
+                        className="h-8 w-8 opacity-40"
+                    />
                     <p className="text-sm">
                         No content audit yet. Click "Generate Audit" to start.
                     </p>
@@ -430,9 +502,13 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                             return (
                                 <button
                                     key={cat.key}
-                                    onClick={() => setActiveCategory(cat.key)}
+                                    type="button"
+                                    onClick={() => {
+                                        setActiveCategory(cat.key);
+                                        setExpandedIssue(null);
+                                    }}
                                     aria-pressed={activeCategory === cat.key}
-                                    className={`mb-4 rounded px-3 py-1 font-medium transition-colors ${
+                                    className={`min-h-11 rounded px-3 py-2 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                                         activeCategory === cat.key
                                             ? 'bg-primary text-primary-foreground'
                                             : 'bg-muted text-muted-foreground hover:bg-muted/80'
@@ -458,12 +534,12 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                             {Object.entries(issuesByPage).map(
                                 ([pageUrl, pageIssues]) => (
                                     <div
-                                        className="mb-8 bg-background/50 p-6"
+                                        className="min-w-0 rounded border bg-card p-3 sm:p-5"
                                         key={pageUrl}
                                     >
-                                        <p className="truncatefont-semibold mb-4">
+                                        <h4 className="mb-4 text-sm font-semibold break-all">
                                             {pageUrl}
-                                        </p>
+                                        </h4>
                                         {/* Reading metrics for this page */}
                                         {(() => {
                                             const metric =
@@ -474,21 +550,33 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                             if (!metric) return null;
                                             return (
                                                 <div className="mb-4 flex flex-wrap items-center gap-2">
-                                                    <BookText className="w-5 text-muted-foreground" />
+                                                    <BookText
+                                                        aria-hidden="true"
+                                                        className="w-5 text-muted-foreground"
+                                                    />
                                                     <span>
                                                         {metric.reading_level}
                                                     </span>
-                                                    <Clock className="w-5 text-muted-foreground" />
+                                                    <Clock
+                                                        aria-hidden="true"
+                                                        className="w-5 text-muted-foreground"
+                                                    />
                                                     <span>
                                                         {' '}
                                                         {metric.reading_time}
                                                     </span>
-                                                    <BookText className="w-5 text-muted-foreground" />
+                                                    <BookText
+                                                        aria-hidden="true"
+                                                        className="w-5 text-muted-foreground"
+                                                    />
                                                     <span>
                                                         {metric.word_count.toLocaleString()}{' '}
                                                         words
                                                     </span>
-                                                    <BookOpenCheck className="w-5 text-muted-foreground" />
+                                                    <BookOpenCheck
+                                                        aria-hidden="true"
+                                                        className="w-5 text-muted-foreground"
+                                                    />
                                                     {metric.flesch_score !=
                                                         null && (
                                                         <span>
@@ -515,41 +603,43 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                         key={idx}
                                                         className="border bg-card transition-colors"
                                                     >
-                                                        {/* Issue header — click to expand */}
-                                                        <button
-                                                            className="flex w-full items-center gap-4 p-6 text-left"
-                                                            onClick={() =>
-                                                                setExpandedIssue(
+                                                        <div className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:p-4">
+                                                            <button
+                                                                type="button"
+                                                                className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-3 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                                onClick={() =>
+                                                                    setExpandedIssue(
+                                                                        isExpanded
+                                                                            ? null
+                                                                            : globalIdx,
+                                                                    )
+                                                                }
+                                                                aria-expanded={
                                                                     isExpanded
-                                                                        ? null
-                                                                        : globalIdx,
-                                                                )
-                                                            }
-                                                            aria-expanded={
-                                                                isExpanded
-                                                            }
-                                                        >
-                                                            <Badge
-                                                                variant={severityVariant(
-                                                                    issue.severity,
-                                                                )}
-                                                                className="mt-0.5 shrink-0 capitalize"
+                                                                }
                                                             >
-                                                                {issue.severity}
-                                                            </Badge>
-                                                            <div className="min-w-0 flex-1">
-                                                                <p className="font-bold">
+                                                                <Badge
+                                                                    variant={severityVariant(
+                                                                        issue.severity,
+                                                                    )}
+                                                                    className="mt-0.5 shrink-0 capitalize"
+                                                                >
                                                                     {
-                                                                        issue.issue_type
+                                                                        issue.severity
                                                                     }
-                                                                </p>
-                                                                <p className="mt-2">
-                                                                    {
-                                                                        issue.issue
-                                                                    }
-                                                                </p>
-                                                            </div>
-                                                            <div className="flex shrink-0 items-center gap-2">
+                                                                </Badge>
+                                                                <span className="min-w-0 flex-1 basis-40 break-words">
+                                                                    <span className="block font-bold">
+                                                                        {
+                                                                            issue.issue_type
+                                                                        }
+                                                                    </span>
+                                                                    <span className="mt-2 block">
+                                                                        {
+                                                                            issue.issue
+                                                                        }
+                                                                    </span>
+                                                                </span>
                                                                 {issue.wcag_criteria && (
                                                                     <span className="text-xs text-muted-foreground">
                                                                         WCAG{' '}
@@ -558,34 +648,35 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                                         }
                                                                     </span>
                                                                 )}
-                                                                {issue.issue_id !==
-                                                                    null && (
-                                                                    <a
-                                                                        href={`/issues/${issue.issue_id}`}
-                                                                        className="text-xs text-primary hover:underline"
-                                                                        onClick={(
-                                                                            e,
-                                                                        ) =>
-                                                                            e.stopPropagation()
-                                                                        }
-                                                                    >
-                                                                        #
-                                                                        {
-                                                                            issue.issue_id
-                                                                        }
-                                                                    </a>
+                                                                {isExpanded ? (
+                                                                    <ChevronUp
+                                                                        aria-hidden="true"
+                                                                        className="h-6 w-6 shrink-0 text-muted-foreground"
+                                                                    />
+                                                                ) : (
+                                                                    <ChevronDown
+                                                                        aria-hidden="true"
+                                                                        className="h-6 w-6 shrink-0 text-muted-foreground"
+                                                                    />
                                                                 )}
-                                                            </div>
-                                                            {isExpanded ? (
-                                                                <ChevronUp className="h-6 w-6 shrink-0 text-muted-foreground" />
-                                                            ) : (
-                                                                <ChevronDown className="h-6 w-6 shrink-0 text-muted-foreground" />
+                                                            </button>
+                                                            {issue.issue_id !==
+                                                                null && (
+                                                                <a
+                                                                    href={`/issues/${issue.issue_id}`}
+                                                                    className="inline-flex min-h-11 items-center rounded px-2 text-sm text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                                >
+                                                                    Issue #
+                                                                    {
+                                                                        issue.issue_id
+                                                                    }
+                                                                </a>
                                                             )}
-                                                        </button>
+                                                        </div>
 
                                                         {/* Expanded content */}
                                                         {isExpanded && (
-                                                            <div className="space-y-3 border-t p-6">
+                                                            <div className="min-w-0 space-y-3 border-t p-3 break-words sm:p-4">
                                                                 {/* Element HTML */}
                                                                 {issue.element_html && (
                                                                     <div>
@@ -618,7 +709,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                                                     : 'Copy'}
                                                                             </button>
                                                                         </div>
-                                                                        <pre className="mb-4 overflow-x-auto bg-muted px-3 py-2">
+                                                                        <pre className="mb-4 bg-muted px-3 py-2 break-all whitespace-pre-wrap">
                                                                             <code>
                                                                                 {
                                                                                     issue.element_html
@@ -680,7 +771,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                                                         : 'Copy'}
                                                                                 </button>
                                                                             </div>
-                                                                            <pre className="mb-4 overflow-x-auto bg-muted px-3 py-2">
+                                                                            <pre className="mb-4 bg-muted px-3 py-2 break-all whitespace-pre-wrap">
                                                                                 <code>
                                                                                     {issue.suggested_alt_text ===
                                                                                     ''
@@ -696,7 +787,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                                     {issue.writer_note && (
                                                                         <div className="mb-4">
                                                                             <p className="my-2 font-bold">
-                                                                                <UserPen />{' '}
+                                                                                <UserPen aria-hidden="true" />{' '}
                                                                                 For
                                                                                 writers
                                                                             </p>
@@ -710,7 +801,7 @@ export function ContentAuditPanel({ propertyId }: ContentAuditPanelProps) {
                                                                     {issue.developer_note && (
                                                                         <div className="">
                                                                             <p className="my-2 font-bold">
-                                                                                <Terminal />{' '}
+                                                                                <Terminal aria-hidden="true" />{' '}
                                                                                 For
                                                                                 developers
                                                                             </p>
