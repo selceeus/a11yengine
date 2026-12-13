@@ -1,13 +1,22 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as OrganizationController from '@/actions/App/Http/Controllers/OrganizationController';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import { IssueSeverityChart } from '@/components/charts/IssueSeverityChart';
-import { ScanActivityChart } from '@/components/charts/ScanActivityChart';
 import { OrgRiskTrendsChart } from '@/components/charts/OrgRiskTrendsChart';
+import { ScanActivityChart } from '@/components/charts/ScanActivityChart';
 import { TopAtRiskPropertiesBarChart } from '@/components/charts/TopAtRiskPropertiesBarChart';
 import { StatCard } from '@/components/StatCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import type { Auth, BreadcrumbItem } from '@/types';
 
@@ -50,6 +59,49 @@ export default function Show({
 }) {
     const { delete: destroy, processing } = useForm();
     const { auth } = usePage().props as { auth: Auth };
+    const [propertySearch, setPropertySearch] = useState('');
+    const [propertyStatus, setPropertyStatus] = useState('all');
+    const [propertyAnnouncement, setPropertyAnnouncement] = useState('');
+    const propertySearchRef = useRef<HTMLInputElement>(null);
+    const firstPropertyFilterRender = useRef(true);
+    const filteredProperties = useMemo(() => {
+        const query = propertySearch.trim().toLocaleLowerCase();
+
+        return organization.properties.filter(
+            (property) =>
+                (propertyStatus === 'all' ||
+                    property.status === propertyStatus) &&
+                (!query ||
+                    property.name.toLocaleLowerCase().includes(query) ||
+                    property.base_url.toLocaleLowerCase().includes(query)),
+        );
+    }, [organization.properties, propertySearch, propertyStatus]);
+    const propertyStatuses = [
+        ...new Set(organization.properties.map((property) => property.status)),
+    ].sort();
+    const hasPropertyFilters =
+        Boolean(propertySearch) || propertyStatus !== 'all';
+
+    useEffect(() => {
+        if (firstPropertyFilterRender.current) {
+            firstPropertyFilterRender.current = false;
+            return;
+        }
+
+        const timeout = window.setTimeout(() => {
+            const details = [
+                propertySearch.trim() && `search: ${propertySearch.trim()}`,
+                propertyStatus !== 'all' && `status: ${propertyStatus}`,
+            ]
+                .filter(Boolean)
+                .join(', ');
+            setPropertyAnnouncement(
+                `${filteredProperties.length} ${filteredProperties.length === 1 ? 'property' : 'properties'} found. ${details ? `Filters: ${details}.` : 'All filters cleared.'}`,
+            );
+        }, 500);
+
+        return () => window.clearTimeout(timeout);
+    }, [filteredProperties.length, propertySearch, propertyStatus]);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Organizations', href: OrganizationController.index().url },
@@ -264,7 +316,88 @@ export default function Show({
                         </Button>
                     </div>
 
-                    <div className="rounded border">
+                    <div className="mb-3 flex flex-wrap items-end gap-3">
+                        <div className="space-y-1">
+                            <label
+                                htmlFor="organization-property-search"
+                                className="block text-sm"
+                            >
+                                Search properties
+                            </label>
+                            <Input
+                                id="organization-property-search"
+                                ref={propertySearchRef}
+                                type="search"
+                                aria-label="Search properties"
+                                placeholder="Search properties…"
+                                className="w-56 max-w-full"
+                                value={propertySearch}
+                                onChange={(event) =>
+                                    setPropertySearch(event.target.value)
+                                }
+                            />
+                        </div>
+                        <div className="space-y-1">
+                            <label
+                                htmlFor="organization-property-status"
+                                className="block text-sm"
+                            >
+                                Status
+                            </label>
+                            <Select
+                                value={propertyStatus}
+                                onValueChange={setPropertyStatus}
+                            >
+                                <SelectTrigger
+                                    id="organization-property-status"
+                                    aria-label="Filter properties by status"
+                                    className="w-40 max-w-full"
+                                >
+                                    <SelectValue placeholder="All statuses" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All statuses
+                                    </SelectItem>
+                                    {propertyStatuses.map((status) => (
+                                        <SelectItem
+                                            key={status}
+                                            value={status}
+                                            className="capitalize"
+                                        >
+                                            {status}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {hasPropertyFilters && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setPropertySearch('');
+                                    setPropertyStatus('all');
+                                    propertySearchRef.current?.focus();
+                                }}
+                            >
+                                Clear filters
+                            </Button>
+                        )}
+                    </div>
+                    <p
+                        role="status"
+                        className="mb-3 text-sm text-muted-foreground"
+                    >
+                        {propertyAnnouncement}
+                    </p>
+                    <div
+                        role="region"
+                        aria-label="Organization properties table"
+                        tabIndex={0}
+                        className="overflow-x-auto rounded border"
+                    >
                         <table className="data-table w-full text-sm">
                             <caption className="sr-only">
                                 Properties in this organization
@@ -304,8 +437,17 @@ export default function Show({
                                             No properties yet.
                                         </td>
                                     </tr>
+                                ) : filteredProperties.length === 0 ? (
+                                    <tr>
+                                        <td
+                                            colSpan={4}
+                                            className="px-4 py-8 text-center text-sm text-muted-foreground"
+                                        >
+                                            No properties match your filters.
+                                        </td>
+                                    </tr>
                                 ) : (
-                                    organization.properties.map((property) => (
+                                    filteredProperties.map((property) => (
                                         <tr
                                             key={property.id}
                                             className="transition-colors hover:bg-muted/30"

@@ -56,6 +56,82 @@ it('does not expose properties from another agency on the index', function (): v
         ->assertInertia(fn ($page) => $page->has('properties', 1));
 });
 
+it('combines property filters while keeping filter options tenant scoped', function (): void {
+    $this->property->update([
+        'name' => 'Retail property',
+        'industry' => PropertyIndustry::Retail,
+        'status' => 'active',
+    ]);
+    $other = Property::factory()->for($this->agency)->for($this->organization)->create([
+        'name' => 'Technology property',
+        'industry' => PropertyIndustry::Technology,
+        'status' => 'inactive',
+    ]);
+    $foreign = Property::factory()->create(['name' => 'Foreign property']);
+
+    foreach ([
+        ['search' => 'Retail'],
+        ['organization' => $this->organization->id],
+        ['industry' => 'retail'],
+        ['risk' => 'high'],
+        ['status' => 'active'],
+    ] as $filter) {
+        expect(collect($this->get(route('properties.index', $filter))->inertiaProps('properties'))->pluck('id'))->toContain($this->property->id);
+    }
+
+    $this->get(route('properties.index', [
+        'search' => 'retail',
+        'organization' => $this->organization->id,
+        'industry' => 'retail',
+        'risk' => 'high',
+        'status' => 'active',
+    ]))->assertInertia(fn ($page) => $page
+        ->has('properties', 1)
+        ->where('properties.0.id', $this->property->id)
+        ->where('filters.risk', 'high')
+        ->has('organizations', 1)
+        ->has('statuses', 2)
+    );
+
+    $this->get(route('properties.index', ['organization' => $foreign->organization_id]))
+        ->assertInertia(fn ($page) => $page->has('properties', 0));
+
+    $this->get(route('properties.index', ['industry' => 'retail', 'risk' => 'low']))
+        ->assertInertia(fn ($page) => $page->has('properties', 0));
+
+    $this->get(route('properties.index', ['risk' => 'low']))
+        ->assertInertia(fn ($page) => $page->has('properties', 1)->where('properties.0.id', $other->id));
+});
+
+it('filters properties without an industry or legal risk level', function (): void {
+    $this->property->update(['industry' => null]);
+    Property::factory()->for($this->agency)->for($this->organization)->create(['industry' => PropertyIndustry::Retail]);
+
+    foreach (['industry' => 'none', 'risk' => 'none'] as $filter => $value) {
+        $this->get(route('properties.index', [$filter => $value]))
+            ->assertInertia(fn ($page) => $page->has('properties', 1)->where('properties.0.id', $this->property->id));
+    }
+});
+
+it('filters legal risk using the industry risk level', function (): void {
+    $this->property->update(['industry' => PropertyIndustry::Education]);
+    Property::factory()->for($this->agency)->for($this->organization)->create(['industry' => PropertyIndustry::Retail]);
+
+    $this->get(route('properties.index', ['risk' => 'medium']))
+        ->assertInertia(fn ($page) => $page->has('properties', 1)->where('properties.0.id', $this->property->id));
+});
+
+it('searches properties for a zero character', function (): void {
+    $this->property->update(['name' => 'Site 0', 'base_url' => 'https://zero.example']);
+    Property::factory()->for($this->agency)->for($this->organization)->create([
+        'name' => 'Other site',
+        'base_url' => 'https://other.example',
+    ]);
+
+    $this->get(route('properties.index', ['search' => '0']))
+        ->assertInertia(fn ($page) => $page->has('properties', 1)->where('properties.0.id', $this->property->id));
+});
+
 it('redirects unauthenticated users from the index', function (): void {
     $this->post('/logout');
 

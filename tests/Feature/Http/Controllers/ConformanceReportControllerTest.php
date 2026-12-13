@@ -31,6 +31,84 @@ beforeEach(function (): void {
     $this->actingAs($this->user);
 });
 
+it('filters reports before pagination and retains combined filters across pages', function (): void {
+    $otherProperty = Property::factory()->for($this->agency)->for($this->organization)->create();
+    $factory = ConformanceReport::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property);
+
+    $factory->count(21)->create([
+        'created_by' => $this->user->id,
+        'product_name' => 'Accessible portal',
+        'status' => ConformanceReportStatus::Published,
+    ]);
+    $factory->create(['created_by' => $this->user->id, 'product_name' => 'Accessible portal']);
+    $factory->for($otherProperty)->create([
+        'created_by' => $this->user->id,
+        'product_name' => 'Accessible portal',
+        'status' => ConformanceReportStatus::Published,
+    ]);
+    ConformanceReport::factory()->create([
+        'product_name' => 'Accessible portal',
+        'status' => ConformanceReportStatus::Published,
+    ]);
+
+    $this->get(route('conformance-reports.index', ['status' => 'published']))
+        ->assertInertia(fn ($page) => $page->where('reports.total', 22));
+    $this->get(route('conformance-reports.index', ['property_id' => $this->property->id]))
+        ->assertInertia(fn ($page) => $page->where('reports.total', 22));
+
+    $filters = ['search' => 'Accessible', 'property_id' => (string) $this->property->id, 'status' => 'published'];
+    $this->get(route('conformance-reports.index', $filters))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('conformance-reports/index')
+            ->where('filters', $filters)
+            ->where('reports.total', 21)
+            ->has('reports.data', 20)
+            ->where('reports.next_page_url', fn ($url) => str_contains($url, 'search=Accessible')
+                && str_contains($url, 'property_id='.$this->property->id)
+                && str_contains($url, 'status=published')
+                && str_contains($url, 'page=2'))
+            ->has('properties', 2));
+
+    $this->get(route('conformance-reports.index', [...$filters, 'page' => 2]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('reports.total', 21)
+            ->where('reports.current_page', 2)
+            ->has('reports.data', 1)
+            ->where('filters', $filters));
+});
+
+it('searches product versions and property names and returns empty results for unmatched filters', function (): void {
+    $this->property->update(['name' => 'North Service']);
+    ConformanceReport::factory()->for($this->agency)->for($this->organization)->for($this->property)->create([
+        'created_by' => $this->user->id,
+        'product_name' => 'Example',
+        'product_version' => 'special-version',
+    ]);
+
+    foreach (['special-version', 'North Service'] as $search) {
+        $this->get(route('conformance-reports.index', ['search' => $search]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.search', $search)
+                ->where('reports.total', 1));
+    }
+
+    $this->get(route('conformance-reports.index', ['search' => 'not found']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('reports.total', 0)
+            ->has('reports.data', 0)
+            ->has('properties', 1));
+
+    $this->get(route('conformance-reports.index'))
+        ->assertInertia(fn ($page) => $page->where('reports.total', 1));
+});
+
 it('creates a WCAG 2.2 draft with conservative criterion suggestions', function (): void {
     Issue::factory()->for($this->agency)->for($this->organization)->for($this->property)->create([
         'wcag_criteria' => '1.1.1 A',

@@ -1,6 +1,7 @@
-import { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Bot, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import * as AuditController from '@/actions/App/Http/Controllers/AuditController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,9 +40,18 @@ type PaginatedAudits = {
     data: Audit[];
     current_page: number;
     last_page: number;
+    total: number;
     next_page_url: string | null;
     prev_page_url: string | null;
 };
+
+type Filters = {
+    property_id: string;
+    search: string;
+    status: string;
+};
+
+const emptyFilters: Filters = { property_id: '', search: '', status: '' };
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Audits', href: '/audits' }];
 
@@ -63,15 +73,104 @@ function statusVariant(
 export default function Index({
     audits,
     properties,
+    filters = emptyFilters,
 }: {
     audits: PaginatedAudits;
     properties: Property[];
+    filters?: Filters;
 }) {
     const [dialogOpen, setDialogOpen] = useState(false);
+    const [draftFilters, setDraftFilters] = useState(filters);
+    const searchRef = useRef<HTMLInputElement>(null);
+    const searchTimer = useRef<number | null>(null);
+    const draftRevision = useRef(0);
+    const settledRevision = useRef(0);
     const { data, setData, post, processing, errors, reset } = useForm({
         property_id: '',
         title: '',
     });
+
+    useEffect(() => {
+        function cancelSearch() {
+            if (searchTimer.current !== null) {
+                window.clearTimeout(searchTimer.current);
+                searchTimer.current = null;
+            }
+        }
+
+        function restoreHistory() {
+            cancelSearch();
+            draftRevision.current += 1;
+            settledRevision.current = draftRevision.current;
+        }
+
+        window.addEventListener('popstate', restoreHistory);
+        const removeListener = router.on('navigate', (event) => {
+            if (
+                event.detail.page.component === 'audits/index' &&
+                draftRevision.current === settledRevision.current
+            ) {
+                setDraftFilters(event.detail.page.props.filters as Filters);
+            }
+        });
+
+        return () => {
+            cancelSearch();
+            window.removeEventListener('popstate', restoreHistory);
+            removeListener();
+        };
+    }, []);
+
+    function applyFilters(next: Filters, revision: number) {
+        const query = Object.fromEntries(
+            Object.entries(next).filter(([, value]) => value !== ''),
+        );
+        router.get(AuditController.index().url, query, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onSuccess: (page) => {
+                if (revision === draftRevision.current) {
+                    settledRevision.current = revision;
+                    setDraftFilters(page.props.filters as Filters);
+                }
+            },
+            onFinish: () => {
+                if (revision === draftRevision.current) {
+                    settledRevision.current = revision;
+                }
+            },
+        });
+    }
+
+    function updateFilters(patch: Partial<Filters>, debounce = false) {
+        if (searchTimer.current !== null) {
+            window.clearTimeout(searchTimer.current);
+            searchTimer.current = null;
+        }
+
+        const revision = ++draftRevision.current;
+        const next = { ...draftFilters, ...patch };
+        setDraftFilters(next);
+
+        if (debounce) {
+            searchTimer.current = window.setTimeout(() => {
+                searchTimer.current = null;
+                applyFilters(next, revision);
+            }, 350);
+        } else {
+            applyFilters(next, revision);
+        }
+    }
+
+    const filterSummary = [
+        filters.search && `title: ${filters.search}`,
+        filters.property_id &&
+            `property: ${properties.find((property) => String(property.id) === filters.property_id)?.name ?? filters.property_id}`,
+        filters.status && `status: ${filters.status}`,
+    ]
+        .filter(Boolean)
+        .join(', ');
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
@@ -120,6 +219,117 @@ export default function Index({
                         </DialogTrigger>
                     </div>
 
+                    <form
+                        role="search"
+                        aria-label="Filter audits"
+                        className="flex flex-wrap items-end gap-3"
+                        onSubmit={(event) => event.preventDefault()}
+                    >
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="audit-search">Search titles</Label>
+                            <Input
+                                ref={searchRef}
+                                id="audit-search"
+                                type="search"
+                                value={draftFilters.search}
+                                onChange={(event) =>
+                                    updateFilters(
+                                        { search: event.target.value },
+                                        true,
+                                    )
+                                }
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="audit-property-filter">
+                                Property
+                            </Label>
+                            <Select
+                                value={draftFilters.property_id || 'all'}
+                                onValueChange={(value) =>
+                                    updateFilters({
+                                        property_id:
+                                            value === 'all' ? '' : value,
+                                    })
+                                }
+                            >
+                                <SelectTrigger
+                                    id="audit-property-filter"
+                                    className="w-48"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All properties
+                                    </SelectItem>
+                                    {properties.map((property) => (
+                                        <SelectItem
+                                            key={property.id}
+                                            value={String(property.id)}
+                                        >
+                                            {property.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="audit-status-filter">Status</Label>
+                            <Select
+                                value={draftFilters.status || 'all'}
+                                onValueChange={(value) =>
+                                    updateFilters({
+                                        status: value === 'all' ? '' : value,
+                                    })
+                                }
+                            >
+                                <SelectTrigger
+                                    id="audit-status-filter"
+                                    className="w-40"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All statuses
+                                    </SelectItem>
+                                    <SelectItem value="pending">
+                                        Pending
+                                    </SelectItem>
+                                    <SelectItem value="processing">
+                                        Processing
+                                    </SelectItem>
+                                    <SelectItem value="completed">
+                                        Completed
+                                    </SelectItem>
+                                    <SelectItem value="failed">
+                                        Failed
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                updateFilters(emptyFilters);
+                                searchRef.current?.focus();
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    </form>
+
+                    <p role="status" className="text-sm text-muted-foreground">
+                        {audits.total} {audits.total === 1 ? 'audit' : 'audits'}{' '}
+                        found.{' '}
+                        {filterSummary
+                            ? `Filters: ${filterSummary}.`
+                            : 'No filters applied.'}{' '}
+                        Page {audits.current_page} of {audits.last_page}.
+                    </p>
+
                     <div className="rounded border">
                         <table className="data-table w-full text-sm">
                             <thead className="border-b bg-muted/50">
@@ -151,8 +361,11 @@ export default function Index({
                                             colSpan={6}
                                             className="px-4 py-10 text-center text-sm text-muted-foreground"
                                         >
-                                            No audits yet. Click "Generate
-                                            audit" to create one.
+                                            {Object.values(filters).some(
+                                                Boolean,
+                                            )
+                                                ? 'No audits match your filters.'
+                                                : 'No audits yet. Click "Generate audit" to create one.'}
                                         </td>
                                     </tr>
                                 ) : (

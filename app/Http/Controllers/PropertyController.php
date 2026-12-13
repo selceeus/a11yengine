@@ -11,6 +11,7 @@ use App\Http\Requests\UpdatePropertyRequest;
 use App\Models\Agency;
 use App\Models\Finding;
 use App\Models\LighthouseResult;
+use App\Models\Organization;
 use App\Models\Property;
 use App\Models\ScanMetric;
 use App\Models\ScheduledScan;
@@ -31,18 +32,38 @@ class PropertyController extends Controller
     {
         $this->authorize('viewAny', Property::class);
 
+        $filters = request()->only(['search', 'organization', 'industry', 'risk', 'status']);
+        $riskIndustries = collect(PropertyIndustry::cases())
+            ->filter(fn (PropertyIndustry $industry) => $industry->legalRiskLevel() === request('risk'))
+            ->map(fn (PropertyIndustry $industry) => $industry->value)
+            ->all();
+
         $properties = Property::query()
             ->with('organization:id,name')
-            ->when(request('search'), fn ($q, $s) => $q->where(fn ($sub) => $sub
-                ->where('name', 'like', '%'.$s.'%')
-                ->orWhere('base_url', 'like', '%'.$s.'%')
+            ->when(request()->filled('search'), fn ($q) => $q->where(fn ($sub) => $sub
+                ->whereRaw('LOWER(name) like ?', ['%'.mb_strtolower(request('search')).'%'])
+                ->orWhereRaw('LOWER(base_url) like ?', ['%'.mb_strtolower(request('search')).'%'])
             ))
+            ->when(request('organization'), fn ($q, $organization) => $q->where('organization_id', $organization))
+            ->when(request('industry'), fn ($q, $industry) => $industry === 'none'
+                ? $q->whereNull('industry')
+                : $q->where('industry', $industry))
+            ->when(request('risk'), fn ($q, $risk) => $risk === 'none'
+                ? $q->whereNull('industry')
+                : $q->whereIn('industry', $riskIndustries))
+            ->when(request('status'), fn ($q, $status) => $q->where('status', $status))
             ->orderBy('name')
             ->get();
 
         return Inertia::render('properties/index', [
             'properties' => $properties,
-            'filters' => request()->only(['search']),
+            'filters' => $filters,
+            'organizations' => Organization::query()->whereHas('properties')->orderBy('name')->get(['id', 'name']),
+            'industries' => array_map(
+                fn (PropertyIndustry $industry) => ['value' => $industry->value, 'label' => $industry->label()],
+                PropertyIndustry::cases(),
+            ),
+            'statuses' => Property::query()->distinct()->orderBy('status')->pluck('status'),
         ]);
     }
 

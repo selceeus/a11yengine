@@ -117,6 +117,13 @@ export default function Index({
         'idle' | 'loading' | 'error'
     >('idle');
     const [overview, setOverview] = useState<OverviewState>({ open: false });
+    const [scanSearch, setScanSearch] = useState('');
+    const [propertyFilter, setPropertyFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [filterAnnouncement, setFilterAnnouncement] = useState('');
+    const filterSearchRef = useRef<HTMLInputElement>(null);
+    const previousFilterSignature = useRef(JSON.stringify(['', 'all', 'all']));
+    const pendingClearAnnouncement = useRef(false);
     const selectedJourney = journeys.find(
         (journey) => String(journey.id) === data.scan_journey_id,
     );
@@ -129,10 +136,91 @@ export default function Index({
         }
     }, [errorAttempt]);
 
+    const scanProperties = useMemo(() => {
+        const options = new Map<number, Property>();
+        for (const property of properties) {
+            options.set(property.id, property);
+        }
+        for (const scan of scans) {
+            if (scan.property) {
+                options.set(scan.property.id, scan.property);
+            }
+        }
+
+        return Array.from(options.values()).sort((a, b) =>
+            a.name.localeCompare(b.name),
+        );
+    }, [properties, scans]);
+    const filteredScans = useMemo(() => {
+        const query = scanSearch.trim().toLocaleLowerCase();
+
+        return scans.filter((scan) => {
+            const propertyName = scan.property?.name ?? 'Unknown Property';
+            const matchesProperty =
+                propertyFilter === 'all' ||
+                (propertyFilter === 'unknown'
+                    ? !scan.property
+                    : String(scan.property?.id) === propertyFilter);
+            return (
+                matchesProperty &&
+                (statusFilter === 'all' || scan.status === statusFilter) &&
+                (!query ||
+                    propertyName.toLocaleLowerCase().includes(query) ||
+                    (scan.property?.base_url ?? '')
+                        .toLocaleLowerCase()
+                        .includes(query))
+            );
+        });
+    }, [scans, scanSearch, propertyFilter, statusFilter]);
+    const hasFilters =
+        Boolean(scanSearch.trim()) ||
+        propertyFilter !== 'all' ||
+        statusFilter !== 'all';
+    const filterSignature = JSON.stringify([
+        scanSearch,
+        propertyFilter,
+        statusFilter,
+    ]);
+
+    useEffect(() => {
+        const filtersChanged =
+            previousFilterSignature.current !== filterSignature;
+        previousFilterSignature.current = filterSignature;
+        if (filtersChanged) {
+            pendingClearAnnouncement.current = !hasFilters;
+        }
+        if (!hasFilters && !pendingClearAnnouncement.current) {
+            return;
+        }
+        const timeout = window.setTimeout(() => {
+            pendingClearAnnouncement.current = false;
+            const details = [
+                scanSearch.trim() && `search: ${scanSearch.trim()}`,
+                propertyFilter !== 'all' &&
+                    `property: ${scanProperties.find((property) => String(property.id) === propertyFilter)?.name ?? 'Unknown Property'}`,
+                statusFilter !== 'all' && `status: ${statusFilter}`,
+            ]
+                .filter(Boolean)
+                .join(', ');
+            setFilterAnnouncement(
+                `${filteredScans.length} ${filteredScans.length === 1 ? 'scan' : 'scans'} found. ${details ? `Filters: ${details}.` : 'All filters cleared.'}`,
+            );
+        }, 500);
+        return () => window.clearTimeout(timeout);
+    }, [
+        filteredScans.length,
+        scanSearch,
+        propertyFilter,
+        statusFilter,
+        scanProperties,
+        filterSignature,
+        hasFilters,
+    ]);
+
     const propertyGroups = useMemo<PropertyGroup[]>(() => {
         const map = new Map<number | null, PropertyGroup>();
 
-        for (const scan of scans) {
+        for (const scan of filteredScans) {
             const key = scan.property?.id ?? null;
             if (!map.has(key)) {
                 map.set(key, {
@@ -154,7 +242,7 @@ export default function Index({
         });
 
         return groups;
-    }, [scans]);
+    }, [filteredScans]);
 
     const firstGroupId = propertyGroups[0]?.propertyId;
 
@@ -552,17 +640,121 @@ export default function Index({
                 </div>
 
                 {/* Scan list */}
+                <div className="flex flex-wrap items-end gap-3">
+                    <div className="space-y-1">
+                        <Label htmlFor="scan-list-search">
+                            Search properties
+                        </Label>
+                        <Input
+                            id="scan-list-search"
+                            ref={filterSearchRef}
+                            type="search"
+                            className="w-56 max-w-full"
+                            placeholder="Search properties…"
+                            value={scanSearch}
+                            onChange={(event) =>
+                                setScanSearch(event.target.value)
+                            }
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="scan-list-property">Property</Label>
+                        <Select
+                            value={propertyFilter}
+                            onValueChange={setPropertyFilter}
+                        >
+                            <SelectTrigger
+                                id="scan-list-property"
+                                aria-label="Filter scans by property"
+                                className="w-48 max-w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">
+                                    All properties
+                                </SelectItem>
+                                {scans.some((scan) => !scan.property) && (
+                                    <SelectItem value="unknown">
+                                        Unknown Property
+                                    </SelectItem>
+                                )}
+                                {scanProperties.map((property) => (
+                                    <SelectItem
+                                        key={property.id}
+                                        value={String(property.id)}
+                                    >
+                                        {property.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="scan-list-status">Status</Label>
+                        <Select
+                            value={statusFilter}
+                            onValueChange={setStatusFilter}
+                        >
+                            <SelectTrigger
+                                id="scan-list-status"
+                                aria-label="Filter scans by status"
+                                className="w-40 max-w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">
+                                    All statuses
+                                </SelectItem>
+                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="running">Running</SelectItem>
+                                <SelectItem value="completed">
+                                    Completed
+                                </SelectItem>
+                                <SelectItem value="failed">Failed</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    {hasFilters && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                setScanSearch('');
+                                setPropertyFilter('all');
+                                setStatusFilter('all');
+                                filterSearchRef.current?.focus();
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    )}
+                </div>
+                <p role="status" className="text-sm text-muted-foreground">
+                    {filterAnnouncement}
+                </p>
                 {scans.length === 0 ? (
                     <div className="rounded border px-4 py-10 text-center text-sm text-muted-foreground">
                         No scans yet. Run one above.
                     </div>
+                ) : filteredScans.length === 0 ? (
+                    <div className="rounded border px-4 py-10 text-center text-sm text-muted-foreground">
+                        No scans match your filters.
+                    </div>
                 ) : (
                     <Accordion
+                        key={filterSignature}
                         type="multiple"
                         defaultValue={
-                            firstGroupId !== undefined
-                                ? [String(firstGroupId)]
-                                : []
+                            hasFilters
+                                ? propertyGroups.map((group) =>
+                                      String(group.propertyId),
+                                  )
+                                : firstGroupId !== undefined
+                                  ? [String(firstGroupId)]
+                                  : []
                         }
                         className="divide-y rounded border"
                     >
@@ -609,8 +801,16 @@ export default function Index({
                                     )}
                                 </div>
                                 <AccordionContent className="px-4 pb-4">
-                                    <div className="rounded border">
+                                    <div
+                                        role="region"
+                                        aria-label={`Scans for ${group.propertyName}`}
+                                        tabIndex={0}
+                                        className="overflow-x-auto rounded border"
+                                    >
                                         <table className="data-table w-full text-sm">
+                                            <caption className="sr-only">
+                                                Scans for {group.propertyName}
+                                            </caption>
                                             <thead className="border-b bg-muted/50">
                                                 <tr className="text-xs text-muted-foreground">
                                                     <th className="px-4 py-3 text-left font-medium">

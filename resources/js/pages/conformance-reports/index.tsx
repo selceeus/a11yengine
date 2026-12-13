@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ConformanceReportController from '@/actions/App/Http/Controllers/ConformanceReportController';
@@ -45,9 +45,18 @@ type PaginatedReports = {
     data: ConformanceReportSummary[];
     current_page: number;
     last_page: number;
+    total: number;
     next_page_url: string | null;
     prev_page_url: string | null;
 };
+
+type Filters = {
+    search: string;
+    property_id: string;
+    status: string;
+};
+
+const emptyFilters: Filters = { search: '', property_id: '', status: '' };
 
 type CreateReportForm = {
     property_id: string;
@@ -68,13 +77,22 @@ export default function Index({
     reports,
     properties,
     today,
+    filters,
 }: {
     reports: PaginatedReports;
     properties: Property[];
     today: string;
+    filters: Filters;
 }) {
     const formRef = useRef<HTMLFormElement>(null);
     const pageHeadingRef = useRef<HTMLHeadingElement>(null);
+    const paginationNavigation = useRef(false);
+    const currentPage = useRef(reports.current_page);
+    const [filterValues, setFilterValues] = useState(filters);
+    const filterValuesRef = useRef(filters);
+    const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const cancelVisit = useRef<(() => void) | null>(null);
+    const filterRevision = useRef(0);
     const [isTakingLong, setIsTakingLong] = useState(false);
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const form = useForm<CreateReportForm>({
@@ -87,7 +105,49 @@ export default function Index({
 
     useEffect(() => {
         pageHeadingRef.current?.focus();
+    }, []);
+
+    useEffect(() => {
+        if (paginationNavigation.current) {
+            pageHeadingRef.current?.focus();
+            paginationNavigation.current = false;
+        }
+        currentPage.current = reports.current_page;
     }, [reports.current_page]);
+
+    useEffect(() => {
+        function restoreFilters() {
+            filterRevision.current += 1;
+            if (searchTimeout.current) {
+                clearTimeout(searchTimeout.current);
+                searchTimeout.current = null;
+            }
+            cancelVisit.current?.();
+            cancelVisit.current = null;
+            const query = new URLSearchParams(window.location.search);
+            const page = Number(query.get('page') ?? '1');
+            paginationNavigation.current =
+                Number.isSafeInteger(page) &&
+                page > 0 &&
+                page !== currentPage.current;
+            const propertyId = query.get('property_id') ?? '';
+            const status = query.get('status') ?? '';
+            const restored = {
+                search: (query.get('search') ?? '').trim(),
+                property_id: /^\d+$/.test(propertyId) ? propertyId : '',
+                status: ['draft', 'published'].includes(status) ? status : '',
+            };
+            filterValuesRef.current = restored;
+            setFilterValues(restored);
+        }
+
+        window.addEventListener('popstate', restoreFilters);
+        return () => {
+            window.removeEventListener('popstate', restoreFilters);
+            if (searchTimeout.current) clearTimeout(searchTimeout.current);
+            cancelVisit.current?.();
+        };
+    }, []);
 
     useEffect(() => {
         if (!form.processing) {
@@ -122,6 +182,78 @@ export default function Index({
     const evaluationMethodsError =
         form.errors.evaluation_methods || form.errors['evaluation_methods.0'];
     const hasValidationErrors = Object.keys(form.errors).length > 0;
+    const hasFilters = Object.values(filters).some(Boolean);
+    const filterDescription = [
+        filters.search && `search: ${filters.search}`,
+        filters.property_id &&
+            `property: ${properties.find((property) => String(property.id) === filters.property_id)?.name ?? 'selected property'}`,
+        filters.status && `status: ${filters.status}`,
+    ].filter(Boolean);
+
+    function applyFilters(values: Filters) {
+        const revision = filterRevision.current;
+        router.get(
+            ConformanceReportController.index.url(),
+            Object.fromEntries(
+                Object.entries(values).filter(
+                    ([, value]) => value.trim() !== '',
+                ),
+            ),
+            {
+                preserveState: true,
+                preserveScroll: true,
+                onCancelToken: (token) => {
+                    cancelVisit.current = () => token.cancel();
+                },
+                onSuccess: (page) => {
+                    if (revision === filterRevision.current) {
+                        const appliedFilters = page.props.filters as Filters;
+                        filterValuesRef.current = appliedFilters;
+                        setFilterValues(appliedFilters);
+                    }
+                },
+                onFinish: () => {
+                    if (revision === filterRevision.current) {
+                        cancelVisit.current = null;
+                    }
+                },
+            },
+        );
+    }
+
+    function changeFilters(patch: Partial<Filters>, debounce = false) {
+        filterRevision.current += 1;
+        if (searchTimeout.current) {
+            clearTimeout(searchTimeout.current);
+            searchTimeout.current = null;
+        }
+        cancelVisit.current?.();
+        cancelVisit.current = null;
+        const values = { ...filterValuesRef.current, ...patch };
+        filterValuesRef.current = values;
+        setFilterValues(values);
+        if (debounce) {
+            searchTimeout.current = setTimeout(() => {
+                searchTimeout.current = null;
+                applyFilters(values);
+            }, 350);
+        } else {
+            applyFilters(values);
+        }
+    }
+
+    function navigateReportsPage() {
+        filterRevision.current += 1;
+        if (searchTimeout.current) {
+            clearTimeout(searchTimeout.current);
+            searchTimeout.current = null;
+        }
+        cancelVisit.current?.();
+        cancelVisit.current = null;
+        filterValuesRef.current = filters;
+        setFilterValues(filters);
+        paginationNavigation.current = true;
+    }
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -452,6 +584,115 @@ export default function Index({
                         </p>
                     </div>
 
+                    <form
+                        action={ConformanceReportController.index.url()}
+                        method="get"
+                        aria-label="Filter reports"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                        }}
+                        className="flex flex-wrap items-end gap-3"
+                    >
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="report-search">
+                                Search reports
+                            </Label>
+                            <Input
+                                id="report-search"
+                                name="search"
+                                type="search"
+                                placeholder="Product, version, or property"
+                                value={filterValues.search}
+                                onChange={(event) =>
+                                    changeFilters(
+                                        { search: event.target.value },
+                                        true,
+                                    )
+                                }
+                                className="w-full sm:w-64"
+                            />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="report-property">Property</Label>
+                            <Select
+                                name="property_id"
+                                value={filterValues.property_id || 'all'}
+                                onValueChange={(value) =>
+                                    changeFilters({
+                                        property_id:
+                                            value === 'all' ? '' : value,
+                                    })
+                                }
+                            >
+                                <SelectTrigger
+                                    id="report-property"
+                                    className="w-48"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All properties
+                                    </SelectItem>
+                                    {properties.map((property) => (
+                                        <SelectItem
+                                            key={property.id}
+                                            value={String(property.id)}
+                                        >
+                                            {property.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="report-status">Status</Label>
+                            <Select
+                                name="status"
+                                value={filterValues.status || 'all'}
+                                onValueChange={(value) =>
+                                    changeFilters({
+                                        status: value === 'all' ? '' : value,
+                                    })
+                                }
+                            >
+                                <SelectTrigger
+                                    id="report-status"
+                                    className="w-40"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All statuses
+                                    </SelectItem>
+                                    <SelectItem value="draft">Draft</SelectItem>
+                                    <SelectItem value="published">
+                                        Published
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => changeFilters(emptyFilters)}
+                        >
+                            Clear filters
+                        </Button>
+                    </form>
+
+                    <p
+                        role="status"
+                        aria-atomic="true"
+                        className="text-sm text-muted-foreground"
+                    >
+                        {reports.total}{' '}
+                        {reports.total === 1 ? 'report' : 'reports'} found.{' '}
+                        {filterDescription.length > 0
+                            ? `Filters: ${filterDescription.join('; ')}.`
+                            : 'All reports.'}
+                    </p>
                     <p className="text-sm text-muted-foreground">
                         Scroll horizontally to view all report columns.
                     </p>
@@ -506,7 +747,9 @@ export default function Index({
                                             colSpan={5}
                                             className="px-4 py-8 text-center text-muted-foreground"
                                         >
-                                            No conformance reports yet.
+                                            {hasFilters
+                                                ? 'No conformance reports match your filters.'
+                                                : 'No conformance reports yet.'}
                                         </td>
                                     </tr>
                                 ) : (
@@ -575,6 +818,7 @@ export default function Index({
                             {reports.prev_page_url ? (
                                 <Link
                                     href={reports.prev_page_url}
+                                    onClick={navigateReportsPage}
                                     className="text-primary underline-offset-4 hover:underline"
                                 >
                                     Previous reports
@@ -589,6 +833,7 @@ export default function Index({
                             {reports.next_page_url ? (
                                 <Link
                                     href={reports.next_page_url}
+                                    onClick={navigateReportsPage}
                                     className="text-primary underline-offset-4 hover:underline"
                                 >
                                     Next reports

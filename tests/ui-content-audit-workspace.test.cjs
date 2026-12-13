@@ -50,6 +50,7 @@ test('content audit workspace filters, switches properties and updates report me
                     const isPost = options.method === 'POST';
                     if (isPost) window.generated = true;
                     const regenerated = window.generated && propertyId === 2;
+                    const reportStatus = propertyId === 6 ? null : ({3: 'pending', 4: 'processing', 5: 'failed'}[propertyId] || 'completed');
                     const issue = {
                         page_url: 'https://example.test/' + 'very-long-path-'.repeat(14),
                         issue_id: propertyId * 10, rule_key: 'link-name', category: 'link_text',
@@ -62,7 +63,7 @@ test('content audit workspace filters, switches properties and updates report me
                     };
                     return Response.json({
                         id: regenerated ? 202 : propertyId * 100 + 1,
-                        status: isPost ? 'processing' : 'completed',
+                        status: isPost ? 'processing' : reportStatus,
                         content_issues: regenerated ? [] : [issue],
                         total_issues: regenerated ? 0 : propertyId + 1,
                         pages_analyzed: propertyId, reading_metrics: [],
@@ -73,7 +74,11 @@ test('content audit workspace filters, switches properties and updates report me
                 createRoot(document.getElementById('root')).render(
                     <Index properties={location.search === '?empty' ? [] : [
                         {id: 1, name: 'Alpha Property', base_url: 'https://alpha.example', latestAudit: null},
-                        {id: 2, name: 'Beta Property', base_url: 'https://beta.example', latestAudit: null},
+                        {id: 2, name: 'Beta Property', base_url: 'https://beta.example', latestAudit: {id: 201, status: 'completed', total_issues: 3, pages_analyzed: 2, generated_at: null}},
+                        {id: 3, name: 'Gamma Property', base_url: 'https://gamma.example', latestAudit: {id: 301, status: 'pending', total_issues: 0, pages_analyzed: 0, generated_at: null}},
+                        {id: 4, name: 'Delta Property', base_url: 'https://delta.example', latestAudit: {id: 401, status: 'processing', total_issues: 0, pages_analyzed: 0, generated_at: null}},
+                        {id: 5, name: 'Epsilon Property', base_url: 'https://epsilon.example', latestAudit: {id: 501, status: 'failed', total_issues: null, pages_analyzed: null, generated_at: null}},
+                        {id: 6, name: 'Zeta Property', base_url: 'https://zeta.example', latestAudit: null},
                     ]} />
                 );
             `,
@@ -123,12 +128,49 @@ test('content audit workspace filters, switches properties and updates report me
         assert.equal(await page.getByRole('link', { name: 'Full audit report' }).getAttribute('href'), '/content-audit/101');
         await page.getByRole('button', { name: /Alpha Property.*2 issues/ }).waitFor();
 
+        const statusFilter = page.getByLabel('Filter by audit status');
+        for (const [status, propertyName, expectedCount] of [
+            ['pending', 'Gamma Property', 1],
+            ['processing', 'Delta Property', 1],
+            ['completed', 'Alpha Property', 2],
+            ['failed', 'Epsilon Property', 1],
+            ['not-generated', 'Zeta Property', 1],
+        ]) {
+            const label = status === 'not-generated' ? 'Not generated' : status[0].toUpperCase() + status.slice(1);
+            await statusFilter.selectOption(status);
+            await page.getByRole('button', { name: new RegExp(propertyName) }).waitFor();
+            assert.equal(await page.getByRole('button', { name: /Property/ }).count(), expectedCount);
+            await page.getByRole('status').filter({
+                hasText: `${expectedCount} ${expectedCount === 1 ? 'property' : 'properties'} found for audit status ${label}. Showing ${propertyName}.`,
+            }).waitFor();
+        }
+        await statusFilter.selectOption('all');
+        await page.getByRole('status').filter({
+            hasText: 'Audit status filter cleared. 6 properties found. Showing Alpha Property.',
+        }).waitFor();
+
+        await statusFilter.selectOption('pending');
+        await search.fill('gamma.example');
+        await page.getByRole('button', { name: /Gamma Property/ }).waitFor();
+        await search.fill('no-match');
+        await page.getByText('No properties match the current filters.').waitFor();
+        await page.getByRole('button', { name: 'Clear all filters' }).waitFor();
+        await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+        assert.equal(await search.inputValue(), '');
+        assert.equal(await statusFilter.inputValue(), 'all');
+        assert.equal(await search.evaluate((element) => document.activeElement === element), true);
+        await page.getByRole('status').filter({
+            hasText: 'Filters cleared. 6 properties found. Showing Alpha Property.',
+        }).waitFor();
+
         await search.fill('BETA.EXAMPLE');
-        await page.getByRole('status').filter({ hasText: '1 property found. Showing Beta Property.' }).waitFor();
+        await page.getByRole('status').filter({ hasText: '1 property found for search “BETA.EXAMPLE”. Showing Beta Property.' }).waitFor();
         await page.getByRole('button', { name: /Beta vague link/ }).waitFor();
         assert.equal(await page.getByRole('button', { name: /Alpha Property/ }).count(), 0);
-        await page.getByRole('button', { name: 'Clear search', exact: true }).click();
-        assert.equal(await search.evaluate((element) => document.activeElement === element), true);
+        await search.fill('');
+        await page.getByRole('status').filter({
+            hasText: 'Search cleared. 6 properties found. Showing Alpha Property.',
+        }).waitFor();
         await page.getByRole('heading', { name: 'Alpha Property' }).waitFor();
 
         const beta = page.getByRole('button', { name: /Beta Property/ });
@@ -142,11 +184,15 @@ test('content audit workspace filters, switches properties and updates report me
         assert.deepEqual(await page.locator('dl dd').allTextContents(), ['3', '2']);
         assert.equal(await page.getByRole('link', { name: 'Property details' }).getAttribute('href'), '/properties/2');
 
+        await statusFilter.selectOption('failed');
         await search.fill('no-match');
-        await page.getByText('No properties match your search.').waitFor();
+        await page.getByText('No properties match the current filters.').waitFor();
+        await page.getByRole('button', { name: 'Clear all filters' }).waitFor();
         assert.equal(await page.getByRole('button', { name: /vague link/ }).count(), 0);
-        await page.getByRole('button', { name: 'Clear property search' }).click();
+        await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
         assert.equal(await search.evaluate((element) => document.activeElement === element), true);
+        assert.equal(await search.inputValue(), '');
+        assert.equal(await statusFilter.inputValue(), 'all');
         await page.getByRole('heading', { name: 'Beta Property' }).waitFor();
         await page.getByRole('button', { name: /Beta vague link/ }).waitFor();
 

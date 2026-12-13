@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Plus, ScrollText, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -74,6 +74,16 @@ function sevenDaysAgo(): string {
 export default function Index({ reports, properties }: PageProps) {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [deletingId, setDeletingId] = useState<number | null>(null);
+    const [reportSearch, setReportSearch] = useState('');
+    const [propertyFilter, setPropertyFilter] = useState('all');
+    const [scopeFilter, setScopeFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [filterAnnouncement, setFilterAnnouncement] = useState('');
+    const searchRef = useRef<HTMLInputElement>(null);
+    const previousFilterSignature = useRef(
+        JSON.stringify(['', 'all', 'all', 'all']),
+    );
+    const pendingClearAnnouncement = useRef(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
         report_scope: 'property' as 'property' | 'agency',
@@ -101,20 +111,94 @@ export default function Index({ reports, properties }: PageProps) {
         });
     }
 
-    const agencyReports = reports.filter((r) => r.report_scope === 'agency');
-    const propertyReports = reports.filter(
+    const filteredReports = useMemo(() => {
+        const query = reportSearch.trim().toLocaleLowerCase();
+
+        return reports.filter((report) => {
+            const scopeName = report.property?.name ?? 'Agency-wide';
+            const matchesSearch =
+                !query ||
+                [
+                    scopeName,
+                    report.property?.base_url ?? '',
+                    report.period_from,
+                    report.period_to,
+                ].some((value) => value.toLocaleLowerCase().includes(query));
+
+            return (
+                matchesSearch &&
+                (propertyFilter === 'all' ||
+                    String(report.property?.id) === propertyFilter) &&
+                (scopeFilter === 'all' ||
+                    report.report_scope === scopeFilter) &&
+                (statusFilter === 'all' || report.status === statusFilter)
+            );
+        });
+    }, [reports, reportSearch, propertyFilter, scopeFilter, statusFilter]);
+    const hasFilters =
+        Boolean(reportSearch.trim()) ||
+        propertyFilter !== 'all' ||
+        scopeFilter !== 'all' ||
+        statusFilter !== 'all';
+    const filterSignature = JSON.stringify([
+        reportSearch,
+        propertyFilter,
+        scopeFilter,
+        statusFilter,
+    ]);
+    const agencyReports = filteredReports.filter(
+        (r) => r.report_scope === 'agency',
+    );
+    const propertyReports = filteredReports.filter(
         (r) => r.report_scope === 'property',
     );
 
-    function ReportTable({
-        rows,
-        caption,
-    }: {
-        rows: ReportSummary[];
-        caption: string;
-    }) {
+    useEffect(() => {
+        const filtersChanged =
+            previousFilterSignature.current !== filterSignature;
+        previousFilterSignature.current = filterSignature;
+        if (filtersChanged) {
+            pendingClearAnnouncement.current = !hasFilters;
+        }
+        if (!hasFilters && !pendingClearAnnouncement.current) {
+            return;
+        }
+        const timeout = window.setTimeout(() => {
+            pendingClearAnnouncement.current = false;
+            const details = [
+                reportSearch.trim() && `search: ${reportSearch.trim()}`,
+                propertyFilter !== 'all' &&
+                    `property: ${properties.find((property) => String(property.id) === propertyFilter)?.name ?? propertyFilter}`,
+                scopeFilter !== 'all' &&
+                    `scope: ${scopeFilter === 'agency' ? 'agency-wide' : 'property'}`,
+                statusFilter !== 'all' && `status: ${statusFilter}`,
+            ]
+                .filter(Boolean)
+                .join(', ');
+            setFilterAnnouncement(
+                `${filteredReports.length} ${filteredReports.length === 1 ? 'report' : 'reports'} found. ${details ? `Filters: ${details}.` : 'All filters cleared.'}`,
+            );
+        }, 500);
+        return () => window.clearTimeout(timeout);
+    }, [
+        filteredReports.length,
+        reportSearch,
+        propertyFilter,
+        scopeFilter,
+        statusFilter,
+        properties,
+        filterSignature,
+        hasFilters,
+    ]);
+
+    function renderReportTable(rows: ReportSummary[], caption: string) {
         return (
-            <div className="rounded border">
+            <div
+                role="region"
+                aria-label={caption}
+                tabIndex={0}
+                className="overflow-x-auto rounded border"
+            >
                 <table className="data-table w-full text-sm">
                     <caption className="sr-only">{caption}</caption>
                     <thead className="border-b bg-muted/50">
@@ -155,8 +239,15 @@ export default function Index({ reports, properties }: PageProps) {
                                     colSpan={5}
                                     className="px-4 py-10 text-center text-sm text-muted-foreground"
                                 >
-                                    No reports yet. Click &ldquo;Generate
-                                    Report&rdquo; to create one.
+                                    {hasFilters ? (
+                                        'No reports match your filters.'
+                                    ) : (
+                                        <>
+                                            No reports yet. Click
+                                            &ldquo;Generate Report&rdquo; to
+                                            create one.
+                                        </>
+                                    )}
                                 </td>
                             </tr>
                         ) : (
@@ -419,23 +510,141 @@ export default function Index({ reports, properties }: PageProps) {
                     </Dialog>
                 </div>
 
+                <div className="flex flex-wrap items-end gap-3">
+                    <div className="space-y-1">
+                        <Label htmlFor="governance-search">
+                            Search reports
+                        </Label>
+                        <Input
+                            id="governance-search"
+                            ref={searchRef}
+                            type="search"
+                            className="w-56 max-w-full"
+                            placeholder="Search reports…"
+                            value={reportSearch}
+                            onChange={(event) =>
+                                setReportSearch(event.target.value)
+                            }
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="governance-property">Property</Label>
+                        <Select
+                            value={propertyFilter}
+                            onValueChange={setPropertyFilter}
+                        >
+                            <SelectTrigger
+                                id="governance-property"
+                                aria-label="Filter reports by property"
+                                className="w-48 max-w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">
+                                    All properties
+                                </SelectItem>
+                                {properties.map((property) => (
+                                    <SelectItem
+                                        key={property.id}
+                                        value={String(property.id)}
+                                    >
+                                        {property.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="governance-scope">Scope</Label>
+                        <Select
+                            value={scopeFilter}
+                            onValueChange={setScopeFilter}
+                        >
+                            <SelectTrigger
+                                id="governance-scope"
+                                aria-label="Filter reports by scope"
+                                className="w-40 max-w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All scopes</SelectItem>
+                                <SelectItem value="agency">
+                                    Agency-wide
+                                </SelectItem>
+                                <SelectItem value="property">
+                                    Property
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="governance-status">Status</Label>
+                        <Select
+                            value={statusFilter}
+                            onValueChange={setStatusFilter}
+                        >
+                            <SelectTrigger
+                                id="governance-status"
+                                aria-label="Filter reports by status"
+                                className="w-40 max-w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">
+                                    All statuses
+                                </SelectItem>
+                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="processing">
+                                    Processing
+                                </SelectItem>
+                                <SelectItem value="completed">
+                                    Completed
+                                </SelectItem>
+                                <SelectItem value="failed">Failed</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    {hasFilters && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                setReportSearch('');
+                                setPropertyFilter('all');
+                                setScopeFilter('all');
+                                setStatusFilter('all');
+                                searchRef.current?.focus();
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    )}
+                </div>
+                <p role="status" className="text-sm text-muted-foreground">
+                    {filterAnnouncement}
+                </p>
+
                 {/* Agency reports */}
 
                 <section>
                     <h2 className="mb-4 text-sm">Agency-Wide Reports</h2>
-                    <ReportTable
-                        rows={agencyReports}
-                        caption="Agency-wide governance reports"
-                    />
+                    {renderReportTable(
+                        agencyReports,
+                        'Agency-wide governance reports',
+                    )}
                 </section>
 
                 {/* Property reports */}
                 <section>
                     <h2 className="mb-4 text-sm">Property Reports</h2>
-                    <ReportTable
-                        rows={propertyReports}
-                        caption="Property governance reports"
-                    />
+                    {renderReportTable(
+                        propertyReports,
+                        'Property governance reports',
+                    )}
                 </section>
             </div>
         </AppLayout>

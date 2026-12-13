@@ -116,8 +116,11 @@ test('risk advisory property workspace filters and switches the selected propert
                 import Index from './resources/js/pages/risk-advisory/index';
                 createRoot(document.getElementById('root')).render(
                     <Index properties={[
-                        {id: 1, name: 'Alpha Property', base_url: 'https://alpha.example', latestAdvisory: null},
+                        {id: 1, name: 'Alpha Property', base_url: 'https://alpha.example', latestAdvisory: {id: 101, status: 'pending', total_recommendations: 0, issues_analyzed: 0, generated_at: null, error_message: null}},
                         {id: 2, name: 'Beta Property', base_url: 'https://beta.example', latestAdvisory: null},
+                        {id: 3, name: 'Gamma Property', base_url: 'https://gamma.example', latestAdvisory: {id: 301, status: 'processing', total_recommendations: 0, issues_analyzed: 0, generated_at: null, error_message: null}},
+                        {id: 4, name: 'Delta Property', base_url: 'https://delta.example', latestAdvisory: {id: 401, status: 'completed', total_recommendations: 0, issues_analyzed: 0, generated_at: null, error_message: null}},
+                        {id: 5, name: 'Epsilon Property', base_url: 'https://epsilon.example', latestAdvisory: {id: 501, status: 'failed', total_recommendations: 0, issues_analyzed: 0, generated_at: null, error_message: null}},
                     ]} />
                 );
             `,
@@ -157,14 +160,21 @@ test('risk advisory property workspace filters and switches the selected propert
                                 `,
                                 '@/components/RiskPriorityPanel': `
                                     import React from 'react';
-                                    export function RiskPriorityPanel({ propertyId }) {
+                                    export function RiskPriorityPanel({ propertyId, onPrioritiesChange }) {
+                                        React.useEffect(() => {
+                                            if (propertyId === 2) {
+                                                window.priorityUpdateCount = (window.priorityUpdateCount || 0) + 1;
+                                                onPrioritiesChange([{ title: 'Property 2 only priority' }]);
+                                            }
+                                        }, [onPrioritiesChange, propertyId]);
                                         return <div><h3>Risk Priorities</h3><p>Advisory for property {propertyId}</p></div>;
                                     }
                                 `,
                                 '@/components/charts/PriorityRiskMap': `
                                     import React from 'react';
-                                    export function PriorityRiskMap({ siteId }) {
-                                        return <p>Map for property {siteId}</p>;
+                                    export function PriorityRiskMap({ siteId, priorityItems }) {
+                                        const priorities = priorityItems.map((item) => item.title).join(', ');
+                                        return <p>Map for property {siteId}{priorities ? ': ' + priorities : ''}</p>;
                                     }
                                 `,
                                 '@/layouts/app-layout': `
@@ -208,13 +218,16 @@ test('risk advisory property workspace filters and switches the selected propert
         const propertySearch = page.getByRole('searchbox', {
             name: 'Find a property',
         });
+        const statusFilter = page.getByLabel('Filter by advisory status');
         await page.getByRole('heading', { name: 'Alpha Property' }).waitFor();
         await page.getByText('Advisory for property 1').waitFor();
 
         await propertySearch.fill('beta.example');
         await page
             .getByRole('status')
-            .filter({ hasText: '1 property found.' })
+            .filter({
+                hasText: '1 property found for search “beta.example”. Showing Beta Property.',
+            })
             .waitFor();
         await page.getByRole('button', { name: /Beta Property/ }).waitFor();
         assert.equal(
@@ -223,16 +236,34 @@ test('risk advisory property workspace filters and switches the selected propert
         );
         await page.getByRole('heading', { name: 'Beta Property' }).waitFor();
         await page.getByText('Advisory for property 2').waitFor();
+        const priorityUpdateCount = await page.evaluate(() => window.priorityUpdateCount);
+        assert.ok(priorityUpdateCount > 0);
+        await page.waitForTimeout(100);
+        assert.equal(await page.evaluate(() => window.priorityUpdateCount), priorityUpdateCount);
 
+        await propertySearch.fill('');
+        await page.getByRole('status').filter({
+            hasText: 'Search cleared. 5 properties found. Showing Alpha Property.',
+        }).waitFor();
+        await page.getByRole('heading', { name: 'Alpha Property' }).waitFor();
+        await propertySearch.fill('beta.example');
+        await page.getByRole('button', { name: /Beta Property/ }).waitFor();
+
+        await statusFilter.selectOption('failed');
         await propertySearch.fill('does-not-exist');
-        await page.getByText('No properties match your search.').waitFor();
+        await page.getByText('No properties match the current filters.').waitFor();
         assert.equal(
-            await page.getByText('No properties match your search.').count(),
+            await page.getByText('No properties match the current filters.').count(),
             1,
         );
-        await page
-            .getByRole('button', { name: 'Clear property search' })
-            .click();
+        await page.getByRole('button', { name: 'Clear all filters' }).waitFor();
+        await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+        assert.equal(await propertySearch.inputValue(), '');
+        assert.equal(await statusFilter.inputValue(), 'all');
+        assert.equal(await propertySearch.evaluate((element) => document.activeElement === element), true);
+        await page.getByRole('status').filter({
+            hasText: 'Filters cleared. 5 properties found. Showing Alpha Property.',
+        }).waitFor();
 
         const betaPropertyButton = page.getByRole('button', {
             name: /Beta Property/,
@@ -245,9 +276,55 @@ test('risk advisory property workspace filters and switches the selected propert
         );
 
         await page.getByRole('tab', { name: 'Page risk map' }).click();
-        await page.getByText('Map for property 2').waitFor();
+        await page.getByText('Map for property 2: Property 2 only priority').waitFor();
+        await betaPropertyButton.click();
+        await page.getByText('Map for property 2: Property 2 only priority').waitFor();
         await page.getByRole('tab', { name: 'Risk priorities' }).click();
         await page.getByText('Advisory for property 2').waitFor();
+
+        for (const [status, propertyName] of [
+            ['pending', 'Alpha Property'],
+            ['processing', 'Gamma Property'],
+            ['completed', 'Delta Property'],
+            ['failed', 'Epsilon Property'],
+            ['not-generated', 'Beta Property'],
+        ]) {
+            const label = status === 'not-generated' ? 'Not generated' : status[0].toUpperCase() + status.slice(1);
+            await statusFilter.selectOption(status);
+            await page.getByRole('button', { name: new RegExp(propertyName) }).waitFor();
+            assert.equal(await page.getByRole('button', { name: /Property/ }).count(), 1);
+            await page.getByRole('status').filter({
+                hasText: `1 property found for advisory status ${label}. Showing ${propertyName}.`,
+            }).waitFor();
+            if (status === 'pending') {
+                await page.getByRole('tab', { name: 'Page risk map' }).click();
+                const selectedMap = page.getByText('Map for property 1');
+                await selectedMap.waitFor();
+                assert.equal(await selectedMap.textContent(), 'Map for property 1');
+                await page.getByRole('tab', { name: 'Risk priorities' }).click();
+            }
+        }
+
+        await statusFilter.selectOption('all');
+        await page.getByRole('status').filter({
+            hasText: 'Advisory status filter cleared. 5 properties found. Showing Beta Property.',
+        }).waitFor();
+        await statusFilter.selectOption('not-generated');
+        await propertySearch.fill('beta.example');
+        await page.getByRole('button', { name: /Beta Property/ }).waitFor();
+        await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+        assert.equal(await propertySearch.inputValue(), '');
+        assert.equal(await statusFilter.inputValue(), 'all');
+        await page.getByRole('heading', { name: 'Beta Property' }).waitFor();
+        await page.getByRole('tab', { name: 'Page risk map' }).click();
+        await page.getByText('Map for property 2: Property 2 only priority').waitFor();
+        await page.getByRole('tab', { name: 'Risk priorities' }).click();
+
+        await page.getByRole('heading', { name: 'Beta Property' }).waitFor();
+
+        await page.setViewportSize({ width: 320, height: 700 });
+        const statusBounds = await statusFilter.boundingBox();
+        assert.ok(statusBounds.x + statusBounds.width <= 320);
         assert.deepEqual(errors, []);
     } finally {
         if (browser) await browser.close();

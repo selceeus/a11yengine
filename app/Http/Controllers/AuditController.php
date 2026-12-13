@@ -28,12 +28,24 @@ class AuditController extends Controller
 
     public function __construct(private readonly CompareAuditTrends $trends) {}
 
-    public function index(): InertiaResponse
+    public function index(Request $request): InertiaResponse
     {
         $this->authorize('viewAny', Audit::class);
 
+        $propertyId = $request->query('property_id');
+        $search = $request->query('search');
+        $status = $request->query('status');
+        $filters = [
+            'property_id' => is_string($propertyId) && ctype_digit($propertyId) ? $propertyId : '',
+            'search' => is_string($search) ? trim($search) : '',
+            'status' => is_string($status) && AuditStatus::tryFrom($status) ? $status : '',
+        ];
+
         $audits = Audit::query()
             ->with('property:id,name')
+            ->when($filters['property_id'] !== '', fn ($query) => $query->where('property_id', $filters['property_id']))
+            ->when($filters['search'] !== '', fn ($query) => $query->whereLike('title', '%'.$filters['search'].'%'))
+            ->when($filters['status'] !== '', fn ($query) => $query->where('status', $filters['status']))
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -46,6 +58,7 @@ class AuditController extends Controller
         return Inertia::render('audits/index', [
             'audits' => $audits,
             'properties' => $properties,
+            'filters' => $filters,
         ]);
     }
 

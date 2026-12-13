@@ -13,6 +13,7 @@ use App\Models\ConformanceReport;
 use App\Models\ConformanceReportCriterion;
 use App\Models\Property;
 use App\Services\ShareLinkService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,12 +28,31 @@ class ConformanceReportController extends Controller
     use AuthorizesRequests;
     use Exportable;
 
-    public function index(): InertiaResponse
+    public function index(Request $request): InertiaResponse
     {
         $this->authorize('viewAny', ConformanceReport::class);
 
+        $search = $request->query('search');
+        $propertyId = $request->query('property_id');
+        $status = $request->query('status');
+        $filters = [
+            'search' => is_string($search) ? trim($search) : '',
+            'property_id' => is_string($propertyId) && ctype_digit($propertyId) ? $propertyId : '',
+            'status' => is_string($status) && ConformanceReportStatus::tryFrom($status) ? $status : '',
+        ];
+
         $reports = ConformanceReport::query()
             ->with('property:id,name,base_url')
+            ->when($filters['search'] !== '', function (Builder $query) use ($filters): void {
+                $query->where(function (Builder $query) use ($filters): void {
+                    $search = '%'.$filters['search'].'%';
+                    $query->whereLike('product_name', $search)
+                        ->orWhereLike('product_version', $search)
+                        ->orWhereHas('property', fn (Builder $query) => $query->whereLike('name', $search));
+                });
+            })
+            ->when($filters['property_id'] !== '', fn (Builder $query) => $query->where('property_id', $filters['property_id']))
+            ->when($filters['status'] !== '', fn (Builder $query) => $query->where('status', $filters['status']))
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -45,6 +65,7 @@ class ConformanceReportController extends Controller
         return Inertia::render('conformance-reports/index', [
             'reports' => $reports,
             'properties' => $properties,
+            'filters' => $filters,
             'today' => today()->toDateString(),
         ]);
     }

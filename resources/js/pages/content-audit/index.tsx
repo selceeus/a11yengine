@@ -31,6 +31,14 @@ type PageProps = {
     properties: PropertyRow[];
 };
 
+type PropertyStatusFilter =
+    | 'all'
+    | 'pending'
+    | 'processing'
+    | 'completed'
+    | 'failed'
+    | 'not-generated';
+
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Content Audit', href: '/content-audit' },
 ];
@@ -51,8 +59,26 @@ function statusVariant(
     }
 }
 
+function restoredResultsAnnouncement(
+    prefix: string,
+    properties: PropertyRow[],
+    selectedId: number | null,
+): string {
+    const restoredProperty =
+        properties.find((property) => property.id === selectedId) ??
+        properties[0] ??
+        null;
+    const count = properties.length;
+
+    return `${prefix} ${count} ${count === 1 ? 'property' : 'properties'} found.${
+        restoredProperty ? ` Showing ${restoredProperty.name}.` : ''
+    }`;
+}
+
 export default function Index({ properties }: PageProps) {
     const [searchTerm, setSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] =
+        useState<PropertyStatusFilter>('all');
     const [selectedId, setSelectedId] = useState<number | null>(
         properties[0]?.id ?? null,
     );
@@ -66,14 +92,19 @@ export default function Index({ properties }: PageProps) {
     const filteredProperties = useMemo(() => {
         const query = searchTerm.trim().toLocaleLowerCase();
 
-        return query
-            ? properties.filter(
-                  (property) =>
-                      property.name.toLocaleLowerCase().includes(query) ||
-                      property.base_url.toLocaleLowerCase().includes(query),
-              )
-            : properties;
-    }, [properties, searchTerm]);
+        return properties.filter((property) => {
+            const matchesSearch =
+                !query ||
+                property.name.toLocaleLowerCase().includes(query) ||
+                property.base_url.toLocaleLowerCase().includes(query);
+            const audit = auditOverrides[property.id] ?? property.latestAudit;
+            const propertyStatus = audit?.status ?? 'not-generated';
+            const matchesStatus =
+                statusFilter === 'all' || propertyStatus === statusFilter;
+
+            return matchesSearch && matchesStatus;
+        });
+    }, [auditOverrides, properties, searchTerm, statusFilter]);
 
     const selectedProperty =
         filteredProperties.find((property) => property.id === selectedId) ??
@@ -84,11 +115,30 @@ export default function Index({ properties }: PageProps) {
         : null;
 
     useEffect(() => {
-        if (searchTerm.trim()) {
+        if (searchTerm.trim() || statusFilter !== 'all') {
             const timeout = window.setTimeout(() => {
                 const count = filteredProperties.length;
+                const searchFilter = searchTerm.trim()
+                    ? `search “${searchTerm.trim()}”`
+                    : null;
+                const statusLabel =
+                    statusFilter === 'not-generated'
+                        ? 'Not generated'
+                        : statusFilter.charAt(0).toUpperCase() +
+                          statusFilter.slice(1);
+                const statusFilterLabel =
+                    statusFilter === 'all'
+                        ? null
+                        : `audit status ${statusLabel}`;
+                const activeFilters = [searchFilter, statusFilterLabel].filter(
+                    Boolean,
+                );
                 setSearchAnnouncement(
-                    `${count} ${count === 1 ? 'property' : 'properties'} found.${
+                    `${count} ${count === 1 ? 'property' : 'properties'} found${
+                        activeFilters.length
+                            ? ` for ${activeFilters.join(' and ')}`
+                            : ''
+                    }.${
                         selectedProperty
                             ? ` Showing ${selectedProperty.name}.`
                             : ''
@@ -98,7 +148,7 @@ export default function Index({ properties }: PageProps) {
 
             return () => window.clearTimeout(timeout);
         }
-    }, [filteredProperties.length, searchTerm, selectedProperty]);
+    }, [filteredProperties.length, searchTerm, selectedProperty, statusFilter]);
 
     const handleReportChange = useCallback(
         (propertyId: number, report: ContentAuditSummary) => {
@@ -112,23 +162,31 @@ export default function Index({ properties }: PageProps) {
 
     function handleSearchChange(value: string) {
         setSearchTerm(value);
-        setSearchAnnouncement('');
-        setSelectionAnnouncement('');
-
-        if (!value) {
-            const restoredProperty =
-                properties.find((property) => property.id === selectedId) ??
-                properties[0];
-            setSelectionAnnouncement(
-                restoredProperty
-                    ? `Showing ${restoredProperty.name}.`
-                    : 'No property selected.',
+        if (!value.trim() && searchTerm.trim() && statusFilter === 'all') {
+            setSearchAnnouncement(
+                restoredResultsAnnouncement(
+                    'Search cleared.',
+                    properties,
+                    selectedId,
+                ),
             );
+        } else {
+            setSearchAnnouncement('');
         }
+        setSelectionAnnouncement('');
     }
 
-    function clearSearch() {
+    function clearFilters() {
         handleSearchChange('');
+        setStatusFilter('all');
+        setSelectionAnnouncement('');
+        setSearchAnnouncement(
+            restoredResultsAnnouncement(
+                'Filters cleared.',
+                properties,
+                selectedId,
+            ),
+        );
         searchRef.current?.focus();
     }
 
@@ -189,8 +247,47 @@ export default function Index({ properties }: PageProps) {
                             </p>
                         </div>
 
-                        {searchTerm && filteredProperties.length > 0 && (
-                            <div className="mb-3 flex items-center justify-between gap-2">
+                        <div className="mb-4 space-y-1.5">
+                            <label
+                                htmlFor="property-status-filter"
+                                className="text-sm font-medium"
+                            >
+                                Filter by audit status
+                            </label>
+                            <select
+                                id="property-status-filter"
+                                value={statusFilter}
+                                onChange={(event) => {
+                                    const nextStatus = event.target
+                                        .value as PropertyStatusFilter;
+                                    setStatusFilter(nextStatus);
+                                    setSearchAnnouncement(
+                                        nextStatus === 'all' &&
+                                            !searchTerm.trim()
+                                            ? restoredResultsAnnouncement(
+                                                  'Audit status filter cleared.',
+                                                  properties,
+                                                  selectedId,
+                                              )
+                                            : '',
+                                    );
+                                    setSelectionAnnouncement('');
+                                }}
+                                className="min-h-11 w-full min-w-0 rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                                <option value="all">All statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="processing">Processing</option>
+                                <option value="completed">Completed</option>
+                                <option value="failed">Failed</option>
+                                <option value="not-generated">
+                                    Not generated
+                                </option>
+                            </select>
+                        </div>
+
+                        {(searchTerm.trim() || statusFilter !== 'all') && (
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-xs text-muted-foreground">
                                     {filteredProperties.length} of{' '}
                                     {properties.length} properties
@@ -199,15 +296,16 @@ export default function Index({ properties }: PageProps) {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    onClick={clearSearch}
+                                    className="min-h-11"
+                                    onClick={clearFilters}
                                 >
-                                    Clear search
+                                    Clear filters
                                 </Button>
                             </div>
                         )}
 
                         <p role="status" className="sr-only">
-                            {searchTerm ? searchAnnouncement : ''}
+                            {searchAnnouncement}
                         </p>
                         <p role="status" className="sr-only">
                             {selectionAnnouncement}
@@ -219,7 +317,9 @@ export default function Index({ properties }: PageProps) {
                             </p>
                         ) : filteredProperties.length === 0 ? (
                             <p className="py-4 text-sm text-muted-foreground">
-                                No properties match your search.
+                                No properties match the current filters. Adjust
+                                your search or status filter, or clear all
+                                filters.
                             </p>
                         ) : (
                             <ul className="space-y-2">
@@ -392,7 +492,7 @@ export default function Index({ properties }: PageProps) {
                                 <p className="mt-2 max-w-md text-sm text-muted-foreground">
                                     {properties.length === 0
                                         ? 'Create a property to review its content accessibility.'
-                                        : 'Try a different name or website address, or clear the current search.'}
+                                        : 'Adjust your search or audit status filter, or clear all filters.'}
                                 </p>
                                 {properties.length === 0 ? (
                                     <Button asChild className="mt-4">
@@ -409,9 +509,9 @@ export default function Index({ properties }: PageProps) {
                                         type="button"
                                         variant="outline"
                                         className="mt-4"
-                                        onClick={clearSearch}
+                                        onClick={clearFilters}
                                     >
-                                        Clear property search
+                                        Clear all filters
                                     </Button>
                                 )}
                             </div>

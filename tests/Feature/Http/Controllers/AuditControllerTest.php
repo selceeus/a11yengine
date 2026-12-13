@@ -57,6 +57,85 @@ it('does not expose audits from another agency on the index', function (): void 
         ->assertInertia(fn ($page) => $page->has('audits.data', 1));
 });
 
+it('filters audits before pagination and preserves combined filters in page links', function (): void {
+    $otherProperty = Property::factory()->for($this->agency)->for($this->organization)->create();
+    Audit::factory()->for($this->agency)->for($this->organization)->for($this->property)
+        ->count(21)->create(['title' => 'Quarterly review', 'status' => AuditStatus::Completed]);
+    Audit::factory()->for($this->agency)->for($this->organization)->for($this->property)
+        ->create(['title' => 'Quarterly review', 'status' => AuditStatus::Pending]);
+    Audit::factory()->for($this->agency)->for($this->organization)->for($this->property)
+        ->create(['title' => 'Annual review', 'status' => AuditStatus::Completed]);
+    Audit::factory()->for($this->agency)->for($this->organization)->for($otherProperty)
+        ->create(['title' => 'Quarterly review', 'status' => AuditStatus::Completed]);
+    Audit::factory()->create(['title' => 'Quarterly review', 'status' => AuditStatus::Completed]);
+
+    $filters = ['property_id' => (string) $this->property->id, 'search' => 'quarterly', 'status' => 'completed'];
+
+    $this->get(route('audits.index', $filters))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('filters', $filters)
+            ->where('audits.total', 21)
+            ->has('audits.data', 20)
+            ->where('audits.last_page', 2)
+            ->where('audits.next_page_url', fn (string $url) => str_contains($url, 'property_id='.$this->property->id)
+                && str_contains($url, 'search=quarterly')
+                && str_contains($url, 'status=completed'))
+        );
+
+    $this->get(route('audits.index', [...$filters, 'page' => 2]))
+        ->assertInertia(fn ($page) => $page
+            ->has('audits.data', 1)
+            ->where('audits.data.0.property.id', $this->property->id)
+            ->where('audits.data.0.status', 'completed')
+            ->where('audits.prev_page_url', fn (string $url) => str_contains($url, 'search=quarterly')
+                && str_contains($url, 'status=completed')
+                && str_contains($url, 'property_id='.$this->property->id))
+        );
+});
+
+it('filters each audit column and keeps properties tenant scoped', function (): void {
+    $otherProperty = Property::factory()->for($this->agency)->for($this->organization)->create();
+    $foreignProperty = Property::factory()->create();
+    Audit::factory()->for($this->agency)->for($this->organization)->for($this->property)
+        ->create(['title' => 'Report 0', 'status' => AuditStatus::Processing]);
+    Audit::factory()->for($this->agency)->for($this->organization)->for($otherProperty)
+        ->create(['title' => 'Another report', 'status' => AuditStatus::Failed]);
+    Audit::factory()->create([
+        'agency_id' => $foreignProperty->agency_id,
+        'organization_id' => $foreignProperty->organization_id,
+        'property_id' => $foreignProperty->id,
+        'title' => 'Report 0',
+        'status' => AuditStatus::Processing,
+    ]);
+
+    foreach ([
+        ['property_id' => $this->property->id],
+        ['search' => '0'],
+        ['status' => 'processing'],
+    ] as $filter) {
+        $this->get(route('audits.index', $filter))
+            ->assertInertia(fn ($page) => $page
+                ->where('audits.total', 1)
+                ->where('audits.data.0.title', 'Report 0')
+                ->has('properties', 2));
+    }
+
+    $this->get(route('audits.index', ['property_id' => $foreignProperty->id]))
+        ->assertInertia(fn ($page) => $page->where('audits.total', 0)->has('properties', 2));
+
+    $this->get(route('audits.index', ['search' => 'no matching title']))
+        ->assertInertia(fn ($page) => $page
+            ->where('filters.search', 'no matching title')
+            ->where('audits.total', 0)
+            ->has('audits.data', 0));
+
+    $this->get(route('audits.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('filters', ['property_id' => '', 'search' => '', 'status' => ''])
+            ->where('audits.total', 2));
+});
+
 it('redirects unauthenticated users from the index', function (): void {
     $this->post('/logout');
 

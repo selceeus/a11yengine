@@ -1,12 +1,19 @@
-import { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { Layers } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import GenerateIssueClustersController from '@/actions/App/Http/Controllers/Api/GenerateIssueClustersController';
-import PropertyIssueClustersController from '@/actions/App/Http/Controllers/Api/PropertyIssueClustersController';
-import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import * as IssueClusterController from '@/actions/App/Http/Controllers/IssueClusterController';
+import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
@@ -57,6 +64,47 @@ function getCsrfToken(): string {
 
 export default function Index({ properties }: { properties: PropertyRow[] }) {
     const [generating, setGenerating] = useState<Record<number, boolean>>({});
+    const [search, setSearch] = useState('');
+    const [status, setStatus] = useState('all');
+    const [announcement, setAnnouncement] = useState('');
+    const searchRef = useRef<HTMLInputElement>(null);
+    const firstFilterRender = useRef(true);
+    const filteredProperties = useMemo(() => {
+        const query = search.trim().toLocaleLowerCase();
+
+        return properties.filter(
+            (property) =>
+                (status === 'all' ||
+                    (property.latestCluster?.status ?? 'not-generated') ===
+                        status) &&
+                (!query ||
+                    property.name.toLocaleLowerCase().includes(query) ||
+                    property.base_url.toLocaleLowerCase().includes(query)),
+        );
+    }, [properties, search, status]);
+    const hasFilters = Boolean(search) || status !== 'all';
+
+    useEffect(() => {
+        if (firstFilterRender.current) {
+            firstFilterRender.current = false;
+            return;
+        }
+
+        const timeout = window.setTimeout(() => {
+            const details = [
+                search.trim() && `search: ${search.trim()}`,
+                status !== 'all' &&
+                    `status: ${status === 'not-generated' ? 'not generated' : status}`,
+            ]
+                .filter(Boolean)
+                .join(', ');
+            setAnnouncement(
+                `${filteredProperties.length} ${filteredProperties.length === 1 ? 'property' : 'properties'} found. ${details ? `Filters: ${details}.` : 'All filters cleared.'}`,
+            );
+        }, 500);
+
+        return () => window.clearTimeout(timeout);
+    }, [filteredProperties.length, search, status]);
 
     async function handleGenerate(property: PropertyRow) {
         setGenerating((prev) => ({ ...prev, [property.id]: true }));
@@ -92,8 +140,86 @@ export default function Index({ properties }: { properties: PropertyRow[] }) {
                     </p>
                 </div>
 
-                <div className="rounded border">
+                <div className="flex flex-wrap items-end gap-3">
+                    <div className="space-y-1">
+                        <label
+                            htmlFor="clusters-property-search"
+                            className="block text-sm"
+                        >
+                            Search properties
+                        </label>
+                        <Input
+                            id="clusters-property-search"
+                            ref={searchRef}
+                            type="search"
+                            aria-label="Search properties"
+                            placeholder="Search properties…"
+                            className="w-56 max-w-full"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <label
+                            htmlFor="clusters-property-status"
+                            className="block text-sm"
+                        >
+                            Cluster status
+                        </label>
+                        <Select value={status} onValueChange={setStatus}>
+                            <SelectTrigger
+                                id="clusters-property-status"
+                                aria-label="Filter by cluster status"
+                                className="w-44 max-w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">
+                                    All statuses
+                                </SelectItem>
+                                <SelectItem value="not-generated">
+                                    Not generated
+                                </SelectItem>
+                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="processing">
+                                    Processing
+                                </SelectItem>
+                                <SelectItem value="completed">
+                                    Completed
+                                </SelectItem>
+                                <SelectItem value="failed">Failed</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    {hasFilters && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                setSearch('');
+                                setStatus('all');
+                                searchRef.current?.focus();
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    )}
+                </div>
+                <p role="status" className="text-sm text-muted-foreground">
+                    {announcement}
+                </p>
+                <div
+                    role="region"
+                    aria-label="Issue clusters by property"
+                    tabIndex={0}
+                    className="overflow-x-auto rounded border"
+                >
                     <table className="data-table w-full text-sm">
+                        <caption className="sr-only">
+                            Issue clusters by property
+                        </caption>
                         <thead className="border-b bg-muted/50">
                             <tr className="text-xs text-muted-foreground">
                                 <th className="px-4 py-3 text-left font-medium">
@@ -124,8 +250,17 @@ export default function Index({ properties }: { properties: PropertyRow[] }) {
                                         No properties found.
                                     </td>
                                 </tr>
+                            ) : filteredProperties.length === 0 ? (
+                                <tr>
+                                    <td
+                                        colSpan={6}
+                                        className="px-4 py-10 text-center text-sm text-muted-foreground"
+                                    >
+                                        No properties match your filters.
+                                    </td>
+                                </tr>
                             ) : (
-                                properties.map((property) => {
+                                filteredProperties.map((property) => {
                                     const cluster = property.latestCluster;
                                     const isInProgress =
                                         cluster?.status === 'pending' ||

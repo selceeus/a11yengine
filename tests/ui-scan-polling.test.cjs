@@ -52,10 +52,15 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                     return <ScanShow {...props} />;
                 }
                 const scans = ['pending', 'running', 'completed', 'failed'].map((status, index) => ({...initial.scan, id: index + 10, status, canDelete: false}));
+                function IndexPage() {
+                    const [currentScans, setCurrentScans] = useState(scans);
+                    window.updateIndexScans = (limit) => setCurrentScans(scans.slice(0, limit));
+                    return <ScanIndex properties={[property]} scans={currentScans} />;
+                }
                 function App({name, status}) {
                     window.currentPage = name;
                     if (name === 'details') return <Details status={status} />;
-                    if (name === 'index') return <ScanIndex properties={[property]} scans={scans} />;
+                    if (name === 'index') return <IndexPage />;
                     if (name === 'property') return <PropertyShow property={property} recentScans={scans}
                         lighthouseAverages={null} severityBreakdown={severities} topRules={{}} scheduledScan={null}
                         latestExperienceScore={null} experienceScoreDelta={null} />;
@@ -303,6 +308,31 @@ test('scan polling, submission, focus and access review actions', async (t) => {
             );
         });
 
+        await t.test('filters scans by property and status while retaining polling', async () => {
+            await page.evaluate(() => window.mount('index'));
+            await page.getByRole('heading', { name: 'Scans', exact: true }).waitFor();
+            await page.evaluate(() => window.updateIndexScans(3));
+            await page.waitForTimeout(650);
+            assert.equal(await page.locator('p[role="status"]').textContent(), '');
+            await page.evaluate(() => window.updateIndexScans(4));
+            await page.getByRole('combobox', { name: 'Filter scans by status' }).click();
+            await page.getByRole('option', { name: 'Completed', exact: true }).click();
+            await page.getByRole('combobox', { name: 'Filter scans by property' }).click();
+            await page.getByRole('option', { name: 'Example', exact: true }).click();
+            await page.getByRole('status').filter({ hasText: '1 scan found.' }).waitFor();
+            assert.equal(await page.getByRole('row').filter({ hasText: 'completed' }).count(), 1);
+            assert.equal(await page.getByRole('row').filter({ hasText: 'running' }).count(), 0);
+
+            const search = page.getByRole('searchbox', { name: 'Search properties' });
+            await search.fill('no matching property');
+            await page.getByText('No scans match your filters.').waitFor();
+            await page.getByRole('button', { name: 'Clear filters' }).click();
+            assert.equal(await search.evaluate((element) => element === document.activeElement), true);
+            await page.getByRole('status').filter({ hasText: 'All filters cleared.' }).waitFor();
+            assert.equal(await page.getByRole('row').filter({ hasText: 'running' }).count(), 1);
+            assert.ok((await page.evaluate(() => window.pollEvents)).includes('index:start'));
+        });
+
         await t.test(
             'scan form transforms payload for each scan mode',
             async () => {
@@ -310,7 +340,7 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                     window.calls = [];
                     window.mount('index');
                 });
-                await page.getByRole('combobox', { name: 'Property' }).click();
+                await page.getByRole('combobox', { name: 'Property', exact: true }).click();
                 await page.getByRole('option', { name: 'Example' }).click();
                 await page.getByRole('button', { name: 'Start scan' }).click();
                 await page.getByLabel('Single page').check();
