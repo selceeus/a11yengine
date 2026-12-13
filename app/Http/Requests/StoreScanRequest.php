@@ -21,6 +21,7 @@ class StoreScanRequest extends FormRequest
             'journey_fingerprint' => ['sometimes', 'nullable', 'string', 'size:64'],
             'scan_config' => ['sometimes', 'nullable', 'array'],
             'scan_config.max_pages' => ['sometimes', 'integer', 'min:1', 'max:500'],
+            'scan_config.discover_sitemap' => ['sometimes', 'boolean'],
             'scan_config.include_patterns' => ['sometimes', 'array'],
             'scan_config.include_patterns.*' => ['string', 'max:500'],
             'scan_config.exclude_patterns' => ['sometimes', 'array'],

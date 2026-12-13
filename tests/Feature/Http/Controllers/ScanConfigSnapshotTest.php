@@ -33,6 +33,7 @@ it('snapshots the default scan config onto the scan when none is provided', func
 
     expect($scan->scan_config)->toBe([
         'max_pages' => 50,
+        'discover_sitemap' => true,
         'max_depth' => 5,
         'include_patterns' => [],
         'exclude_patterns' => [],
@@ -53,7 +54,8 @@ it('uses the request scan_config when provided', function (): void {
     $this->post(route('scans.store'), [
         'property_id' => $this->property->id,
         'scan_config' => [
-            'max_pages' => 25,
+            'max_pages' => '25',
+            'discover_sitemap' => false,
             'wcag_version' => 'wcag22',
         ],
     ]);
@@ -61,6 +63,7 @@ it('uses the request scan_config when provided', function (): void {
     $scan = Scan::query()->first();
 
     expect($scan->scan_config['max_pages'])->toBe(25)
+        ->and($scan->scan_config['discover_sitemap'])->toBeFalse()
         ->and($scan->scan_config['wcag_version'])->toBe('wcag22');
 });
 
@@ -72,6 +75,7 @@ it('inherits the property scan_config defaults when no request override is given
         'include_patterns' => ['/blog'],
         'exclude_patterns' => [],
         'wcag_version' => 'wcag21',
+        'discover_sitemap' => false,
     ]]);
 
     $this->post(route('scans.store'), ['property_id' => $this->property->id]);
@@ -79,7 +83,8 @@ it('inherits the property scan_config defaults when no request override is given
     $scan = Scan::query()->first();
 
     expect($scan->scan_config['max_pages'])->toBe(100)
-        ->and($scan->scan_config['include_patterns'])->toBe(['/blog']);
+        ->and($scan->scan_config['include_patterns'])->toBe(['/blog'])
+        ->and($scan->scan_config['discover_sitemap'])->toBeFalse();
 });
 
 it('merges request override on top of property defaults', function (): void {
@@ -147,6 +152,15 @@ it('rejects a max_pages value exceeding 500', function (): void {
         'property_id' => $this->property->id,
         'scan_config' => ['max_pages' => 501],
     ])->assertSessionHasErrors('scan_config.max_pages');
+
+    Queue::assertNothingPushed();
+});
+
+it('rejects a non-boolean sitemap discovery value', function (): void {
+    $this->post(route('scans.store'), [
+        'property_id' => $this->property->id,
+        'scan_config' => ['discover_sitemap' => 'sometimes'],
+    ])->assertSessionHasErrors('scan_config.discover_sitemap');
 
     Queue::assertNothingPushed();
 });

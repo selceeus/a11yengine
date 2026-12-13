@@ -3,6 +3,10 @@
 const http = require('http');
 const https = require('https');
 
+const MAX_SITEMAP_DOCUMENTS = 20;
+const MAX_SITEMAP_BYTES = 50 * 1024 * 1024;
+const SITEMAP_DISCOVERY_TIMEOUT_MS = 15000;
+
 /**
  * Fetch the robots.txt for a base URL. Returns the raw text or an empty
  * string if the file is missing / unreachable.
@@ -37,6 +41,222 @@ function fetchRobotsTxt(baseUrl) {
             resolve('');
         }
     });
+}
+
+function sitemapDocumentUrl(baseUrl, rawUrl) {
+    try {
+        const url = new URL(rawUrl, baseUrl);
+        const base = new URL(baseUrl);
+
+        if (
+            !['http:', 'https:'].includes(url.protocol) ||
+            url.origin !== base.origin ||
+            url.username ||
+            url.password
+        ) {
+            return null;
+        }
+
+        url.hash = '';
+        return normaliseUrl(url.toString());
+    } catch {
+        return null;
+    }
+}
+
+function sitemapPageUrl(baseUrl, sitemapUrl, rawUrl) {
+    try {
+        const url = new URL(rawUrl, sitemapUrl);
+
+        if (
+            !['http:', 'https:'].includes(url.protocol) ||
+            !isSameDomain(baseUrl, url.toString()) ||
+            url.username ||
+            url.password ||
+            /\.pdf$/i.test(url.pathname)
+        ) {
+            return null;
+        }
+
+        url.hash = '';
+        return normaliseUrl(url.toString());
+    } catch {
+        return null;
+    }
+}
+
+function parseSitemapXml(xml) {
+    const root = xml.match(/<\s*(?:[\w.-]+:)?(sitemapindex|urlset)\b/i);
+    if (!root) {
+        return { type: null, locations: [] };
+    }
+
+    const locations = Array.from(
+        xml.matchAll(/<\s*(?:[\w.-]+:)?loc\b[^>]*>([\s\S]*?)<\s*\/\s*(?:[\w.-]+:)?loc\s*>/gi),
+        (match) => match[1].trim().replace(
+            /&(amp|lt|gt|quot|apos);/g,
+            (entity) => ({
+                '&amp;': '&',
+                '&lt;': '<',
+                '&gt;': '>',
+                '&quot;': '"',
+                '&apos;': "'",
+            })[entity],
+        ),
+    ).filter(Boolean);
+
+    return { type: root[1].toLowerCase(), locations };
+}
+
+async function readSitemapBody(response) {
+    const contentLength = Number(response.headers?.get('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > MAX_SITEMAP_BYTES) {
+        throw new Error('Sitemap exceeds the size limit.');
+    }
+
+    if (!response.body?.getReader) {
+        const body = await response.text();
+        if (Buffer.byteLength(body, 'utf8') > MAX_SITEMAP_BYTES) {
+            throw new Error('Sitemap exceeds the size limit.');
+        }
+        return body;
+    }
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    let byteLength = 0;
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+            break;
+        }
+
+        byteLength += value.byteLength;
+        if (byteLength > MAX_SITEMAP_BYTES) {
+            await reader.cancel();
+            throw new Error('Sitemap exceeds the size limit.');
+        }
+        chunks.push(value);
+    }
+
+    const body = new Uint8Array(byteLength);
+    let offset = 0;
+    for (const chunk of chunks) {
+        body.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+
+    return new TextDecoder().decode(body);
+}
+
+/**
+ * Discover same-host page URLs from robots.txt sitemap directives and sitemap.xml.
+ *
+ * @param {string} baseUrl
+ * @param {string} robotsTxt
+ * @param {number} maxUrls
+ * @param {(url: string) => boolean} [shouldIncludeUrl]
+ * @returns {Promise<{urls: string[], errors: string[]}>}
+ */
+async function discoverSitemapUrls(baseUrl, robotsTxt, maxUrls, shouldIncludeUrl = () => true) {
+    if (maxUrls <= 0) {
+        return { urls: [], errors: [] };
+    }
+
+    const fallbackUrl = sitemapDocumentUrl(baseUrl, '/sitemap.xml');
+    if (!fallbackUrl) {
+        return { urls: [], errors: ['Could not determine a same-origin sitemap URL.'] };
+    }
+
+    const sitemapQueue = [];
+    const queuedSitemaps = new Set();
+    const sitemapBaseUrl = new URL('/', baseUrl).toString();
+    for (const line of robotsTxt.split(/\r?\n/)) {
+        const directive = line.match(/^\s*sitemap\s*:\s*(.*?)\s*$/i);
+        if (directive?.[1]) {
+            const sitemapUrl = sitemapDocumentUrl(sitemapBaseUrl, directive[1]);
+            if (
+                sitemapUrl &&
+                !queuedSitemaps.has(sitemapUrl) &&
+                sitemapQueue.length < MAX_SITEMAP_DOCUMENTS - 1
+            ) {
+                sitemapQueue.push(sitemapUrl);
+                queuedSitemaps.add(sitemapUrl);
+            }
+        }
+    }
+    if (!queuedSitemaps.has(fallbackUrl)) {
+        sitemapQueue.push(fallbackUrl);
+        queuedSitemaps.add(fallbackUrl);
+    }
+    const visitedSitemaps = new Set();
+    const discoveredUrls = new Set();
+    const errors = [];
+    const deadline = Date.now() + SITEMAP_DISCOVERY_TIMEOUT_MS;
+    let documentsFetched = 0;
+
+    while (
+        sitemapQueue.length > 0 &&
+        discoveredUrls.size < maxUrls &&
+        documentsFetched < MAX_SITEMAP_DOCUMENTS &&
+        Date.now() < deadline
+    ) {
+        const sitemapUrl = sitemapQueue.shift();
+        if (visitedSitemaps.has(sitemapUrl)) {
+            continue;
+        }
+        visitedSitemaps.add(sitemapUrl);
+        documentsFetched++;
+
+        try {
+            const response = await fetch(sitemapUrl, {
+                redirect: 'manual',
+                signal: AbortSignal.timeout(
+                    Math.max(1, Math.min(8000, deadline - Date.now())),
+                ),
+            });
+            if (!response.ok) {
+                continue;
+            }
+
+            const { type, locations } = parseSitemapXml(await readSitemapBody(response));
+            if (type === 'sitemapindex') {
+                for (const location of locations) {
+                    const childSitemap = sitemapDocumentUrl(sitemapUrl, location);
+                    if (
+                        childSitemap &&
+                        !queuedSitemaps.has(childSitemap) &&
+                        !visitedSitemaps.has(childSitemap) &&
+                        documentsFetched + sitemapQueue.length < MAX_SITEMAP_DOCUMENTS
+                    ) {
+                        sitemapQueue.push(childSitemap);
+                        queuedSitemaps.add(childSitemap);
+                    }
+                }
+            } else if (type === 'urlset') {
+                for (const location of locations) {
+                    const pageUrl = sitemapPageUrl(baseUrl, sitemapUrl, location);
+                    if (pageUrl && shouldIncludeUrl(pageUrl)) {
+                        discoveredUrls.add(pageUrl);
+                    }
+                    if (discoveredUrls.size >= maxUrls) {
+                        break;
+                    }
+                }
+            }
+        } catch (error) {
+            errors.push(
+                `${sitemapUrl}: ${error instanceof Error ? error.message : String(error)}`,
+            );
+        }
+    }
+
+    if (sitemapQueue.length > 0 && Date.now() >= deadline) {
+        errors.push('Sitemap discovery reached its time limit.');
+    }
+
+    return { urls: Array.from(discoveredUrls).slice(0, maxUrls), errors };
 }
 
 /**
@@ -204,4 +424,12 @@ async function extractPdfLinks(page, baseUrl) {
     return links;
 }
 
-module.exports = { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, fetchRobotsTxt, isAllowedByRobots };
+module.exports = {
+    normaliseUrl,
+    isSameDomain,
+    extractLinks,
+    extractPdfLinks,
+    fetchRobotsTxt,
+    isAllowedByRobots,
+    discoverSitemapUrls,
+};

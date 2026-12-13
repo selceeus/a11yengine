@@ -1,6 +1,6 @@
 'use strict';
 
-const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, isAllowedByRobots } = require('../crawlUtils');
+const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, isAllowedByRobots, discoverSitemapUrls } = require('../crawlUtils');
 
 // ─── normaliseUrl ─────────────────────────────────────────────────────────────
 
@@ -175,6 +175,102 @@ describe('isAllowedByRobots', () => {
     test('returns true when Disallow is empty (allows all)', () => {
         const robots = 'User-agent: *\nDisallow: ';
         expect(isAllowedByRobots(robots, 'https://example.com/page')).toBe(true);
+    });
+});
+
+// ─── discoverSitemapUrls ─────────────────────────────────────────────────────
+
+describe('discoverSitemapUrls', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    test('follows robots sitemap indexes and returns bounded same-host page URLs', async () => {
+        const fetchMock = jest.spyOn(global, 'fetch')
+            .mockResolvedValueOnce({
+                ok: true,
+                headers: { get: () => null },
+                body: null,
+                text: async () => '<sitemapindex><sitemap><loc>https://example.com/pages.xml</loc></sitemap></sitemapindex>',
+            })
+            .mockResolvedValueOnce({
+                ok: true,
+                headers: { get: () => null },
+                body: null,
+                text: async () => '<urlset><url><loc>https://example.com/</loc></url><url><loc>https://example.com/search?q=one&amp;sort=asc</loc></url><url><loc>https://external.com/page</loc></url><url><loc>https://example.com/file.pdf</loc></url></urlset>',
+            });
+
+        const result = await discoverSitemapUrls(
+            'https://example.com/',
+            'User-agent: *\nSitemap: https://example.com/index.xml',
+            2,
+        );
+
+        expect(result).toEqual({
+            urls: [
+                'https://example.com/',
+                'https://example.com/search?q=one&sort=asc',
+            ],
+            errors: [],
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenCalledWith(
+            'https://example.com/index.xml',
+            expect.objectContaining({ redirect: 'manual' }),
+        );
+    });
+
+    test('uses the conventional sitemap path and rejects cross-origin sitemap documents', async () => {
+        const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            headers: { get: () => null },
+            body: null,
+            text: async () => '<urlset><url><loc>https://example.com/about</loc></url></urlset>',
+        });
+
+        const result = await discoverSitemapUrls(
+            'https://example.com/',
+            'Sitemap: https://external.com/sitemap.xml',
+            10,
+        );
+
+        expect(result.urls).toEqual(['https://example.com/about']);
+        expect(fetchMock).toHaveBeenCalledWith(
+            'https://example.com/sitemap.xml',
+            expect.any(Object),
+        );
+    });
+
+    test('continues past sitemap pages excluded by the crawl policy', async () => {
+        const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            headers: { get: () => null },
+            body: null,
+            text: async () => '<urlset><url><loc>https://example.com/private</loc></url><url><loc>https://example.com/about</loc></url></urlset>',
+        });
+
+        const result = await discoverSitemapUrls(
+            'https://example.com/section',
+            '',
+            1,
+            (url) => !url.endsWith('/private'),
+        );
+
+        expect(result.urls).toEqual(['https://example.com/about']);
+        expect(fetchMock).toHaveBeenCalledWith(
+            'https://example.com/sitemap.xml',
+            expect.any(Object),
+        );
+    });
+
+    test('does not fetch sitemap documents when no page slots are available', async () => {
+        const fetchMock = jest.spyOn(global, 'fetch');
+
+        await expect(
+            discoverSitemapUrls('https://example.com/', '', 0),
+        ).resolves.toEqual({ urls: [], errors: [] });
+
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });
 

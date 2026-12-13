@@ -65,6 +65,9 @@ class CrawlerRunner
             $cmd[] = (string) ($config->maxPages ?? 50);
             $cmd[] = '--max-depth';
             $cmd[] = (string) ($config->maxDepth ?? 5);
+            if ($config->discoverSitemap === false) {
+                $cmd[] = '--no-sitemap';
+            }
 
             foreach ($config->includePatterns as $pattern) {
                 $cmd[] = '--include';

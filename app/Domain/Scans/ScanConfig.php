@@ -6,6 +6,7 @@ class ScanConfig
 {
     public function __construct(
         public readonly ?int $maxPages = null,
+        public readonly ?bool $discoverSitemap = null,
         public readonly ?int $maxDepth = null,
         /** @var string[] */
         public readonly array $includePatterns = [],
@@ -23,6 +24,7 @@ class ScanConfig
     {
         return new self(
             maxPages: isset($data['max_pages']) ? (int) $data['max_pages'] : null,
+            discoverSitemap: isset($data['discover_sitemap']) ? (bool) $data['discover_sitemap'] : null,
             maxDepth: isset($data['max_depth']) ? (int) $data['max_depth'] : null,
             includePatterns: isset($data['include_patterns']) && is_array($data['include_patterns'])
                 ? array_values(array_filter($data['include_patterns'], 'is_string'))
@@ -46,6 +48,7 @@ class ScanConfig
     {
         return [
             'max_pages' => $this->maxPages ?? 50,
+            'discover_sitemap' => $this->discoverSitemap ?? true,
             'max_depth' => $this->maxDepth ?? 5,
             'include_patterns' => $this->includePatterns,
             'exclude_patterns' => $this->excludePatterns,
@@ -58,6 +61,7 @@ class ScanConfig
     {
         return new self(
             maxPages: $override->maxPages ?? $this->maxPages,
+            discoverSitemap: $override->discoverSitemap ?? $this->discoverSitemap,
             maxDepth: $override->maxDepth ?? $this->maxDepth,
             includePatterns: $override->includePatterns !== [] ? $override->includePatterns : $this->includePatterns,
             excludePatterns: $override->excludePatterns !== [] ? $override->excludePatterns : $this->excludePatterns,

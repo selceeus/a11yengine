@@ -48,6 +48,20 @@ it('passes the agency properties to the index page for the trigger form', functi
         ->assertInertia(fn ($page) => $page->has('properties', 1));
 });
 
+it('passes the property scan page limit and sitemap default to the trigger form', function (): void {
+    $this->property->update([
+        'scan_config' => [
+            'max_pages' => 125,
+            'discover_sitemap' => false,
+        ],
+    ]);
+
+    $this->get(route('scans.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('properties.0.max_pages', 125)
+            ->where('properties.0.discover_sitemap', false));
+});
+
 it('redirects unauthenticated users from the index', function (): void {
     $this->post('/logout');
 

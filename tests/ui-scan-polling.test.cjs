@@ -17,7 +17,7 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                 import PropertyShow from './resources/js/pages/properties/show';
                 import ReviewShow from './resources/js/pages/settings/access-reviews/show';
 
-                const property = {id: 1, name: 'Example', base_url: 'https://example.test', status: 'active', organization: null};
+                const property = {id: 1, name: 'Example', base_url: 'https://example.test', status: 'active', organization: null, max_pages: 30, discover_sitemap: false};
                 const scanPage = {id: 9, url: 'https://example.test/page', status: 'completed', violations_count: 2};
                 const severities = ['critical', 'serious', 'moderate', 'minor', 'info'].map((severity) => ({severity, count: 2}));
                 const initial = {
@@ -130,10 +130,24 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                             export function useForm(initial = {}) {
                                 const [data, update] = useState(initial);
                                 const transformRef = useRef((value) => value);
-                                const setData = (key, value) => update((old) => typeof key === 'function' ? key(old) : typeof key === 'object' ? key : {...old, [key]: value});
+                                const setData = (key, value) => update((old) => {
+                                    if (typeof key === 'function') return key(old);
+                                    if (typeof key === 'object') return key;
+                                    const keys = key.split('.');
+                                    const next = {...old};
+                                    let target = next;
+                                    let source = old;
+                                    for (const part of keys.slice(0, -1)) {
+                                        target[part] = {...source[part]};
+                                        target = target[part];
+                                        source = source[part];
+                                    }
+                                    target[keys[keys.length - 1]] = value;
+                                    return next;
+                                });
                                 return {data, setData, transform: (callback) => {transformRef.current = callback;},
                                     post: (url) => window.calls.push({url, data: transformRef.current(data)}),
-                                    delete() {}, processing: false, errors: {}};
+                                    clearErrors() {}, delete() {}, processing: false, errors: {}};
                             }
                         `,
                                 loader: 'jsx',
@@ -349,10 +363,34 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                 await scanDialog
                     .getByRole('heading', { name: 'Run a new scan' })
                     .waitFor();
+                await scanDialog
+                    .getByRole('status')
+                    .filter({ hasText: 'Select a property to enable Start scan.' })
+                    .waitFor();
                 const dialogBounds = await scanDialog.boundingBox();
                 assert.ok(dialogBounds);
                 assert.ok(dialogBounds.x >= 0);
                 assert.ok(dialogBounds.x + dialogBounds.width <= 320);
+                const maxPagesControl = scanDialog.getByLabel('Maximum pages');
+                const sitemapControl = scanDialog.getByLabel(
+                    'Discover pages from sitemap.xml',
+                );
+                for (const control of [maxPagesControl, sitemapControl]) {
+                    const bounds = await control.boundingBox();
+                    assert.ok(bounds);
+                    assert.ok(bounds.x >= 0);
+                    assert.ok(bounds.x + bounds.width <= 320);
+                }
+                await maxPagesControl.focus();
+                await page.keyboard.press('Tab');
+                assert.equal(
+                    await sitemapControl.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+                await page.keyboard.press('Space');
+                assert.equal(await sitemapControl.isChecked(), false);
                 await page.keyboard.press('Escape');
                 await scanDialog.waitFor({ state: 'detached' });
                 assert.equal(
@@ -365,11 +403,19 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                 await runScanButton.click();
                 await scanDialog
                     .getByRole('combobox', {
-                        name: 'Property',
+                    name: 'Property (required)',
                         exact: true,
                     })
                     .click();
                 await page.getByRole('option', { name: 'Example' }).click();
+                const maxPages = scanDialog.getByLabel('Maximum pages');
+                assert.equal(await maxPages.inputValue(), '30');
+                await maxPages.fill('75');
+                const sitemapToggle = scanDialog.getByLabel(
+                    'Discover pages from sitemap.xml',
+                );
+                assert.equal(await sitemapToggle.isChecked(), false);
+                await sitemapToggle.check();
                 await scanDialog
                     .getByRole('button', { name: 'Start scan' })
                     .click();
@@ -397,7 +443,13 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                         (call) => call.data,
                     ),
                     [
-                        { property_id: '1' },
+                        {
+                            property_id: '1',
+                            scan_config: {
+                                max_pages: '75',
+                                discover_sitemap: true,
+                            },
+                        },
                         {
                             property_id: '1',
                             target_url: 'https://example.test/page',
@@ -408,7 +460,13 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                             journey_fingerprint: 'reviewed-fingerprint',
                             actions_acknowledged: false,
                         },
-                        { property_id: '1' },
+                        {
+                            property_id: '1',
+                            scan_config: {
+                                max_pages: '75',
+                                discover_sitemap: true,
+                            },
+                        },
                     ],
                 );
                 assert.deepEqual(

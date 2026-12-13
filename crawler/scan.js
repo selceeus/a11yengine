@@ -2,7 +2,7 @@
 
 const { chromium } = require('playwright');
 const config = require('./config');
-const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, fetchRobotsTxt, isAllowedByRobots } = require('./crawlUtils');
+const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, fetchRobotsTxt, isAllowedByRobots, discoverSitemapUrls } = require('./crawlUtils');
 const { auditPage } = require('./pageAuditor');
 const { configureAuth, contextOptionsForAuth, originsMatch, redactData, redactSecrets } = require('./authenticator');
 const { executeJourneyAction } = require('./journeyActions');
@@ -48,6 +48,7 @@ function parseArgs() {
     const url = args[0];
     let maxPages = config.maxPages;
     let maxDepth = config.maxDepth;
+    let discoverSitemap = true;
     let wcagVersion = 'wcag22';
     const includePatterns = [];
     const excludePatterns = [];
@@ -61,6 +62,8 @@ function parseArgs() {
             maxPages = parseInt(args[++i], 10);
         } else if (arg === '--max-depth' && args[i + 1]) {
             maxDepth = parseInt(args[++i], 10);
+        } else if (arg === '--no-sitemap') {
+            discoverSitemap = false;
         } else if (arg === '--wcag-version' && args[i + 1]) {
             wcagVersion = args[++i];
         } else if (arg === '--include' && args[i + 1]) {
@@ -86,6 +89,7 @@ function parseArgs() {
         baseUrl: normaliseUrl(url),
         maxDepth,
         maxPages,
+        discoverSitemap,
         wcagVersion,
         includePatterns,
         excludePatterns,
@@ -322,7 +326,7 @@ async function scanActionJourney({ steps, page, guard, baseUrl, excludePatterns,
  * Main crawler entry point.
  */
 async function scan() {
-    const { baseUrl, maxDepth, maxPages, wcagVersion, includePatterns, excludePatterns, urlList, authStdin, journeyStdin } = parseArgs();
+    const { baseUrl, maxDepth, maxPages, discoverSitemap, wcagVersion, includePatterns, excludePatterns, urlList, authStdin, journeyStdin } = parseArgs();
     if (authStdin && journeyStdin) {
         throw new Error('Crawler input options are invalid.');
     }
@@ -423,6 +427,43 @@ async function scan() {
 
         const robotsTxt = await fetchRobotsTxt(baseUrl);
         log('info', robotsTxt ? 'Loaded robots.txt' : 'No robots.txt found — all paths allowed');
+
+        if (discoverSitemap && queue.length < maxPages) {
+            const queuedUrls = new Set(queue.map(({ url }) => normaliseUrl(url)));
+            const { urls, errors } = await discoverSitemapUrls(
+                baseUrl,
+                robotsTxt,
+                maxPages - queue.length,
+                (url) =>
+                    !queuedUrls.has(url) &&
+                    isSameDomain(baseUrl, url) &&
+                    (!activeAuth || originsMatch(baseUrl, url)) &&
+                    isAllowedByRobots(robotsTxt, url) &&
+                    matchesPatterns(url, includePatterns, excludePatterns),
+            );
+            for (const error of errors) {
+                log('warn', `Sitemap discovery failed: ${error}`);
+            }
+
+            for (const sitemapUrl of urls) {
+                const normalisedUrl = normaliseUrl(sitemapUrl);
+                if (
+                    queuedUrls.has(normalisedUrl) ||
+                    !isSameDomain(baseUrl, normalisedUrl) ||
+                    (activeAuth && !originsMatch(baseUrl, normalisedUrl)) ||
+                    !isAllowedByRobots(robotsTxt, normalisedUrl) ||
+                    !matchesPatterns(normalisedUrl, includePatterns, excludePatterns)
+                ) {
+                    continue;
+                }
+                if (visited.size + queue.length >= maxPages) {
+                    break;
+                }
+
+                queue.push({ url: normalisedUrl, depth: 0 });
+                queuedUrls.add(normalisedUrl);
+            }
+        }
 
         while (queue.length > 0 && visited.size < maxPages && !abortScan) {
             const { url, depth } = queue.shift();

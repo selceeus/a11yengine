@@ -44,9 +44,20 @@ class ScanController extends Controller
             ->get();
 
         $properties = $this->agency->properties()
-            ->select(['id', 'name', 'base_url', 'organization_id'])
+            ->select(['id', 'name', 'base_url', 'organization_id', 'scan_config'])
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->map(function (Property $property): array {
+                $scanConfig = $property->defaultScanConfig()->toArray();
+
+                return [
+                    'id' => $property->id,
+                    'name' => $property->name,
+                    'base_url' => $property->base_url,
+                    'max_pages' => $scanConfig['max_pages'],
+                    'discover_sitemap' => $scanConfig['discover_sitemap'],
+                ];
+            });
 
         return Inertia::render('scans/index', [
             'scans' => $scans->map(fn (Scan $scan) => array_merge($scan->toArray(), [

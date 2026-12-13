@@ -114,6 +114,18 @@ it('builds the full command array with the default config flags', function (): v
     });
 });
 
+it('disables sitemap discovery when the scan config opts out', function (): void {
+    crawlerOutput([]);
+
+    $this->runner->run(
+        'https://example.com',
+        60,
+        new \App\Domain\Scans\ScanConfig(discoverSitemap: false),
+    );
+
+    Process::assertRan(fn ($process) => in_array('--no-sitemap', $process->command, true));
+});
+
 it('applies the supplied timeout to the process', function (): void {
     crawlerOutput([]);
 

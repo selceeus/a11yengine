@@ -5,11 +5,12 @@ jest.mock('../axeRunner', () => ({ runAxe: jest.fn() }));
 jest.mock('../crawlUtils', () => ({
     ...jest.requireActual('../crawlUtils'),
     fetchRobotsTxt: jest.fn().mockResolvedValue(''),
+    discoverSitemapUrls: jest.fn().mockResolvedValue({ urls: [], errors: [] }),
 }));
 
 const { chromium } = require('playwright');
 const { runAxe } = require('../axeRunner');
-const { fetchRobotsTxt } = require('../crawlUtils');
+const { fetchRobotsTxt, discoverSitemapUrls } = require('../crawlUtils');
 const { scan, scanUrlList, parseArgs } = require('../scan');
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -62,6 +63,8 @@ beforeEach(() => {
     runAxe.mockResolvedValue({ url: 'https://example.com/', violations: [] });
     fetchRobotsTxt.mockClear();
     fetchRobotsTxt.mockResolvedValue('');
+    discoverSitemapUrls.mockClear();
+    discoverSitemapUrls.mockResolvedValue({ urls: [], errors: [] });
 
     mockStdoutWrite = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
     mockStderrWrite = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
@@ -119,6 +122,14 @@ describe('parseArgs', () => {
         const { maxPages } = parseArgs();
 
         expect(maxPages).toBe(10);
+    });
+
+    test('enables sitemap discovery by default and supports disabling it', () => {
+        process.argv = ['node', 'scan.js', 'https://example.com'];
+        expect(parseArgs().discoverSitemap).toBe(true);
+
+        process.argv = ['node', 'scan.js', 'https://example.com', '--no-sitemap'];
+        expect(parseArgs().discoverSitemap).toBe(false);
     });
 });
 
@@ -236,6 +247,59 @@ describe('scan — single page', () => {
 // ─── Multi-page BFS ───────────────────────────────────────────────────────────
 
 describe('scan — BFS page discovery', () => {
+    test('adds same-host sitemap pages before links and respects robots and page limits', async () => {
+        process.argv = ['node', 'scan.js', 'https://example.com', '--max-pages', '2'];
+        fetchRobotsTxt.mockResolvedValue('User-agent: *\nDisallow: /private');
+        let sitemapPolicyResults;
+        discoverSitemapUrls.mockImplementation(
+            async (_baseUrl, _robotsTxt, _maxUrls, shouldIncludeUrl) => {
+                sitemapPolicyResults = {
+                    allowed: shouldIncludeUrl('https://example.com/another-page'),
+                    blockedByRobots: shouldIncludeUrl('https://example.com/private'),
+                    blockedByDomain: shouldIncludeUrl('https://other.example/page'),
+                };
+                return {
+                    urls: [
+                        'https://example.com/from-sitemap',
+                        'https://example.com/private',
+                        'https://other.example/from-sitemap',
+                    ],
+                    errors: [],
+                };
+            },
+        );
+
+        await scan();
+
+        expect(discoverSitemapUrls).toHaveBeenCalledTimes(1);
+        const [baseUrl, robotsTxt, maxUrls, shouldIncludeUrl] =
+            discoverSitemapUrls.mock.calls[0];
+        expect([baseUrl, robotsTxt, maxUrls]).toEqual([
+            'https://example.com/',
+            'User-agent: *\nDisallow: /private',
+            1,
+        ]);
+        expect(typeof shouldIncludeUrl).toBe('function');
+        expect(sitemapPolicyResults).toEqual({
+            allowed: true,
+            blockedByRobots: false,
+            blockedByDomain: false,
+        });
+        expect(mockPage.goto.mock.calls.map(([url]) => url)).toEqual([
+            'https://example.com/',
+            'https://example.com/from-sitemap',
+        ]);
+    });
+
+    test('skips sitemap discovery when disabled', async () => {
+        process.argv = ['node', 'scan.js', 'https://example.com', '--no-sitemap'];
+
+        await scan();
+
+        expect(discoverSitemapUrls).not.toHaveBeenCalled();
+        expect(mockPage.goto).toHaveBeenCalledTimes(1);
+    });
+
     test('follows links to same-domain pages', async () => {
         // First page returns a link to /about; second page has no links
         mockPage.$$eval

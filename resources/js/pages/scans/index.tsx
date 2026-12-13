@@ -42,6 +42,8 @@ type Property = {
     id: number;
     name: string;
     base_url: string;
+    max_pages?: number;
+    discover_sitemap?: boolean;
 };
 
 type Scan = {
@@ -102,13 +104,18 @@ export default function Index({
     const formRef = useRef<HTMLFormElement>(null);
     const journeyRequest = useRef(0);
     const [errorAttempt, setErrorAttempt] = useState(0);
-    const { data, setData, transform, post, processing, errors } = useForm({
-        property_id: '',
-        target_url: '',
-        scan_journey_id: '',
-        journey_fingerprint: '',
-        actions_acknowledged: false,
-    });
+    const { data, setData, transform, post, processing, errors, clearErrors } =
+        useForm({
+            property_id: '',
+            target_url: '',
+            scan_journey_id: '',
+            journey_fingerprint: '',
+            actions_acknowledged: false,
+            scan_config: {
+                max_pages: '50',
+                discover_sitemap: true,
+            },
+        });
     const [scanMode, setScanMode] = useState<'full' | 'single' | 'journey'>(
         'full',
     );
@@ -258,6 +265,19 @@ export default function Index({
     const hasActiveScans = scans.some(
         (s) => s.status === 'pending' || s.status === 'running',
     );
+    const scanFormStatus = !data.property_id
+        ? 'Select a property to enable Start scan.'
+        : scanMode === 'single' && !data.target_url
+          ? 'Enter a page URL to enable Start scan.'
+          : scanMode === 'journey' &&
+              journeyLoadState === 'idle' &&
+              !selectedJourney
+            ? journeys.length === 0
+                ? 'Create a journey for this property before starting a scan.'
+                : 'Select a journey to enable Start scan.'
+            : selectedJourney?.has_actions && !selectedJourney.actions_approved
+              ? 'Review and acknowledge the journey actions to enable Start scan.'
+              : '';
     const { start, stop } = usePoll(
         3000,
         { only: ['scans'] },
@@ -297,13 +317,27 @@ export default function Index({
     }
 
     function onPropertyChange(propertyId: string) {
+        const selectedProperty = properties.find(
+            (property) => String(property.id) === propertyId,
+        );
         setData({
             ...data,
             property_id: propertyId,
             scan_journey_id: '',
             journey_fingerprint: '',
             actions_acknowledged: false,
+            scan_config: {
+                max_pages: String(selectedProperty?.max_pages ?? 50),
+                discover_sitemap: selectedProperty?.discover_sitemap ?? true,
+            },
         });
+        clearErrors(
+            'property_id',
+            'scan_config.max_pages',
+            'target_url',
+            'scan_journey_id',
+            'actions_acknowledged',
+        );
         journeyRequest.current++;
         setJourneys([]);
         setJourneyLoadState('idle');
@@ -321,6 +355,12 @@ export default function Index({
             journey_fingerprint: '',
             actions_acknowledged: false,
         });
+        clearErrors(
+            'target_url',
+            'scan_journey_id',
+            'actions_acknowledged',
+            'scan_config.max_pages',
+        );
         journeyRequest.current++;
         setJourneys([]);
         setJourneyLoadState('idle');
@@ -337,12 +377,14 @@ export default function Index({
             journey_fingerprint: journey?.fingerprint ?? '',
             actions_acknowledged: false,
         });
+        clearErrors('scan_journey_id', 'actions_acknowledged');
     }
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
         transform((values) => ({
             property_id: values.property_id,
+            ...(scanMode === 'full' ? { scan_config: values.scan_config } : {}),
             ...(scanMode === 'single' && values.target_url
                 ? { target_url: values.target_url }
                 : {}),
@@ -451,7 +493,9 @@ export default function Index({
                             className="flex flex-wrap items-end gap-4"
                         >
                             <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="property_id">Property</Label>
+                                <Label htmlFor="property_id">
+                                    Property (required)
+                                </Label>
                                 <Select
                                     value={data.property_id}
                                     onValueChange={onPropertyChange}
@@ -519,20 +563,111 @@ export default function Index({
                                 </div>
                             </fieldset>
 
+                            {scanMode === 'full' && (
+                                <>
+                                    <div className="flex flex-col gap-1.5">
+                                        <Label htmlFor="scan_config.max_pages">
+                                            Maximum pages (required)
+                                        </Label>
+                                        <Input
+                                            id="scan_config.max_pages"
+                                            name="scan_config[max_pages]"
+                                            type="number"
+                                            min={1}
+                                            max={500}
+                                            step={1}
+                                            value={data.scan_config.max_pages}
+                                            onChange={(event) => {
+                                                setData(
+                                                    'scan_config.max_pages',
+                                                    event.target.value,
+                                                );
+                                                clearErrors(
+                                                    'scan_config.max_pages',
+                                                );
+                                            }}
+                                            className="w-40 max-w-full"
+                                            required
+                                            aria-invalid={
+                                                !!errors[
+                                                    'scan_config.max_pages'
+                                                ]
+                                            }
+                                            aria-describedby={
+                                                errors['scan_config.max_pages']
+                                                    ? 'scan-max-pages-help scan-max-pages-error'
+                                                    : 'scan-max-pages-help'
+                                            }
+                                        />
+                                        <p
+                                            id="scan-max-pages-help"
+                                            className="max-w-64 text-sm text-muted-foreground"
+                                        >
+                                            Choose 1–500 pages. The base page
+                                            and discovered pages count toward
+                                            this limit.
+                                        </p>
+                                        <InputError
+                                            id="scan-max-pages-error"
+                                            message={
+                                                errors['scan_config.max_pages']
+                                            }
+                                        />
+                                    </div>
+
+                                    <div className="flex flex-col gap-1.5">
+                                        <label
+                                            htmlFor="discover_sitemap"
+                                            className="flex min-h-6 cursor-pointer items-center gap-2 text-sm font-medium"
+                                        >
+                                            <input
+                                                id="discover_sitemap"
+                                                name="scan_config[discover_sitemap]"
+                                                type="checkbox"
+                                                checked={
+                                                    data.scan_config
+                                                        .discover_sitemap
+                                                }
+                                                onChange={(event) =>
+                                                    setData(
+                                                        'scan_config.discover_sitemap',
+                                                        event.target.checked,
+                                                    )
+                                                }
+                                                className="h-4 w-4 cursor-pointer accent-primary"
+                                                aria-describedby="scan-sitemap-help"
+                                            />
+                                            Discover pages from sitemap.xml
+                                        </label>
+                                        <p
+                                            id="scan-sitemap-help"
+                                            className="text-sm text-muted-foreground"
+                                        >
+                                            Uses same-host sitemap URLs when
+                                            available. The page limit still
+                                            applies.
+                                        </p>
+                                    </div>
+                                </>
+                            )}
+
                             {scanMode === 'single' && (
                                 <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="target_url">Page URL</Label>
+                                    <Label htmlFor="target_url">
+                                        Page URL (required)
+                                    </Label>
                                     <Input
                                         id="target_url"
                                         type="url"
                                         placeholder="https://example.com/page"
                                         value={data.target_url}
-                                        onChange={(e) =>
+                                        onChange={(e) => {
                                             setData(
                                                 'target_url',
                                                 e.target.value,
-                                            )
-                                        }
+                                            );
+                                            clearErrors('target_url');
+                                        }}
                                         className="w-80 max-w-full"
                                         required
                                         aria-invalid={!!errors.target_url}
@@ -552,7 +687,7 @@ export default function Index({
                             {scanMode === 'journey' && (
                                 <div className="flex flex-col gap-1.5">
                                     <Label htmlFor="scan_journey_id">
-                                        Journey
+                                        Journey (required)
                                     </Label>
                                     <Select
                                         value={data.scan_journey_id}
@@ -647,6 +782,15 @@ export default function Index({
                                         error={errors.actions_acknowledged}
                                     />
                                 </div>
+                            )}
+
+                            {scanFormStatus && (
+                                <p
+                                    role="status"
+                                    className="basis-full text-sm text-muted-foreground"
+                                >
+                                    {scanFormStatus}
+                                </p>
                             )}
 
                             <div className="ml-auto flex gap-2">
