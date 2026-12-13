@@ -5,6 +5,107 @@ const test = require('node:test');
 const esbuild = require('esbuild');
 const { chromium } = require('../crawler/node_modules/playwright');
 
+test('risk priorities preserve repeated issue IDs and row identity when sorted', async () => {
+    const root = path.resolve(__dirname, '..');
+    const bundle = await esbuild.build({
+        stdin: {
+            contents: `
+                import React from 'react';
+                import { createRoot } from 'react-dom/client';
+                import { RiskPriorityPanel } from './resources/js/components/RiskPriorityPanel';
+                createRoot(document.getElementById('root')).render(
+                    <RiskPriorityPanel propertyId={1} />
+                );
+            `,
+            resolveDir: root,
+            loader: 'tsx',
+        },
+        alias: { '@': path.join(root, 'resources/js') },
+        bundle: true,
+        write: false,
+        format: 'iife',
+    });
+    const priorities = [
+        { issue_id: 705, rank: 1, title: 'First recommendation', risk_reduction_score: 90 },
+        { issue_id: 705, rank: 1, title: 'Second recommendation', risk_reduction_score: 30 },
+        { issue_id: 706, rank: 3, title: 'Third recommendation', risk_reduction_score: 60 },
+        { issue_id: 705, rank: 4, title: 'Fourth recommendation', risk_reduction_score: 10 },
+    ].map((item) => ({
+        ...item,
+        rule_key: 'color-contrast',
+        severity: 'serious',
+        ease_of_remediation: 'easy',
+        user_impact: 'high',
+        compliance_importance: 'high',
+        affected_pages: 1,
+        affected_page_urls: ['https://example.test/'],
+        quick_win: false,
+        rationale: 'Improve access to content.',
+    }));
+    const server = http.createServer((request, response) => {
+        if (request.url === '/api/properties/1/risk-advisory') {
+            response.setHeader('Content-Type', 'application/json');
+            response.end(JSON.stringify({
+                id: 42,
+                status: 'completed',
+                priorities,
+                total_recommendations: priorities.length,
+                issues_analyzed: 2,
+                generated_at: null,
+                error_message: null,
+            }));
+            return;
+        }
+        response.setHeader('Content-Type', 'text/html');
+        response.end(`<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    let browser;
+    try {
+        browser = await chromium.launch({ headless: true });
+        const page = await browser.newPage();
+        const errors = [];
+        page.on('console', (message) => {
+            if (message.type() === 'error') errors.push(message.text());
+        });
+        page.on('pageerror', (error) => errors.push(error.message));
+        await page.goto(`http://127.0.0.1:${server.address().port}`);
+        const rows = page.locator('tbody tr');
+        await rows.nth(3).waitFor();
+        assert.equal(await page.locator('ol li').count(), 3);
+        assert.deepEqual(await rows.locator('th p').allTextContents(),
+            priorities.map((item) => item.title));
+        await page.evaluate(() => {
+            window.originalPriorityRows = Array.from(document.querySelectorAll('tbody tr'))
+                .map((row) => ({ row, title: row.querySelector('th p').textContent }));
+        });
+
+        const sortButton = page.getByRole('button', { name: 'Risk Reduction' });
+        for (const expected of [
+            ['Fourth recommendation', 'Second recommendation', 'Third recommendation', 'First recommendation'],
+            ['First recommendation', 'Third recommendation', 'Second recommendation', 'Fourth recommendation'],
+        ]) {
+            await sortButton.focus();
+            await page.keyboard.press('Enter');
+            assert.deepEqual(await rows.locator('th p').allTextContents(), expected);
+            assert.equal(await sortButton.evaluate((button) => button === document.activeElement), true);
+            assert.equal(await page.evaluate(() =>
+                window.originalPriorityRows.every(({ row, title }) =>
+                    Array.from(document.querySelectorAll('tbody tr'))
+                        .find((candidate) => candidate.querySelector('th p').textContent === title) === row),
+            ), true);
+            assert.equal(await page.locator('ol li').count(), 3);
+        }
+        assert.deepEqual(errors, []);
+    } finally {
+        if (browser) await browser.close();
+        await new Promise((resolve, reject) =>
+            server.close((error) => (error ? reject(error) : resolve())),
+        );
+    }
+});
+
 test('risk advisory property workspace filters and switches the selected property', async () => {
     const root = path.resolve(__dirname, '..');
     const bundle = await esbuild.build({

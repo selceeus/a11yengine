@@ -40,6 +40,8 @@ type AdvisoryReport = {
     error_message: string | null;
 };
 
+type RenderablePriorityItem = PriorityItem & { renderKey: string };
+
 export type RiskPrioritySummary = Pick<
     AdvisoryReport,
     | 'id'
@@ -131,10 +133,10 @@ const EASE_ORDER: Record<'easy' | 'moderate' | 'complex', number> = {
 };
 
 function sortItems(
-    items: PriorityItem[],
+    items: RenderablePriorityItem[],
     key: SortKey,
     dir: SortDir,
-): PriorityItem[] {
+): RenderablePriorityItem[] {
     return [...items].sort((a, b) => {
         let aVal: number;
         let bVal: number;
@@ -318,12 +320,16 @@ export function RiskPriorityPanel({
         );
     }
 
-    const sortedPriorities = hasResult
-        ? sortItems(report.priorities, sortKey, sortDir)
+    const prioritiesWithKeys: RenderablePriorityItem[] = hasResult
+        ? report.priorities.map((item, sourceIndex) => ({
+              ...item,
+              renderKey: `${report.id}:${sourceIndex}`,
+          }))
         : [];
-    const topPriorities = hasResult
-        ? [...report.priorities].sort((a, b) => a.rank - b.rank).slice(0, 3)
-        : [];
+    const sortedPriorities = sortItems(prioritiesWithKeys, sortKey, sortDir);
+    const topPriorities = [...prioritiesWithKeys]
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, 3);
 
     function handleExport() {
         if (!report || !hasResult) return;
@@ -507,7 +513,7 @@ export function RiskPriorityPanel({
                     <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                         {topPriorities.map((item) => (
                             <li
-                                key={item.issue_id}
+                                key={item.renderKey}
                                 className="min-w-0 rounded border p-4"
                             >
                                 <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -689,7 +695,7 @@ export function RiskPriorityPanel({
                         </thead>
                         <tbody className="divide-y">
                             {sortedPriorities.map((item) => (
-                                <tr key={item.issue_id}>
+                                <tr key={item.renderKey}>
                                     <td className="px-3 py-2.5 text-center text-muted-foreground tabular-nums">
                                         {item.rank}
                                     </td>
