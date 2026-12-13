@@ -1,0 +1,1 @@
+{"skill":"aria-specialist","scope":["C:\\laragon\\www\\a11yengine\\resources\\js\\pages\\scans\\index.tsx"],"findings":[],"passed":["The Run Scan button has visible text; its Plus icon is hidden from assistive technology.","The DialogTitle names the scan form modal and existing form controls retain their associated labels."]}

@@ -340,20 +340,58 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                     window.calls = [];
                     window.mount('index');
                 });
-                await page.getByRole('combobox', { name: 'Property', exact: true }).click();
+                const runScanButton = page.getByRole('button', {
+                    name: 'Run Scan',
+                });
+                await page.setViewportSize({ width: 320, height: 720 });
+                await runScanButton.click();
+                const scanDialog = page.getByRole('dialog');
+                await scanDialog
+                    .getByRole('heading', { name: 'Run a new scan' })
+                    .waitFor();
+                const dialogBounds = await scanDialog.boundingBox();
+                assert.ok(dialogBounds);
+                assert.ok(dialogBounds.x >= 0);
+                assert.ok(dialogBounds.x + dialogBounds.width <= 320);
+                await page.keyboard.press('Escape');
+                await scanDialog.waitFor({ state: 'detached' });
+                assert.equal(
+                    await runScanButton.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+                await page.setViewportSize({ width: 1280, height: 720 });
+                await runScanButton.click();
+                await scanDialog
+                    .getByRole('combobox', {
+                        name: 'Property',
+                        exact: true,
+                    })
+                    .click();
                 await page.getByRole('option', { name: 'Example' }).click();
-                await page.getByRole('button', { name: 'Start scan' }).click();
-                await page.getByLabel('Single page').check();
+                await scanDialog
+                    .getByRole('button', { name: 'Start scan' })
+                    .click();
+                await scanDialog.getByLabel('Single page').check();
                 await page
                     .getByLabel('Page URL')
                     .fill('https://example.test/page');
-                await page.getByRole('button', { name: 'Start scan' }).click();
-                await page.getByLabel('User journey').check();
-                await page.getByRole('combobox', { name: 'Journey' }).click();
+                await scanDialog
+                    .getByRole('button', { name: 'Start scan' })
+                    .click();
+                await scanDialog.getByLabel('User journey').check();
+                await scanDialog
+                    .getByRole('combobox', { name: 'Journey' })
+                    .click();
                 await page.getByRole('option', { name: /Checkout/ }).click();
-                await page.getByRole('button', { name: 'Start scan' }).click();
-                await page.getByLabel('Full site').check();
-                await page.getByRole('button', { name: 'Start scan' }).click();
+                await scanDialog
+                    .getByRole('button', { name: 'Start scan' })
+                    .click();
+                await scanDialog.getByLabel('Full site').check();
+                await scanDialog
+                    .getByRole('button', { name: 'Start scan' })
+                    .click();
                 assert.deepEqual(
                     (await page.evaluate(() => window.calls)).map(
                         (call) => call.data,

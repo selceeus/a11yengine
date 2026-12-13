@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
-import { ExternalLink, Trash2 } from 'lucide-react';
+import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import ScanController from '@/actions/App/Http/Controllers/ScanController';
@@ -246,6 +246,7 @@ export default function Index({
 
     const firstGroupId = propertyGroups[0]?.propertyId;
 
+    const [scanDialogOpen, setScanDialogOpen] = useState(false);
     const [scheduleOpen, setScheduleOpen] = useState(false);
     const [scheduleSaved, setScheduleSaved] = useState(false);
 
@@ -404,9 +405,20 @@ export default function Index({
 
             <div className="flex flex-col gap-6 p-6">
                 {/* Page header */}
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="mb-4 text-2xl font-bold">Scans</h1>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            className="cursor-pointer"
+                            onClick={(event) => {
+                                rememberOpener(event.currentTarget);
+                                setScanDialogOpen(true);
+                            }}
+                        >
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                            Run Scan
+                        </Button>
                         <Button variant="outline" size="sm" asChild>
                             <Link href="/journeys">Manage Journeys</Link>
                         </Button>
@@ -424,59 +436,65 @@ export default function Index({
                     </div>
                 </div>
 
-                {/* Trigger form */}
-                <div className="rounded border bg-card p-6">
-                    <h2 className="mb-4 text-sm">Run a new scan</h2>
-
-                    <form
-                        ref={formRef}
-                        onSubmit={submit}
-                        className="flex flex-wrap items-end gap-4"
+                <Dialog open={scanDialogOpen} onOpenChange={setScanDialogOpen}>
+                    <DialogContent
+                        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
+                        onCloseAutoFocus={restoreFocus}
                     >
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="property_id">Property</Label>
-                            <Select
-                                value={data.property_id}
-                                onValueChange={onPropertyChange}
-                                required
-                            >
-                                <SelectTrigger
-                                    id="property_id"
-                                    className="w-64 max-w-full cursor-pointer"
-                                    aria-invalid={!!errors.property_id}
-                                    aria-describedby={
-                                        errors.property_id
-                                            ? 'property-error'
-                                            : undefined
-                                    }
-                                >
-                                    <SelectValue placeholder="Select a property…" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {properties.map((p) => (
-                                        <SelectItem
-                                            key={p.id}
-                                            value={String(p.id)}
-                                            className="cursor-pointer"
-                                        >
-                                            {p.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError
-                                id="property-error"
-                                message={errors.property_id}
-                            />
-                        </div>
+                        <DialogHeader>
+                            <DialogTitle>Run a new scan</DialogTitle>
+                        </DialogHeader>
 
-                        <fieldset className="gap-1.5">
-                            <legend className="text-sm font-medium">
-                                Scan mode
-                            </legend>
-                            <div className="flex items-center gap-4">
-                                {(['full', 'single', 'journey'] as const).map(
-                                    (mode) => (
+                        <form
+                            ref={formRef}
+                            onSubmit={submit}
+                            className="flex flex-wrap items-end gap-4"
+                        >
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="property_id">Property</Label>
+                                <Select
+                                    value={data.property_id}
+                                    onValueChange={onPropertyChange}
+                                    required
+                                >
+                                    <SelectTrigger
+                                        id="property_id"
+                                        className="w-64 max-w-full cursor-pointer"
+                                        aria-invalid={!!errors.property_id}
+                                        aria-describedby={
+                                            errors.property_id
+                                                ? 'property-error'
+                                                : undefined
+                                        }
+                                    >
+                                        <SelectValue placeholder="Select a property…" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {properties.map((p) => (
+                                            <SelectItem
+                                                key={p.id}
+                                                value={String(p.id)}
+                                                className="cursor-pointer"
+                                            >
+                                                {p.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <InputError
+                                    id="property-error"
+                                    message={errors.property_id}
+                                />
+                            </div>
+
+                            <fieldset className="gap-1.5">
+                                <legend className="text-sm font-medium">
+                                    Scan mode
+                                </legend>
+                                <div className="flex items-center gap-4">
+                                    {(
+                                        ['full', 'single', 'journey'] as const
+                                    ).map((mode) => (
                                         <label
                                             key={mode}
                                             className="flex cursor-pointer items-center gap-1.5 text-sm"
@@ -497,147 +515,168 @@ export default function Index({
                                                   ? 'Single page'
                                                   : 'User journey'}
                                         </label>
-                                    ),
-                                )}
-                            </div>
-                        </fieldset>
+                                    ))}
+                                </div>
+                            </fieldset>
 
-                        {scanMode === 'single' && (
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="target_url">Page URL</Label>
-                                <Input
-                                    id="target_url"
-                                    type="url"
-                                    placeholder="https://example.com/page"
-                                    value={data.target_url}
-                                    onChange={(e) =>
-                                        setData('target_url', e.target.value)
-                                    }
-                                    className="w-80 max-w-full"
-                                    required
-                                    aria-invalid={!!errors.target_url}
-                                    aria-describedby={
-                                        errors.target_url
-                                            ? 'target-url-error'
-                                            : undefined
-                                    }
-                                />
-                                <InputError
-                                    id="target-url-error"
-                                    message={errors.target_url}
-                                />
-                            </div>
-                        )}
-
-                        {scanMode === 'journey' && (
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="scan_journey_id">Journey</Label>
-                                <Select
-                                    value={data.scan_journey_id}
-                                    onValueChange={onJourneyChange}
-                                    required
-                                    disabled={
-                                        journeyLoadState === 'loading' ||
-                                        !data.property_id
-                                    }
-                                >
-                                    <SelectTrigger
-                                        id="scan_journey_id"
-                                        className="w-64 max-w-full cursor-pointer"
-                                        aria-invalid={!!errors.scan_journey_id}
+                            {scanMode === 'single' && (
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="target_url">Page URL</Label>
+                                    <Input
+                                        id="target_url"
+                                        type="url"
+                                        placeholder="https://example.com/page"
+                                        value={data.target_url}
+                                        onChange={(e) =>
+                                            setData(
+                                                'target_url',
+                                                e.target.value,
+                                            )
+                                        }
+                                        className="w-80 max-w-full"
+                                        required
+                                        aria-invalid={!!errors.target_url}
                                         aria-describedby={
-                                            errors.scan_journey_id
-                                                ? 'journey-error'
+                                            errors.target_url
+                                                ? 'target-url-error'
                                                 : undefined
                                         }
+                                    />
+                                    <InputError
+                                        id="target-url-error"
+                                        message={errors.target_url}
+                                    />
+                                </div>
+                            )}
+
+                            {scanMode === 'journey' && (
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="scan_journey_id">
+                                        Journey
+                                    </Label>
+                                    <Select
+                                        value={data.scan_journey_id}
+                                        onValueChange={onJourneyChange}
+                                        required
+                                        disabled={
+                                            journeyLoadState === 'loading' ||
+                                            !data.property_id
+                                        }
                                     >
-                                        <SelectValue
-                                            placeholder={
-                                                journeyLoadState === 'loading'
-                                                    ? 'Loading journeys…'
-                                                    : journeys.length === 0
-                                                      ? 'No journeys for this property'
-                                                      : 'Select a journey…'
+                                        <SelectTrigger
+                                            id="scan_journey_id"
+                                            className="w-64 max-w-full cursor-pointer"
+                                            aria-invalid={
+                                                !!errors.scan_journey_id
                                             }
-                                        />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {journeys.map((j) => (
-                                            <SelectItem
-                                                key={j.id}
-                                                value={String(j.id)}
-                                                className="cursor-pointer"
-                                            >
-                                                {j.name}{' '}
-                                                <span className="text-muted-foreground">
-                                                    ({j.steps_count} steps)
-                                                </span>
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <InputError
-                                    id="journey-error"
-                                    message={errors.scan_journey_id}
-                                />
-                                <p
-                                    role="status"
-                                    className="text-sm text-muted-foreground"
-                                >
-                                    {journeyLoadState === 'loading'
-                                        ? 'Loading journeys…'
-                                        : ''}
-                                </p>
-                                {journeyLoadState === 'error' && (
-                                    <div role="alert" className="text-sm">
-                                        Could not load journeys.{' '}
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                void loadJourneys(
-                                                    data.property_id,
-                                                )
+                                            aria-describedby={
+                                                errors.scan_journey_id
+                                                    ? 'journey-error'
+                                                    : undefined
                                             }
                                         >
-                                            Retry
-                                        </Button>
-                                    </div>
-                                )}
-                            </div>
-                        )}
+                                            <SelectValue
+                                                placeholder={
+                                                    journeyLoadState ===
+                                                    'loading'
+                                                        ? 'Loading journeys…'
+                                                        : journeys.length === 0
+                                                          ? 'No journeys for this property'
+                                                          : 'Select a journey…'
+                                                }
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {journeys.map((j) => (
+                                                <SelectItem
+                                                    key={j.id}
+                                                    value={String(j.id)}
+                                                    className="cursor-pointer"
+                                                >
+                                                    {j.name}{' '}
+                                                    <span className="text-muted-foreground">
+                                                        ({j.steps_count} steps)
+                                                    </span>
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError
+                                        id="journey-error"
+                                        message={errors.scan_journey_id}
+                                    />
+                                    <p
+                                        role="status"
+                                        className="text-sm text-muted-foreground"
+                                    >
+                                        {journeyLoadState === 'loading'
+                                            ? 'Loading journeys…'
+                                            : ''}
+                                    </p>
+                                    {journeyLoadState === 'error' && (
+                                        <div role="alert" className="text-sm">
+                                            Could not load journeys.{' '}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    void loadJourneys(
+                                                        data.property_id,
+                                                    )
+                                                }
+                                            >
+                                                Retry
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
-                        {scanMode === 'journey' && selectedJourney && (
-                            <div className="basis-full">
-                                <JourneyReview
-                                    journey={selectedJourney}
-                                    acknowledged={data.actions_acknowledged}
-                                    onAcknowledgedChange={(value) =>
-                                        setData('actions_acknowledged', value)
+                            {scanMode === 'journey' && selectedJourney && (
+                                <div className="basis-full">
+                                    <JourneyReview
+                                        journey={selectedJourney}
+                                        acknowledged={data.actions_acknowledged}
+                                        onAcknowledgedChange={(value) =>
+                                            setData(
+                                                'actions_acknowledged',
+                                                value,
+                                            )
+                                        }
+                                        error={errors.actions_acknowledged}
+                                    />
+                                </div>
+                            )}
+
+                            <div className="ml-auto flex gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setScanDialogOpen(false)}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    className="cursor-pointer"
+                                    disabled={
+                                        processing ||
+                                        !data.property_id ||
+                                        (scanMode === 'single' &&
+                                            !data.target_url) ||
+                                        (scanMode === 'journey' &&
+                                            (!selectedJourney ||
+                                                (selectedJourney.has_actions &&
+                                                    !selectedJourney.actions_approved)))
                                     }
-                                    error={errors.actions_acknowledged}
-                                />
+                                >
+                                    {processing ? 'Starting…' : 'Start scan'}
+                                </Button>
                             </div>
-                        )}
-
-                        <Button
-                            type="submit"
-                            className="cursor-pointer"
-                            disabled={
-                                processing ||
-                                !data.property_id ||
-                                (scanMode === 'single' && !data.target_url) ||
-                                (scanMode === 'journey' &&
-                                    (!selectedJourney ||
-                                        (selectedJourney.has_actions &&
-                                            !selectedJourney.actions_approved)))
-                            }
-                        >
-                            {processing ? 'Starting…' : 'Start scan'}
-                        </Button>
-                    </form>
-                </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
                 {/* Scan list */}
                 <div className="flex flex-wrap items-end gap-3">
