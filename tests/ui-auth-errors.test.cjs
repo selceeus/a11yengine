@@ -91,7 +91,7 @@ test('authentication and team invitation forms', async (t) => {
                     import { createRoot } from 'react-dom/client';
                     import Team from './resources/js/pages/team/index';
                     createRoot(document.getElementById('root')).render(
-                        <Team members={[]} invitations={[]} canManageTeam={true} />
+                        <Team members={[]} invitations={[]} canManageTeam={!location.search} availableRoles={[{value: 'editor', label: 'Editor'}]} />
                     );
                 `,
                     resolveDir: root,
@@ -141,7 +141,7 @@ test('authentication and team invitation forms', async (t) => {
                                     if (args.path === 'team')
                                         return {
                                             contents:
-                                                'export const index = () => ({url: "/team"}); export const create = () => ({url: "/team/create"}); export const edit = () => ({url: "/team/edit"}); export const destroyMember = () => ({url: "/team/member"}); export const destroyInvitation = () => ({url: "/team/invitation"});',
+                                                'export const index = () => ({url: "/team"}); export const store = {form: () => ({action: "/team/members", method: "post"})}; export const edit = () => ({url: "/team/edit"}); export const destroyMember = () => ({url: "/team/member"}); export const destroyInvitation = () => ({url: "/team/invitation"});',
                                             loader: 'js',
                                         };
                                     if (args.path === 'invitation')
@@ -163,7 +163,21 @@ test('authentication and team invitation forms', async (t) => {
                                         const [errors, setErrors] = useState({});
                                         return <form {...props} onSubmit={(event) => {
                                             event.preventDefault();
-                                            const email = new FormData(event.currentTarget).get('email');
+                                            const data = Object.fromEntries(new FormData(event.currentTarget));
+                                            const email = data.email;
+                                            if (props.action === '/team/members') {
+                                                window.memberSubmissions.push(data);
+                                                if (email === 'existing@example.com') {
+                                                    setErrors({email: 'This email is already taken.'});
+                                                    onError({email: 'This email is already taken.'});
+                                                } else if (data.password !== data.password_confirmation) {
+                                                    setErrors({password: 'The password confirmation does not match.'});
+                                                    onError({password: 'The password confirmation does not match.'});
+                                                } else {
+                                                    onSuccess();
+                                                }
+                                                return;
+                                            }
                                             window.submissions.push(email);
                                             if (email === 'existing@example.com') {
                                                 setErrors({email: 'This email is already invited.'});
@@ -192,7 +206,7 @@ test('authentication and team invitation forms', async (t) => {
             const server = http.createServer((request, response) => {
                 response.setHeader('Content-Type', 'text/html');
                 response.end(
-                    `<div id="root"></div><script>window.submissions = [];</script><script>${bundle.outputFiles[0].text}</script>`,
+                    `<div id="root"></div><script>window.submissions = []; window.memberSubmissions = [];</script><script>${bundle.outputFiles[0].text}</script>`,
                 );
             });
             await new Promise((resolve) =>
@@ -278,6 +292,159 @@ test('authentication and team invitation forms', async (t) => {
                         (element) => element === document.activeElement,
                     ),
                     true,
+                );
+
+                const addMember = page.getByRole('button', {
+                    name: 'Add member',
+                });
+                await addMember.click();
+                const memberDialog = page.getByRole('dialog', {
+                    name: 'Add team member',
+                });
+                await memberDialog.waitFor();
+                const name = memberDialog.getByLabel('Name (required)');
+                assert.equal(
+                    await name.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+                const memberBounds = await memberDialog.boundingBox();
+                assert.ok(
+                    memberBounds &&
+                        memberBounds.x >= 0 &&
+                        memberBounds.x + memberBounds.width <= 320,
+                );
+                await page.keyboard.press('Escape');
+                await memberDialog.waitFor({ state: 'hidden' });
+                assert.equal(
+                    await addMember.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+
+                await addMember.click();
+                await memberDialog
+                    .getByRole('button', { name: 'Cancel' })
+                    .click();
+                await memberDialog.waitFor({ state: 'hidden' });
+                assert.equal(
+                    await addMember.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+
+                await addMember.click();
+                await name.fill('New Member');
+                const memberEmail = memberDialog.getByLabel(
+                    'Email address (required)',
+                );
+                await memberEmail.fill('existing@example.com');
+                await memberDialog
+                    .getByLabel('Temporary password (required)')
+                    .fill('Password1!');
+                await memberDialog
+                    .getByLabel('Confirm password (required)')
+                    .fill('Incorrect1!');
+                await memberDialog
+                    .getByRole('combobox', { name: 'Role (optional)' })
+                    .click();
+                await page.getByRole('option', { name: 'Editor' }).click();
+                await memberDialog
+                    .getByRole('button', { name: 'Add member' })
+                    .click();
+                await memberDialog
+                    .getByText('This email is already taken.')
+                    .waitFor();
+                assert.equal(
+                    await memberEmail.getAttribute('aria-invalid'),
+                    'true',
+                );
+                assert.equal(
+                    await memberEmail.getAttribute('aria-describedby'),
+                    'member-email-error',
+                );
+                await page.waitForFunction(
+                    () => document.activeElement?.id === 'member-email',
+                );
+                await memberEmail.fill('new@example.com');
+                assert.equal(
+                    await memberEmail.getAttribute('aria-invalid'),
+                    null,
+                );
+                await memberDialog
+                    .getByRole('button', { name: 'Add member' })
+                    .click();
+                await memberDialog
+                    .getByText('The password confirmation does not match.')
+                    .waitFor();
+                const password = memberDialog.getByLabel(
+                    'Temporary password (required)',
+                );
+                assert.equal(
+                    await password.getAttribute('aria-describedby'),
+                    'member-password-help member-password-error',
+                );
+                await page.waitForFunction(
+                    () => document.activeElement?.id === 'member-password',
+                );
+                await memberDialog
+                    .getByLabel('Confirm password (required)')
+                    .fill('Password1!');
+                assert.equal(await password.getAttribute('aria-invalid'), null);
+                await memberDialog
+                    .getByRole('button', { name: 'Add member' })
+                    .click();
+                await memberDialog.waitFor({ state: 'hidden' });
+                assert.deepEqual(
+                    await page.evaluate(() => window.memberSubmissions),
+                    [
+                        {
+                            name: 'New Member',
+                            email: 'existing@example.com',
+                            password: 'Password1!',
+                            password_confirmation: 'Incorrect1!',
+                            role: 'editor',
+                        },
+                        {
+                            name: 'New Member',
+                            email: 'new@example.com',
+                            password: 'Password1!',
+                            password_confirmation: 'Incorrect1!',
+                            role: 'editor',
+                        },
+                        {
+                            name: 'New Member',
+                            email: 'new@example.com',
+                            password: 'Password1!',
+                            password_confirmation: 'Password1!',
+                            role: 'editor',
+                        },
+                    ],
+                );
+                assert.equal(
+                    await addMember.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+                await addMember.click();
+                assert.equal(
+                    await memberDialog
+                        .getByLabel('Name (required)')
+                        .inputValue(),
+                    '',
+                );
+                await page.goto(
+                    `http://127.0.0.1:${server.address().port}?viewer`,
+                );
+                assert.equal(
+                    await page
+                        .getByRole('button', { name: 'Add member' })
+                        .count(),
+                    0,
                 );
             } finally {
                 if (browser) await browser.close();

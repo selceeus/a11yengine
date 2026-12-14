@@ -16,6 +16,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -30,6 +37,11 @@ type Invitation = {
     id: number;
     email: string;
     created_at: string;
+};
+
+type Role = {
+    value: string;
+    label: string;
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -48,10 +60,12 @@ export default function Index({
     members,
     invitations,
     canManageTeam,
+    availableRoles,
 }: {
     members: Member[];
     invitations: Invitation[];
     canManageTeam: boolean;
+    availableRoles: Role[];
 }) {
     const { flash, auth } = usePage().props;
     const [inviteOpen, setInviteOpen] = useState(false);
@@ -66,11 +80,7 @@ export default function Index({
                     <h1 className="mb-4 text-2xl font-bold">Team</h1>
                     <div className="flex flex-wrap gap-2">
                         {canManageTeam && (
-                            <Button asChild size="sm">
-                                <Link href={TeamController.create().url}>
-                                    Add member
-                                </Link>
-                            </Button>
+                            <AddMemberDialog availableRoles={availableRoles} />
                         )}
                         <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
                             <DialogTrigger asChild>
@@ -288,6 +298,211 @@ export default function Index({
                 )}
             </div>
         </AppLayout>
+    );
+}
+
+function AddMemberDialog({ availableRoles }: { availableRoles: Role[] }) {
+    const [open, setOpen] = useState(false);
+    const contentRef = useRef<HTMLDivElement>(null);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button size="sm">Add member</Button>
+            </DialogTrigger>
+            <DialogContent
+                ref={contentRef}
+                className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+            >
+                <DialogHeader>
+                    <DialogTitle>Add team member</DialogTitle>
+                    <DialogDescription>
+                        Create a new user and add them directly to your team.
+                    </DialogDescription>
+                </DialogHeader>
+                <Form
+                    {...TeamController.store.form()}
+                    aria-label="Add team member"
+                    className="flex flex-col gap-5"
+                    onSuccess={() => setOpen(false)}
+                    onError={() => {
+                        requestAnimationFrame(() =>
+                            contentRef.current
+                                ?.querySelector<HTMLElement>(
+                                    '[aria-invalid="true"]',
+                                )
+                                ?.focus(),
+                        );
+                    }}
+                >
+                    {({ errors, processing, clearErrors }) => (
+                        <>
+                            <div className="grid gap-2">
+                                <Label htmlFor="member-name">
+                                    Name (required)
+                                </Label>
+                                <Input
+                                    id="member-name"
+                                    name="name"
+                                    type="text"
+                                    autoComplete="off"
+                                    required
+                                    aria-invalid={
+                                        errors.name ? true : undefined
+                                    }
+                                    aria-describedby={
+                                        errors.name
+                                            ? 'member-name-error'
+                                            : undefined
+                                    }
+                                    onChange={() => clearErrors('name')}
+                                />
+                                <InputError
+                                    id="member-name-error"
+                                    message={errors.name}
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="member-email">
+                                    Email address (required)
+                                </Label>
+                                <Input
+                                    id="member-email"
+                                    name="email"
+                                    type="email"
+                                    autoComplete="off"
+                                    required
+                                    aria-invalid={
+                                        errors.email ? true : undefined
+                                    }
+                                    aria-describedby={
+                                        errors.email
+                                            ? 'member-email-error'
+                                            : undefined
+                                    }
+                                    onChange={() => clearErrors('email')}
+                                />
+                                <InputError
+                                    id="member-email-error"
+                                    message={errors.email}
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="member-password">
+                                    Temporary password (required)
+                                </Label>
+                                <Input
+                                    id="member-password"
+                                    name="password"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    required
+                                    aria-invalid={
+                                        errors.password ? true : undefined
+                                    }
+                                    aria-describedby={
+                                        errors.password
+                                            ? 'member-password-help member-password-error'
+                                            : 'member-password-help'
+                                    }
+                                    onChange={() => clearErrors('password')}
+                                />
+                                <p
+                                    id="member-password-help"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    The user will be required to change this on
+                                    first login.
+                                </p>
+                                <InputError
+                                    id="member-password-error"
+                                    message={errors.password}
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="member-password-confirmation">
+                                    Confirm password (required)
+                                </Label>
+                                <Input
+                                    id="member-password-confirmation"
+                                    name="password_confirmation"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    required
+                                    aria-invalid={
+                                        errors.password_confirmation
+                                            ? true
+                                            : undefined
+                                    }
+                                    aria-describedby={
+                                        errors.password_confirmation
+                                            ? 'member-password-confirmation-error'
+                                            : undefined
+                                    }
+                                    onChange={() =>
+                                        clearErrors(
+                                            'password',
+                                            'password_confirmation',
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    id="member-password-confirmation-error"
+                                    message={errors.password_confirmation}
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="member-role">
+                                    Role (optional)
+                                </Label>
+                                <Select
+                                    name="role"
+                                    onValueChange={() => clearErrors('role')}
+                                >
+                                    <SelectTrigger
+                                        id="member-role"
+                                        aria-invalid={
+                                            errors.role ? true : undefined
+                                        }
+                                        aria-describedby={
+                                            errors.role
+                                                ? 'member-role-error'
+                                                : undefined
+                                        }
+                                    >
+                                        <SelectValue placeholder="No role assigned" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {availableRoles.map((role) => (
+                                            <SelectItem
+                                                key={role.value}
+                                                value={role.value}
+                                            >
+                                                {role.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <InputError
+                                    id="member-role-error"
+                                    message={errors.role}
+                                />
+                            </div>
+                            <div className="flex flex-wrap justify-end gap-2">
+                                <DialogClose asChild>
+                                    <Button type="button" variant="outline">
+                                        Cancel
+                                    </Button>
+                                </DialogClose>
+                                <Button type="submit" disabled={processing}>
+                                    {processing ? 'Adding…' : 'Add member'}
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
     );
 }
 

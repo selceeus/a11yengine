@@ -54,12 +54,28 @@ it('forbids editing a member from another agency', function (): void {
 
 // ─── Create ──────────────────────────────────────────────────────────────────
 
-it('renders the create team member page for an agency admin', function (): void {
+it('redirects the old create page to the team page for an agency admin', function (): void {
     $this->actingAs($this->admin)
         ->get(route('team.members.create'))
-        ->assertOk()
-        ->assertInertia(
-            fn ($page) => $page->component('team/create')
+        ->assertRedirectToRoute('team.index');
+});
+
+it('provides member roles only to team managers', function (): void {
+    $this->actingAs($this->admin)
+        ->get(route('team.index'))
+        ->assertInertia(fn ($page) => $page
+            ->component('team/index')
+            ->where('canManageTeam', true)
+            ->has('availableRoles')
+            ->where('availableRoles', fn ($roles) => $roles->contains('value', UserRoleEnum::Editor->value))
+        );
+
+    $viewer = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->actingAs($viewer)
+        ->get(route('team.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('canManageTeam', false)
+            ->where('availableRoles', [])
         );
 });
 

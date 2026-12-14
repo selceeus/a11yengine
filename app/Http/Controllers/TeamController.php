@@ -42,16 +42,15 @@ class TeamController extends Controller
             'members' => $members,
             'invitations' => $invitations,
             'canManageTeam' => $canManageTeam,
+            'availableRoles' => $canManageTeam ? $this->availableRoles() : [],
         ]);
     }
 
-    public function create(): Response
+    public function create(): RedirectResponse
     {
         abort_unless(Auth::user()->canManageAgency($this->agency->id), 403);
 
-        return Inertia::render('team/create', [
-            'availableRoles' => $this->availableRoles(),
-        ]);
+        return redirect()->route('team.index');
     }
 
     public function store(StoreTeamMemberRequest $request, CreateTeamMember $createTeamMember): RedirectResponse
