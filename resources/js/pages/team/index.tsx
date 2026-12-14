@@ -1,9 +1,19 @@
 import { Form, Head, Link, usePage, useForm } from '@inertiajs/react';
+import { useRef, useState } from 'react';
 import SendInvitationController from '@/actions/App/Http/Controllers/SendInvitationController';
 import * as TeamController from '@/actions/App/Http/Controllers/TeamController';
 import InputError from '@/components/input-error';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
@@ -44,21 +54,105 @@ export default function Index({
     canManageTeam: boolean;
 }) {
     const { flash, auth } = usePage().props;
+    const [inviteOpen, setInviteOpen] = useState(false);
+    const emailRef = useRef<HTMLInputElement>(null);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Team" />
 
             <div className="flex flex-col gap-8 p-6">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="mb-4 text-2xl font-bold">Team</h1>
-                    {canManageTeam && (
-                        <Button asChild size="sm">
-                            <Link href={TeamController.create().url}>
-                                Add member
-                            </Link>
-                        </Button>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                        {canManageTeam && (
+                            <Button asChild size="sm">
+                                <Link href={TeamController.create().url}>
+                                    Add member
+                                </Link>
+                            </Button>
+                        )}
+                        <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+                            <DialogTrigger asChild>
+                                <Button size="sm">Invite a team member</Button>
+                            </DialogTrigger>
+                            <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+                                <DialogHeader>
+                                    <DialogTitle>
+                                        Invite a team member
+                                    </DialogTitle>
+                                    <DialogDescription>
+                                        Send an invitation to a team member's
+                                        email address.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <Form
+                                    {...SendInvitationController.form()}
+                                    className="flex flex-col gap-4"
+                                    onSuccess={() => setInviteOpen(false)}
+                                    onError={() => {
+                                        requestAnimationFrame(() =>
+                                            emailRef.current?.focus(),
+                                        );
+                                    }}
+                                >
+                                    {({ errors, processing, clearErrors }) => (
+                                        <>
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="invite-email">
+                                                    Email address (required)
+                                                </Label>
+                                                <Input
+                                                    ref={emailRef}
+                                                    id="invite-email"
+                                                    name="email"
+                                                    type="email"
+                                                    placeholder="colleague@example.com"
+                                                    autoComplete="off"
+                                                    required
+                                                    aria-invalid={
+                                                        errors.email
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    aria-describedby={
+                                                        errors.email
+                                                            ? 'invite-email-error'
+                                                            : undefined
+                                                    }
+                                                    onChange={() =>
+                                                        clearErrors('email')
+                                                    }
+                                                />
+                                                <InputError
+                                                    id="invite-email-error"
+                                                    message={errors.email}
+                                                />
+                                            </div>
+                                            <div className="flex flex-wrap justify-end gap-2">
+                                                <DialogClose asChild>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                    >
+                                                        Cancel
+                                                    </Button>
+                                                </DialogClose>
+                                                <Button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                >
+                                                    {processing
+                                                        ? 'Sending…'
+                                                        : 'Send invitation'}
+                                                </Button>
+                                            </div>
+                                        </>
+                                    )}
+                                </Form>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
                 </div>
 
                 {flash.status && (
@@ -192,44 +286,6 @@ export default function Index({
                         </div>
                     </section>
                 )}
-
-                {/* Invite form */}
-                <section>
-                    <h2 className="mb-4 text-sm">Invite a team member</h2>
-                    <div className="max-w-md rounded border bg-card p-6">
-                        <Form
-                            {...SendInvitationController.form()}
-                            className="flex flex-col gap-4"
-                        >
-                            {({ errors, processing }) => (
-                                <>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="email">
-                                            Email address
-                                        </Label>
-                                        <Input
-                                            id="email"
-                                            name="email"
-                                            type="email"
-                                            placeholder="colleague@example.com"
-                                            autoComplete="off"
-                                        />
-                                        <InputError message={errors.email} />
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        disabled={processing}
-                                        className="w-fit"
-                                    >
-                                        {processing
-                                            ? 'Sending…'
-                                            : 'Send invitation'}
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
-                    </div>
-                </section>
             </div>
         </AppLayout>
     );
