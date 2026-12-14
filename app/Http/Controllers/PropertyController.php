@@ -55,6 +55,8 @@ class PropertyController extends Controller
             ->orderBy('name')
             ->get();
 
+        $canCreateProperty = request()->user()->can('create', Property::class);
+
         return Inertia::render('properties/index', [
             'properties' => $properties,
             'filters' => $filters,
@@ -64,25 +66,19 @@ class PropertyController extends Controller
                 PropertyIndustry::cases(),
             ),
             'statuses' => Property::query()->distinct()->orderBy('status')->pluck('status'),
+            'canCreateProperty' => $canCreateProperty,
+            'availableOrganizations' => $canCreateProperty
+                ? $this->agency->organizations()->select(['id', 'name'])->orderBy('name')->get()
+                : [],
+            'openCreateDialog' => $canCreateProperty && session('open_property_create', false),
         ]);
     }
 
-    public function create(): Response
+    public function create(): RedirectResponse
     {
         $this->authorize('create', Property::class);
 
-        $organizations = $this->agency->organizations()
-            ->select(['id', 'name'])
-            ->orderBy('name')
-            ->get();
-
-        return Inertia::render('properties/create', [
-            'organizations' => $organizations,
-            'industries' => array_map(
-                fn (PropertyIndustry $i) => ['value' => $i->value, 'label' => $i->label(), 'risk' => $i->legalRiskLevel()],
-                PropertyIndustry::cases(),
-            ),
-        ]);
+        return redirect()->route('properties.index')->with('open_property_create', true);
     }
 
     public function store(StorePropertyRequest $request): RedirectResponse

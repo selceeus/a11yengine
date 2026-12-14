@@ -22,7 +22,7 @@ beforeEach(function (): void {
 it('returns the organizations index page', function (): void {
     $this->get(route('organizations.index'))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('organizations/index'));
+        ->assertInertia(fn ($page) => $page->component('organizations/index')->where('canCreateOrganization', true));
 });
 
 it('passes organizations belonging to the agency', function (): void {
@@ -45,10 +45,19 @@ it('redirects unauthenticated users from the index', function (): void {
 
 // ─── create ─────────────────────────────────────────────────────────────────
 
-it('returns the create organization page', function (): void {
+it('redirects the old create page to the organizations index', function (): void {
     $this->get(route('organizations.create'))
-        ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('organizations/create'));
+        ->assertRedirectToRoute('organizations.index');
+});
+
+it('does not allow other members to create organizations', function (): void {
+    $viewer = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->actingAs($viewer)
+        ->get(route('organizations.index'))
+        ->assertInertia(fn ($page) => $page->where('canCreateOrganization', false));
+
+    $this->get(route('organizations.create'))->assertForbidden();
+    $this->post(route('organizations.store'), ['name' => 'Forbidden'])->assertForbidden();
 });
 
 // ─── store ───────────────────────────────────────────────────────────────────

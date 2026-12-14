@@ -15,6 +15,7 @@ use App\Models\Scan;
 use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -40,14 +41,15 @@ class OrganizationController extends Controller
         return Inertia::render('organizations/index', [
             'organizations' => $organizations,
             'filters' => request()->only(['search']),
+            'canCreateOrganization' => Gate::allows('create', Organization::class),
         ]);
     }
 
-    public function create(): Response
+    public function create(): RedirectResponse
     {
         $this->authorize('create', Organization::class);
 
-        return Inertia::render('organizations/create');
+        return redirect()->route('organizations.index');
     }
 
     public function store(StoreOrganizationRequest $request): RedirectResponse

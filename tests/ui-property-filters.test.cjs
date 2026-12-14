@@ -23,7 +23,7 @@ test('property lists combine filters and reset without changing organization sta
                     ? <Organization organization={{id: 1, name: 'Example', domain: null, status: 'active', properties}} stats={{open_issue_count: 7, latest_scan_date: null, risk_score: 2}} recentScans={[]} />
                     : location.pathname === '/clusters'
                     ? <Clusters properties={properties} />
-                    : <Properties properties={properties} filters={{}} organizations={[{id: 1, name: 'Example'}]} industries={[{value: 'retail', label: 'Retail'}]} statuses={['active', 'inactive']} />;
+                    : <Properties properties={properties} filters={{}} organizations={[{id: 1, name: 'Example'}]} availableOrganizations={[{id: 1, name: 'Example'}]} canCreateProperty={true} openCreateDialog={false} industries={[{value: 'retail', label: 'Retail'}]} statuses={['active', 'inactive']} />;
                 createRoot(document.getElementById('root')).render(view);
             `,
             resolveDir: root,
@@ -53,11 +53,11 @@ test('property lists combine filters and reset without changing organization sta
                             resolveDir: root,
                             contents:
                                 importPath === '@inertiajs/react'
-                                    ? "import React from 'react'; export const Head = () => null; export const Link = ({children, ...props}) => <a {...props}>{children}</a>; export const useForm = () => ({delete: () => {}, processing: false}); export const usePage = () => ({props: {auth: {agencyId: null}}}); export const router = {get: (url, query) => {window.lastQuery = query}, visit: () => {}};"
+                                    ? "import React from 'react'; export const Form = () => null; export const Head = () => null; export const Link = ({children, ...props}) => <a {...props}>{children}</a>; export const useForm = () => ({delete: () => {}, processing: false}); export const usePage = () => ({props: {auth: {agencyId: null}}}); export const router = {get: (url, query) => {window.lastQuery = query}, visit: () => {}};"
                                     : importPath.includes('app-layout')
                                       ? "import React from 'react'; export default function Layout({children}) { return <main>{children}</main>; }"
                                       : importPath.includes('Controllers')
-                                        ? "const route = (id) => ({url: '/test/' + (id || '')}); export default route; export const index = route, show = route, create = route, edit = route, destroy = route;"
+                                        ? "const route = (id) => ({url: '/test/' + (id || '')}); export default route; export const index = route, show = route, create = route, edit = route, destroy = route; export const store = {form: () => ({action: '/test', method: 'post'})};"
                                         : importPath.includes('StatCard')
                                           ? "import React from 'react'; export const StatCard = ({label, value}) => <div>{label}: {value}</div>;"
                                           : "import React from 'react'; export const IssueSeverityChart = () => null, ScanActivityChart = () => null, OrgRiskTrendsChart = () => null, TopAtRiskPropertiesBarChart = () => null;",

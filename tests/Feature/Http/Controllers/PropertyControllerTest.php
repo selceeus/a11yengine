@@ -140,20 +140,58 @@ it('redirects unauthenticated users from the index', function (): void {
 
 // ─── create ─────────────────────────────────────────────────────────────────
 
-it('returns the create property page', function (): void {
+it('redirects the old create page to the properties modal', function (): void {
     $this->get(route('properties.create'))
-        ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('properties/create'));
+        ->assertRedirectToRoute('properties.index')
+        ->assertSessionHas('open_property_create', true);
+
+    $this->get(route('properties.index'))
+        ->assertInertia(fn ($page) => $page->component('properties/index')->where('openCreateDialog', true));
 });
 
-it('passes the agency organizations to the create page', function (): void {
-    $this->get(route('properties.create'))
-        ->assertInertia(fn ($page) => $page->has('organizations', 1));
+it('passes all agency organizations to the create modal separately from filter options', function (): void {
+    $emptyOrganization = Organization::factory()->create(['agency_id' => $this->agency->id]);
+    Organization::factory()->create();
+
+    $this->get(route('properties.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('canCreateProperty', true)
+            ->has('organizations', 1)
+            ->has('availableOrganizations', 2)
+            ->where('availableOrganizations', fn ($organizations) => $organizations->contains('id', $emptyOrganization->id))
+        );
 });
 
-it('passes industries to the create page', function (): void {
-    $this->get(route('properties.create'))
+it('passes industries to the create modal', function (): void {
+    $this->get(route('properties.index'))
         ->assertInertia(fn ($page) => $page->has('industries'));
+});
+
+it('prevents viewers from opening the create modal', function (): void {
+    $viewer = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->actingAs($viewer)
+        ->withSession(['open_property_create' => true])
+        ->get(route('properties.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('canCreateProperty', false)
+            ->where('availableOrganizations', [])
+            ->where('openCreateDialog', false)
+        );
+    $this->get(route('properties.create'))->assertForbidden();
+});
+
+it('allows organization administrators to open the create modal', function (): void {
+    $orgAdmin = User::factory()
+        ->withRole(UserRoleEnum::OrgAdmin, orgId: $this->organization->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($orgAdmin)
+        ->get(route('properties.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('canCreateProperty', true)
+            ->has('availableOrganizations', 1)
+        );
+    $this->get(route('properties.create'))->assertRedirectToRoute('properties.index');
 });
 
 // ─── store ───────────────────────────────────────────────────────────────────
