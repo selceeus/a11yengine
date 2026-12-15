@@ -301,6 +301,45 @@ it('shows finding statistics separately for each scan date', function (): void {
             ->missing('audit.summary_statistics.info'));
 });
 
+it('counts distinct problems once per rule and element within a scan', function (): void {
+    $scan = Scan::factory()->completed()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'total_violations' => 3,
+        'completed_at' => '2026-03-01 10:00:00',
+    ]);
+
+    foreach ([
+        ['color-contrast', '.footer a', 'https://example.test/a'],
+        ['color-contrast', '.footer a', 'https://example.test/b'],
+        ['color-contrast', '.header a', 'https://example.test/a'],
+        ['sr-screen-reader-label', '.footer a', 'https://example.test/a'],
+    ] as [$rule, $element, $url]) {
+        Finding::factory()->create([
+            'agency_id' => $this->agency->id,
+            'property_id' => $this->property->id,
+            'scan_id' => $scan->id,
+            'rule_key' => $rule,
+            'element_identifier' => $element,
+            'page_url' => $url,
+            'fingerprint' => Finding::fingerprintFor($rule, $element, $url),
+        ]);
+    }
+
+    $audit = Audit::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->completed()
+        ->create(['source_scan_ids' => [$scan->id]]);
+
+    $this->get(route('audits.show', $audit))
+        ->assertInertia(fn ($page) => $page
+            ->where('audit.scan_statistics.0.total_issues', 3)
+            ->where('audit.scan_statistics.0.distinct_problems', 2));
+});
+
 it('does not allow viewers to delete from the audit show page', function (): void {
     $audit = Audit::factory()
         ->for($this->agency)

@@ -2,6 +2,7 @@ export type ScanFindingStatistics = {
     scan_id: number;
     scan_date: string;
     total_issues: number;
+    distinct_problems?: number;
     critical: number;
     serious: number;
     moderate: number;
@@ -34,6 +35,10 @@ export function FindingStatisticsTable({
         );
     }
 
+    const showDistinctProblems = statistics.some(
+        (scan) => scan.distinct_problems !== undefined,
+    );
+
     return (
         <div
             className="mt-4 max-w-full min-w-0 overflow-x-auto rounded-md border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -59,6 +64,14 @@ export function FindingStatisticsTable({
                         >
                             {totalLabel}
                         </th>
+                        {showDistinctProblems && (
+                            <th
+                                scope="col"
+                                className="px-3 py-2 text-right font-medium"
+                            >
+                                Distinct problems
+                            </th>
+                        )}
                         {severityColumns.map(({ key, label }) => (
                             <th
                                 key={key}
@@ -85,6 +98,11 @@ export function FindingStatisticsTable({
                             <td className="px-3 py-2 text-right tabular-nums">
                                 {scan.total_issues}
                             </td>
+                            {showDistinctProblems && (
+                                <td className="px-3 py-2 text-right tabular-nums">
+                                    {scan.distinct_problems ?? '—'}
+                                </td>
+                            )}
                             {severityColumns.map(({ key }) => (
                                 <td
                                     key={key}
@@ -97,6 +115,12 @@ export function FindingStatisticsTable({
                     ))}
                 </tbody>
             </table>
+            {showDistinctProblems && (
+                <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+                    {totalLabel} counts every failing element on every page.
+                    Distinct problems count each rule and element once per scan.
+                </p>
+            )}
         </div>
     );
 }

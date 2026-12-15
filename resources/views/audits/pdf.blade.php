@@ -50,6 +50,7 @@
                         <tr>
                             <th scope="col">Scan date</th>
                             <th scope="col">Scan total</th>
+                            <th scope="col">Distinct problems</th>
                             <th scope="col">Critical</th>
                             <th scope="col">Serious</th>
                             <th scope="col">Moderate</th>
@@ -61,6 +62,7 @@
                             <tr>
                                 <th scope="row">{{ $scan['scan_date'] }} (scan #{{ $scan['scan_id'] }})</th>
                                 <td>{{ $scan['total_issues'] }}</td>
+                                <td>{{ $scan['distinct_problems'] }}</td>
                                 <td>{{ $scan['critical'] }}</td>
                                 <td>{{ $scan['serious'] }}</td>
                                 <td>{{ $scan['moderate'] }}</td>
@@ -70,6 +72,7 @@
                     </tbody>
                 </table>
             </div>
+            <p>Scan total counts every failing element on every page. Distinct problems count each rule and element once per scan.</p>
         @else
             <p>No completed scans are available for this audit.</p>
         @endif

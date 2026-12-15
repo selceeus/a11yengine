@@ -206,7 +206,7 @@ class AuditController extends Controller
                     'Scan total',
                     '',
                     'Scan #'.$scan['scan_id'].' — '.$scan['scan_date'],
-                    'Total violations: '.$scan['total_issues'],
+                    'Total violations: '.$scan['total_issues'].'; Distinct problems: '.$scan['distinct_problems'],
                     'Critical: '.$scan['critical'].'; Serious: '.$scan['serious'].'; Moderate: '.$scan['moderate'].'; Minor: '.$scan['minor'],
                     $wcagStandards,
                 ]);

@@ -63,7 +63,8 @@ class GatherAuditContext
 
     /**
      * @param  array<int, int>  $scanIds
-     * @return list<array{scan_id: int, scan_date: string, total_issues: int, critical: int, serious: int, moderate: int, minor: int}>
+     *                                    Distinct problems count unique rule and element pairs, so an element repeated across pages counts once.
+     * @return list<array{scan_id: int, scan_date: string, total_issues: int, distinct_problems: int, critical: int, serious: int, moderate: int, minor: int}>
      */
     public function findingStatisticsByScan(?int $propertyId, array $scanIds): array
     {
@@ -81,7 +82,15 @@ class GatherAuditContext
             ->get()
             ->groupBy('scan_id');
 
-        return $scans->map(function (Scan $scan) use ($findingsByScan): array {
+        $distinctProblemsByScan = Finding::withoutGlobalScopes()
+            ->whereIn('scan_id', $scans->modelKeys())
+            ->contributesToScanTotal()
+            ->select('scan_id', 'rule_key', 'element_identifier')
+            ->distinct()
+            ->get()
+            ->countBy('scan_id');
+
+        return $scans->map(function (Scan $scan) use ($findingsByScan, $distinctProblemsByScan): array {
             $counts = [
                 'critical' => 0,
                 'serious' => 0,
@@ -104,6 +113,7 @@ class GatherAuditContext
                 'scan_id' => $scan->id,
                 'scan_date' => $scan->completed_at?->format('F j, Y') ?? 'Not recorded',
                 'total_issues' => (int) ($scan->total_violations ?? 0),
+                'distinct_problems' => (int) $distinctProblemsByScan->get($scan->id, 0),
                 ...$counts,
             ];
         })->all();
