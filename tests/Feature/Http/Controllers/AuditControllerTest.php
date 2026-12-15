@@ -1,12 +1,17 @@
 <?php
 
 use App\Enums\AuditStatus;
+use App\Enums\FindingSeverity;
+use App\Enums\PdfScanStatus;
 use App\Enums\UserRole as UserRoleEnum;
 use App\Jobs\GenerateAiAuditJob;
 use App\Models\Agency;
 use App\Models\Audit;
+use App\Models\Finding;
 use App\Models\Organization;
+use App\Models\PdfDocument;
 use App\Models\Property;
+use App\Models\Scan;
 use App\Models\User;
 use App\Services\PdfRenderer;
 use Illuminate\Support\Facades\Queue;
@@ -200,6 +205,102 @@ it('returns the audit show page', function (): void {
         ->assertInertia(fn ($page) => $page->component('audits/show')->where('canDelete', true));
 });
 
+it('shows finding statistics separately for each scan date', function (): void {
+    $olderScan = Scan::factory()->completed()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'total_violations' => 2,
+        'completed_at' => '2026-03-01 10:00:00',
+    ]);
+    $newerScan = Scan::factory()->completed()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'total_violations' => 2,
+        'completed_at' => '2026-03-02 10:00:00',
+    ]);
+
+    foreach ([
+        [$olderScan, FindingSeverity::CRITICAL],
+        [$olderScan, FindingSeverity::INFO],
+        [$newerScan, FindingSeverity::SERIOUS],
+        [$newerScan, FindingSeverity::MINOR],
+    ] as [$scan, $severity]) {
+        Finding::factory()->create([
+            'agency_id' => $this->agency->id,
+            'property_id' => $this->property->id,
+            'scan_id' => $scan->id,
+            'severity' => $severity,
+        ]);
+    }
+
+    Finding::factory()->create([
+        'agency_id' => $this->agency->id,
+        'property_id' => $this->property->id,
+        'scan_id' => $newerScan->id,
+        'severity' => FindingSeverity::CRITICAL,
+        'rule_key' => 'sr-screen-reader-label',
+    ]);
+
+    $pdf = PdfDocument::factory()
+        ->for($this->agency)
+        ->for($this->property)
+        ->for($newerScan)
+        ->create([
+            'status' => PdfScanStatus::Completed,
+            'violation_count' => 2,
+            'filename' => 'accessibility-guide.pdf',
+        ]);
+    $pdf->violations()->createMany([
+        [
+            'rule_key' => 'pdf/untagged',
+            'severity' => FindingSeverity::SERIOUS,
+            'description' => 'The PDF is missing document tags.',
+        ],
+        [
+            'rule_key' => 'pdf/no-title',
+            'severity' => FindingSeverity::MODERATE,
+            'description' => 'The PDF has no document title.',
+        ],
+    ]);
+
+    $audit = Audit::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->completed()
+        ->create([
+            'source_scan_ids' => [$olderScan->id, $newerScan->id],
+            'summary_statistics' => [
+                'count_basis' => 'findings',
+                'total_issues' => 4,
+                'info' => 1,
+            ],
+        ]);
+
+    $this->get(route('audits.show', $audit))
+        ->assertInertia(fn ($page) => $page
+            ->has('audit.scan_statistics', 2)
+            ->where('audit.scan_statistics.0.scan_id', $newerScan->id)
+            ->where('audit.scan_statistics.0.scan_date', 'March 2, 2026')
+            ->where('audit.scan_statistics.0.total_issues', 2)
+            ->where('audit.scan_statistics.0.serious', 1)
+            ->where('audit.scan_statistics.0.minor', 1)
+            ->where('audit.screen_reader_statistics.0.total_issues', 1)
+            ->where('audit.screen_reader_statistics.0.critical', 1)
+            ->where('audit.pdf_statistics.0.pdf_count', 1)
+            ->where('audit.pdf_statistics.0.violation_count', 2)
+            ->where('audit.pdf_statistics.0.documents.0.filename', 'accessibility-guide.pdf')
+            ->where('audit.pdf_statistics.0.documents.0.violation_count', 2)
+            ->missing('audit.pdf_statistics.0.documents.0.status')
+            ->missing('audit.pdf_statistics.0.documents.0.violations')
+            ->where('audit.scan_statistics.1.scan_id', $olderScan->id)
+            ->where('audit.scan_statistics.1.total_issues', 2)
+            ->where('audit.scan_statistics.1.critical', 1)
+            ->missing('audit.summary_statistics.info'));
+});
+
 it('does not allow viewers to delete from the audit show page', function (): void {
     $audit = Audit::factory()
         ->for($this->agency)
@@ -266,10 +367,40 @@ it('exports a completed audit as CSV', function (): void {
         ->for($this->property)
         ->completed()
         ->create();
+    $scan = Scan::factory()->completed()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $pdf = PdfDocument::factory()
+        ->for($this->agency)
+        ->for($this->property)
+        ->for($scan)
+        ->create([
+            'status' => PdfScanStatus::Completed,
+            'filename' => 'guide.pdf',
+            'violation_count' => 1,
+        ]);
+    $pdf->violations()->create([
+        'rule_key' => 'pdf/untagged',
+        'severity' => FindingSeverity::SERIOUS,
+        'description' => 'PDF is missing tags.',
+    ]);
+    $audit->update(['source_scan_ids' => [$scan->id]]);
 
-    $this->get(route('audits.export', ['audit' => $audit, 'format' => 'csv']))
+    $response = $this->get(route('audits.export', ['audit' => $audit, 'format' => 'csv']))
         ->assertOk()
         ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+
+    $csv = $response->streamedContent();
+    $rows = array_map('str_getcsv', array_filter(explode("\n", $csv)));
+    $pdfRows = array_values(array_filter($rows, fn (array $row): bool => $row[0] === 'PDF'));
+
+    expect($pdfRows)->toHaveCount(1)
+        ->and($pdfRows[0])->toContain('guide.pdf')
+        ->and($pdfRows[0])->toContain('PDF violations: 1')
+        ->and($pdfRows[0][1])->toBe('')
+        ->and($csv)->not->toContain('pdf/untagged');
 });
 
 it('exports a completed audit as a PDF attachment', function (): void {
@@ -302,6 +433,45 @@ it('exports a completed audit as standalone accessible HTML', function (): void 
         ->for($this->property)
         ->completed()
         ->create();
+    $scan = Scan::factory()->completed()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'total_violations' => 1,
+        'completed_at' => '2026-03-03 10:00:00',
+    ]);
+    Finding::factory()->create([
+        'agency_id' => $this->agency->id,
+        'property_id' => $this->property->id,
+        'scan_id' => $scan->id,
+        'severity' => FindingSeverity::INFO,
+    ]);
+    Finding::factory()->create([
+        'agency_id' => $this->agency->id,
+        'property_id' => $this->property->id,
+        'scan_id' => $scan->id,
+        'severity' => FindingSeverity::SERIOUS,
+        'rule_key' => 'sr-screen-reader-name',
+    ]);
+    $pdf = PdfDocument::factory()
+        ->for($this->agency)
+        ->for($this->property)
+        ->for($scan)
+        ->create([
+            'status' => PdfScanStatus::Completed,
+            'violation_count' => 1,
+            'filename' => 'guide.pdf',
+        ]);
+    $pdf->violations()->create([
+        'rule_key' => 'pdf/untagged',
+        'severity' => FindingSeverity::SERIOUS,
+        'description' => 'PDF is missing tags.',
+        'page_number' => 2,
+    ]);
+    $audit->update([
+        'source_scan_ids' => [$scan->id],
+        'compliance_status' => ['wcag_a' => 'pass'],
+    ]);
 
     $this->mock(PdfRenderer::class)->shouldNotReceive('render');
 
@@ -314,6 +484,15 @@ it('exports a completed audit as standalone accessible HTML', function (): void 
         ->toContain('<html lang="en"')
         ->toContain('<main')
         ->toContain('scope="row"')
+        ->toContain('Finding statistics')
+        ->toContain('March 3, 2026 (scan #'.$scan->id.')')
+        ->toContain('Screen reader violations')
+        ->toContain('PDFs and violations')
+        ->toContain('guide.pdf')
+        ->toContain('WCAG Compliance')
+        ->not->toContain('pdf/untagged')
+        ->not->toContain('Informational')
+        ->not->toContain('This AI assessment is not a conformance determination.')
         ->not->toContain('<script');
 });
 

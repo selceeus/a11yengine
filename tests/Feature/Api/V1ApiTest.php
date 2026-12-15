@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ApiKeyScope;
+use App\Enums\FindingSeverity;
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
 use App\Enums\ScanJourneyAction;
@@ -9,6 +10,7 @@ use App\Jobs\RunScanJob;
 use App\Models\Agency;
 use App\Models\ApiKey;
 use App\Models\Audit;
+use App\Models\Finding;
 use App\Models\Issue;
 use App\Models\Organization;
 use App\Models\Property;
@@ -323,10 +325,37 @@ it('requires API callers to acknowledge interactive journey actions', function (
 it('returns an audit report only to a key with report access', function (): void {
     $agency = Agency::factory()->create();
     $token = createV1ApiKey($agency, [ApiKeyScope::ReportsRead->value]);
-    $audit = Audit::factory()->create(['agency_id' => $agency->id]);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $scan = Scan::factory()->completed()->create([
+        'agency_id' => $agency->id,
+        'property_id' => $property->id,
+        'total_violations' => 12,
+    ]);
+    $audit = Audit::factory()->create([
+        'agency_id' => $agency->id,
+        'property_id' => $property->id,
+        'source_scan_ids' => [$scan->id],
+        'summary_statistics' => ['total_violations' => 999],
+    ]);
+
+    Finding::factory()->count(2)->create([
+        'agency_id' => $agency->id,
+        'scan_id' => $scan->id,
+        'property_id' => $property->id,
+        'severity' => FindingSeverity::CRITICAL,
+    ]);
+    Finding::factory()->create([
+        'agency_id' => $agency->id,
+        'scan_id' => $scan->id,
+        'property_id' => $property->id,
+        'rule_key' => 'sr-labels',
+        'severity' => FindingSeverity::CRITICAL,
+    ]);
 
     $this->getJson("/api/v1/reports/audits/{$audit->id}", [
         'Authorization' => 'Bearer '.$token['plaintext'],
     ])->assertOk()
-        ->assertJsonPath('data.id', $audit->id);
+        ->assertJsonPath('data.id', $audit->id)
+        ->assertJsonPath('data.summary_statistics.total_issues', 12)
+        ->assertJsonPath('data.summary_statistics.critical', 2);
 });

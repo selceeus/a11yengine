@@ -3,13 +3,16 @@
 use App\Enums\ActivityLogEvent;
 use App\Enums\ConformanceReportStatus;
 use App\Enums\ConformanceValue;
+use App\Enums\FindingSeverity;
 use App\Enums\UserRole as UserRoleEnum;
 use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Audit;
 use App\Models\ConformanceReport;
+use App\Models\Finding;
 use App\Models\Organization;
 use App\Models\Property;
+use App\Models\Scan;
 use App\Models\SharedLink;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -39,6 +42,20 @@ it('creates a hashed link for completed audits and exposes the raw URL only once
             'prompt_context' => 'PRIVATE PROMPT DATA',
             'raw_ai_response' => 'PRIVATE MODEL RESPONSE',
         ]);
+    $scan = Scan::factory()->completed()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'total_violations' => 1,
+        'completed_at' => '2026-03-03 10:00:00',
+    ]);
+    Finding::factory()->create([
+        'agency_id' => $this->agency->id,
+        'property_id' => $this->property->id,
+        'scan_id' => $scan->id,
+        'severity' => FindingSeverity::CRITICAL,
+    ]);
+    $audit->update(['source_scan_ids' => [$scan->id]]);
 
     $this->post(route('share-links.store'), [
         'report_type' => 'audit',
@@ -81,6 +98,11 @@ it('creates a hashed link for completed audits and exposes the raw URL only once
             ->component('shared/show')
             ->where('requiresPassword', false)
             ->where('report.type', 'audit')
+            ->where('report.scan_statistics.0.scan_date', 'March 3, 2026')
+            ->where('report.scan_statistics.0.critical', 1)
+            ->where('report.scan_statistics.0.total_issues', 1)
+            ->where('report.screen_reader_statistics.0.total_issues', 0)
+            ->where('report.pdf_statistics.0.pdf_count', 0)
             ->missing('report.prompt_context')
             ->missing('report.raw_ai_response'));
 

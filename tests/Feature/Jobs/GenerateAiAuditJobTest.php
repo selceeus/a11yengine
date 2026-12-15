@@ -49,11 +49,12 @@ it('transitions status from Pending through Processing to Completed on success',
         ->and($fresh->generated_at)->not->toBeNull();
 });
 
-it('counts findings only from selected completed scans instead of trusting AI totals', function (): void {
+it('uses selected scan totals and excludes auxiliary audit findings', function (): void {
     $selected = Scan::factory()->completed()->create([
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
         'property_id' => $this->property->id,
+        'total_violations' => 2,
     ]);
     $other = Scan::factory()->completed()->create([
         'agency_id' => $this->agency->id,
@@ -68,6 +69,13 @@ it('counts findings only from selected completed scans instead of trusting AI to
             'severity' => $severity,
         ]);
     }
+    Finding::factory()->create([
+        'agency_id' => $this->agency->id,
+        'property_id' => $this->property->id,
+        'scan_id' => $selected->id,
+        'severity' => FindingSeverity::CRITICAL,
+        'rule_key' => 'sr-screen-reader-name',
+    ]);
     $this->audit->update(['source_scan_ids' => [$selected->id]]);
     Ai::fakeAgent(AuditAgent::class, [[
         'overall_score' => 99,
@@ -78,12 +86,12 @@ it('counts findings only from selected completed scans instead of trusting AI to
     (new GenerateAiAuditJob($this->audit))->handle(app(\App\Services\AiAuditService::class));
 
     expect($this->audit->fresh()->summary_statistics)->toMatchArray([
-        'count_basis' => 'findings',
+        'count_basis' => 'scan_total_violations',
         'total_issues' => 2,
         'critical' => 1,
         'serious' => 0,
-        'info' => 1,
-    ])->and($this->audit->fresh()->overall_score)->toBeNull();
+    ])->not->toHaveKey('info')
+        ->and($this->audit->fresh()->overall_score)->toBeNull();
 });
 
 it('populates executive_summary from AI response', function (): void {

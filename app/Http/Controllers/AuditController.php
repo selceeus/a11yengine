@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Concerns\Exportable;
 use App\Domain\Audits\CompareAuditTrends;
+use App\Domain\Audits\GatherAuditContext;
 use App\Domain\Scans\ScanConfig;
 use App\Enums\AuditStatus;
 use App\Enums\ShareableReportType;
@@ -26,7 +27,10 @@ class AuditController extends Controller
     use AuthorizesRequests;
     use Exportable;
 
-    public function __construct(private readonly CompareAuditTrends $trends) {}
+    public function __construct(
+        private readonly CompareAuditTrends $trends,
+        private readonly GatherAuditContext $auditContext,
+    ) {}
 
     public function index(Request $request): InertiaResponse
     {
@@ -97,7 +101,7 @@ class AuditController extends Controller
         $canManageShareLinks = $shareLinks->canManage($request->user(), $type, $audit);
 
         return Inertia::render('audits/show', [
-            'audit' => $this->formatAudit($audit),
+            'audit' => $this->formatAudit($audit, true),
             'trend' => $trend,
             'canDelete' => $request->user()->can('delete', $audit),
             'canManageShareLinks' => $canManageShareLinks,
@@ -164,6 +168,7 @@ class AuditController extends Controller
                 [
                     'audit' => $audit,
                     'wcagStandards' => $this->wcagStandards($audit),
+                    ...$this->reportStatistics($audit),
                 ],
                 'audit-'.$audit->id.'-'.now()->format('Y-m-d'),
                 $format,
@@ -179,7 +184,7 @@ class AuditController extends Controller
         $filename = 'audit-'.$audit->id.'-'.now()->format('Y-m-d').'.json';
 
         return response()->json([
-            ...$this->formatAudit($audit),
+            ...$this->formatAudit($audit, true),
             'wcag_standards' => $this->wcagStandards($audit),
         ])
             ->withHeaders(['Content-Disposition' => "attachment; filename=\"{$filename}\""]);
@@ -194,6 +199,42 @@ class AuditController extends Controller
 
             fputcsv($handle, ['Type', 'Priority/Severity', 'Title', 'Description', 'Details', 'WCAG Standard']);
             $wcagStandards = implode(', ', $this->wcagStandards($audit)) ?: 'Not captured';
+            $statistics = $this->reportStatistics($audit);
+
+            foreach ($statistics['scanStatistics'] as $scan) {
+                fputcsv($handle, [
+                    'Scan total',
+                    '',
+                    'Scan #'.$scan['scan_id'].' — '.$scan['scan_date'],
+                    'Total violations: '.$scan['total_issues'],
+                    'Critical: '.$scan['critical'].'; Serious: '.$scan['serious'].'; Moderate: '.$scan['moderate'].'; Minor: '.$scan['minor'],
+                    $wcagStandards,
+                ]);
+            }
+
+            foreach ($statistics['screenReaderStatistics'] as $scan) {
+                fputcsv($handle, [
+                    'Screen reader',
+                    '',
+                    'Scan #'.$scan['scan_id'].' — '.$scan['scan_date'],
+                    'Total violations: '.$scan['total_issues'],
+                    'Critical: '.$scan['critical'].'; Serious: '.$scan['serious'].'; Moderate: '.$scan['moderate'].'; Minor: '.$scan['minor'],
+                    $wcagStandards,
+                ]);
+            }
+
+            foreach ($statistics['pdfStatistics'] as $scan) {
+                foreach ($scan['documents'] as $document) {
+                    fputcsv($handle, [
+                        'PDF',
+                        '',
+                        $document['filename'] ?? $document['url'],
+                        'Scan #'.$scan['scan_id'].' — '.$scan['scan_date'],
+                        'PDF violations: '.($document['violation_count'] ?? 'Not available'),
+                        $wcagStandards,
+                    ]);
+                }
+            }
 
             foreach ($audit->top_risks ?? [] as $risk) {
                 fputcsv($handle, ['Top Risk', $risk['severity'] ?? '', $risk['title'] ?? '', $risk['impact'] ?? '', 'Occurrences: '.($risk['occurrences'] ?? ''), $wcagStandards]);
@@ -214,8 +255,16 @@ class AuditController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function formatAudit(Audit $audit): array
+    private function formatAudit(Audit $audit, bool $includeScanStatistics = false): array
     {
+        $statistics = $includeScanStatistics
+            ? $this->reportStatistics($audit)
+            : [
+                'scanStatistics' => [],
+                'screenReaderStatistics' => [],
+                'pdfStatistics' => [],
+            ];
+
         return [
             'id' => $audit->id,
             'title' => $audit->title,
@@ -227,7 +276,9 @@ class AuditController extends Controller
             'issue_details' => $audit->issue_details,
             'remediations' => $audit->remediations,
             'legal_precedents' => $audit->legal_precedents ?? [],
-            'summary_statistics' => $audit->summary_statistics,
+            'scan_statistics' => $statistics['scanStatistics'],
+            'screen_reader_statistics' => $statistics['screenReaderStatistics'],
+            'pdf_statistics' => $statistics['pdfStatistics'],
             'error_message' => $audit->error_message,
             'generated_at' => $audit->generated_at?->toIso8601String(),
             'created_at' => $audit->created_at?->toIso8601String(),
@@ -236,6 +287,31 @@ class AuditController extends Controller
                 'name' => $audit->property->name,
                 'base_url' => $audit->property->base_url ?? null,
             ] : null,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     scanStatistics: list<array<string, mixed>>,
+     *     screenReaderStatistics: list<array<string, mixed>>,
+     *     pdfStatistics: list<array<string, mixed>>
+     * }
+     */
+    private function reportStatistics(Audit $audit): array
+    {
+        return [
+            'scanStatistics' => $this->auditContext->findingStatisticsByScan(
+                $audit->property_id,
+                $audit->source_scan_ids ?? [],
+            ),
+            'screenReaderStatistics' => $this->auditContext->screenReaderStatisticsByScan(
+                $audit->property_id,
+                $audit->source_scan_ids ?? [],
+            ),
+            'pdfStatistics' => $this->auditContext->pdfStatisticsByScan(
+                $audit->property_id,
+                $audit->source_scan_ids ?? [],
+            ),
         ];
     }
 

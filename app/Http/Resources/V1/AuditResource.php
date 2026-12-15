@@ -23,7 +23,9 @@ class AuditResource extends JsonResource
             'issue_details' => $this->issue_details ?? [],
             'remediations' => $this->remediations ?? [],
             'legal_precedents' => $this->legal_precedents ?? [],
-            'summary_statistics' => $this->summary_statistics ?? [],
+            'summary_statistics' => $this->current_summary_statistics
+                ?? $this->summary_statistics
+                ?? [],
             'generated_at' => $this->generated_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
             'property' => $this->whenLoaded('property', fn (): ?array => $this->property ? [

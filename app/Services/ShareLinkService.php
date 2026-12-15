@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Domain\Audits\GatherAuditContext;
 use App\Enums\ShareableReportType;
 use App\Models\AccessibilityStatement;
 use App\Models\Agency;
@@ -17,7 +18,10 @@ use Illuminate\Support\Arr;
 
 class ShareLinkService
 {
-    public function __construct(private readonly AccessibilityStatementService $statements) {}
+    public function __construct(
+        private readonly AccessibilityStatementService $statements,
+        private readonly GatherAuditContext $auditContext,
+    ) {}
 
     public function findForManagement(User $user, ShareableReportType $type, int $reportId): Model
     {
@@ -113,16 +117,26 @@ class ShareLinkService
     {
         abort_unless($report instanceof Audit, 404);
 
+        $scanStatistics = $this->auditContext->findingStatisticsByScan(
+            $report->property_id,
+            $report->source_scan_ids ?? [],
+        );
+
         return [
             'type' => 'audit',
             'title' => $report->title,
             'generated_at' => $report->generated_at?->toIso8601String(),
             'executive_summary' => $report->executive_summary,
             'compliance_status' => Arr::only($report->compliance_status ?? [], ['wcag_a', 'wcag_aa', 'wcag_aaa']),
-            'summary_statistics' => Arr::only($report->summary_statistics ?? [], [
-                'count_basis', 'total_issues', 'critical', 'serious', 'moderate', 'minor', 'info', 'critical_issues',
-                'pages_scanned', 'avg_issues_per_page', 'most_common_issue',
-            ]),
+            'scan_statistics' => $scanStatistics,
+            'screen_reader_statistics' => $this->auditContext->screenReaderStatisticsByScan(
+                $report->property_id,
+                $report->source_scan_ids ?? [],
+            ),
+            'pdf_statistics' => $this->auditContext->pdfStatisticsByScan(
+                $report->property_id,
+                $report->source_scan_ids ?? [],
+            ),
             'top_risks' => $this->onlyRecords($report->top_risks, [
                 'title', 'severity', 'wcag_criteria', 'impact', 'occurrences', 'count',
             ]),
