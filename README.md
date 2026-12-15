@@ -778,7 +778,7 @@ PDF exports are rendered by the local Playwright/Chromium PDF renderer and fail 
 | Command                                   | Description                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------- |
 | `php artisan scans:run-scheduled`         | Execute all pending scheduled scans                                                   |
-| `php artisan scans:expire-stuck`          | Fail any scans stuck in the running state for >20 min                                 |
+| `php artisan scans:expire-stuck`          | Fail scans stuck before page processing or more than 20 minutes after a batch finishes; unfinished batches require manual attention if stalled |
 | `php artisan snapshots:property-risk`     | Record a point-in-time risk snapshot for every property                               |
 | `php artisan snapshots:organization-risk` | Record a point-in-time risk snapshot for every organisation                           |
 | `php artisan snapshots:agency-risk`       | Record a point-in-time risk snapshot for every agency                                 |
