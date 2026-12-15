@@ -27,6 +27,7 @@ test('scan activity adapters preserve chart data, accessibility and layouts', as
                             ],
                             generated_at: '2025-01-12',
                             all_time: history,
+                            timezone: 'America/Chicago',
                         }), { status: failure ? 500 : 200 }));
                     }
                 };
@@ -54,7 +55,7 @@ test('scan activity adapters preserve chart data, accessibility and layouts', as
                         () => ({
                             contents: `
                         import React from 'react';
-                        export const Line = (props) => <div role={props.role} aria-label={props['aria-label']}
+                        export const Line = (props) => <div role={props.role} aria-label={props['aria-label']} aria-describedby={props['aria-describedby']}
                             style={props.style} data-chart={JSON.stringify({
                                 data: props.data,
                                 x: props.options.scales.x,
@@ -86,7 +87,7 @@ test('scan activity adapters preserve chart data, accessibility and layouts', as
     let browser;
     try {
         browser = await chromium.launch({ headless: true });
-        const page = await browser.newPage();
+        const page = await browser.newPage({ timezoneId: 'America/Chicago' });
         const url = `http://127.0.0.1:${server.address().port}`;
         for (const history of [false, true]) {
             await page.goto(url);
@@ -101,17 +102,17 @@ test('scan activity adapters preserve chart data, accessibility and layouts', as
                 ),
                 [
                     {
-                        url: '/api/agencies/11/scans/activity',
+                        url: '/api/agencies/11/scans/activity?timezone=America%2FChicago',
                         accept: 'application/json',
                         hasSignal: true,
                     },
                     {
-                        url: '/api/organizations/22/scans/activity',
+                        url: '/api/organizations/22/scans/activity?timezone=America%2FChicago',
                         accept: 'application/json',
                         hasSignal: true,
                     },
                     {
-                        url: '/api/properties/33/scans/activity',
+                        url: '/api/properties/33/scans/activity?timezone=America%2FChicago',
                         accept: 'application/json',
                         hasSignal: true,
                     },
@@ -199,19 +200,29 @@ test('scan activity adapters preserve chart data, accessibility and layouts', as
                     assert.equal(chart.x.max, timestamps[1]);
                 }
                 assert.equal(
-                    await section.locator('p').textContent(),
+                    await section.locator('p').first().textContent(),
                     history
                         ? 'No scans in the last 30 days. Showing all available history: 3 completed scans'
                         : '3 completed scans in the last 30 days',
                 );
+                const descriptionId =
+                    await image.getAttribute('aria-describedby');
+                assert.equal(
+                    await section
+                        .locator(`[id="${descriptionId}"]`)
+                        .textContent(),
+                    'Dates shown in America/Chicago.',
+                );
                 const summary = section.locator('details > summary');
                 assert.equal(
                     await summary.textContent(),
-                    `View ${caption.toLowerCase()} data table`,
+                    `View ${caption.toLowerCase()} (america/chicago) data table`,
                 );
                 await summary.focus();
                 await summary.press('Enter');
-                const table = section.getByRole('table', { name: caption });
+                const table = section.getByRole('table', {
+                    name: `${caption} (America/Chicago)`,
+                });
                 assert.equal(await table.isVisible(), true);
                 assert.deepEqual(
                     await table.locator('th[scope="col"]').allTextContents(),

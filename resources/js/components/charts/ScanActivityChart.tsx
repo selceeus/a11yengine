@@ -24,9 +24,11 @@ export function ScanActivityChart({
         setLoading(true);
         setError(null);
 
-        const url = organizationId
+        const path = organizationId
             ? `/api/organizations/${organizationId}/scans/activity`
             : `/api/agencies/${agencyId}/scans/activity`;
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const url = `${path}?${new URLSearchParams({ timezone })}`;
 
         fetch(url, {
             signal: controller.signal,

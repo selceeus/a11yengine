@@ -5,22 +5,23 @@ namespace App\Http\Controllers\Api;
 use App\Domain\Scans\ScanActivitySummary;
 use App\Enums\ScanStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ScanActivityRequest;
 use App\Models\Organization;
 use App\Models\Property;
 use App\Models\Scan;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class OrgScanActivityController extends Controller
 {
-    public function __invoke(Request $request, Organization $organization): JsonResponse
+    public function __invoke(ScanActivityRequest $request, Organization $organization): JsonResponse
     {
         $user = $request->user();
 
         abort_unless($user->isSuperUser() || $user->agency_id === $organization->agency_id, 403);
 
-        $windowStart = CarbonImmutable::now()->subDays(29)->startOfDay();
+        $timezone = $request->validated('timezone', 'UTC');
+        $windowStart = CarbonImmutable::now($timezone)->subDays(29)->startOfDay();
 
         $propertyIds = Property::withoutGlobalScopes()
             ->where('organization_id', $organization->id)
@@ -37,6 +38,7 @@ class OrgScanActivityController extends Controller
         return response()->json([
             'days' => $result['days'],
             'all_time' => $result['all_time'],
+            'timezone' => $timezone,
             'generated_at' => now()->toISOString(),
         ]);
     }

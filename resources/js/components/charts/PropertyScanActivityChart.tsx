@@ -20,7 +20,10 @@ export function PropertyScanActivityChart({
         setLoading(true);
         setError(null);
 
-        fetch(`/api/properties/${propertyId}/scans/activity`, {
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const query = new URLSearchParams({ timezone });
+
+        fetch(`/api/properties/${propertyId}/scans/activity?${query}`, {
             signal: controller.signal,
             headers: { Accept: 'application/json' },
         })

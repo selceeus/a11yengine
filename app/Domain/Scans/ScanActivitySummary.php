@@ -13,21 +13,24 @@ class ScanActivitySummary
      */
     public static function forQuery(Builder $query, CarbonImmutable $windowStart): array
     {
-        $query->whereNotNull('completed_at')->where('completed_at', '<=', CarbonImmutable::now()->endOfDay());
+        $timezone = $windowStart->timezoneName;
+        $end = CarbonImmutable::now($timezone)->startOfDay()->addDay()->utc();
+        $query->whereNotNull('completed_at')->where('completed_at', '<', $end);
 
-        $aggregate = fn (Builder $builder) => $builder
-            ->selectRaw('DATE(completed_at) as day, COUNT(*) as scan_count, SUM(total_violations) as total_violations')
-            ->groupByRaw('DATE(completed_at)')
-            ->orderByRaw('DATE(completed_at)')
-            ->get()
-            ->keyBy('day')
-            ->map(fn ($row) => [
-                'scans' => (int) $row->scan_count,
-                'violations' => (int) ($row->total_violations ?? 0),
-            ])
-            ->toArray();
+        $aggregate = function (Builder $builder) use ($timezone): array {
+            $byDate = [];
 
-        $byDate = $aggregate((clone $query)->where('completed_at', '>=', $windowStart));
+            foreach ($builder->select(['completed_at', 'total_violations'])->orderBy('completed_at')->cursor() as $scan) {
+                $date = CarbonImmutable::parse($scan->completed_at)->setTimezone($timezone)->toDateString();
+                $byDate[$date] ??= ['scans' => 0, 'violations' => 0];
+                $byDate[$date]['scans']++;
+                $byDate[$date]['violations'] += $scan->total_violations ?? 0;
+            }
+
+            return $byDate;
+        };
+
+        $byDate = $aggregate((clone $query)->where('completed_at', '>=', $windowStart->utc()));
         $allTime = false;
         if ($byDate === []) {
             $byDate = $aggregate($query);

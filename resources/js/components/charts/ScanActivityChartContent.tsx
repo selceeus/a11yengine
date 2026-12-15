@@ -1,4 +1,5 @@
 import type { ChartOptions } from 'chart.js';
+import { useId } from 'react';
 import { Line } from 'react-chartjs-2';
 
 import { ChartDataTable } from './ChartDataTable';
@@ -14,6 +15,7 @@ export type ActivityData = {
     days: DayPoint[];
     generated_at: string;
     all_time: boolean;
+    timezone: string;
 };
 
 export function ScanActivityChartContent({
@@ -24,6 +26,7 @@ export function ScanActivityChartContent({
     property?: boolean;
 }) {
     const days = data?.days ?? [];
+    const timezoneDescriptionId = useId();
     const totalScans = days.reduce((s, d) => s + d.scans, 0);
     const title = property ? 'Property scan activity' : 'Scan activity';
     const chartCaption = data?.all_time
@@ -111,6 +114,9 @@ export function ScanActivityChartContent({
                             : `${chartCaption} – line chart`
                     }
                     role="img"
+                    aria-describedby={
+                        data?.timezone ? timezoneDescriptionId : undefined
+                    }
                     style={property ? { height: '100%' } : undefined}
                 />
             </div>
@@ -126,8 +132,20 @@ export function ScanActivityChartContent({
                 {totalScans} completed scan{totalScans !== 1 ? 's' : ''}
                 {!data?.all_time && ' in the last 30 days'}
             </p>
+            {data?.timezone && (
+                <p
+                    id={timezoneDescriptionId}
+                    className="text-xs text-muted-foreground"
+                >
+                    Dates shown in {data.timezone}.
+                </p>
+            )}
             <ChartDataTable
-                caption={chartCaption}
+                caption={
+                    data?.timezone
+                        ? `${chartCaption} (${data.timezone})`
+                        : chartCaption
+                }
                 columns={['Date', 'Scans', 'Violations']}
                 rows={days.map((day) => ({
                     key: day.date,
