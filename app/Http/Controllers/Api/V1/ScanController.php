@@ -79,6 +79,7 @@ class ScanController extends Controller
         $severityCounts = Finding::withoutGlobalScopes()
             ->where('agency_id', $agency->id)
             ->where('scan_id', $scanModel->id)
+            ->contributesToScanTotal()
             ->selectRaw('severity, COUNT(*) as count')
             ->groupBy('severity')
             ->pluck('count', 'severity')

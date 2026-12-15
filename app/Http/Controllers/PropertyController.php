@@ -160,6 +160,7 @@ class PropertyController extends Controller
         if ($scanIds->isNotEmpty()) {
             $severities = Finding::query()
                 ->whereIn('scan_id', $scanIds)
+                ->contributesToScanTotal()
                 ->selectRaw('severity, COUNT(*) as count')
                 ->groupBy('severity')
                 ->get();
@@ -180,6 +181,7 @@ class PropertyController extends Controller
 
             $topRules = Finding::query()
                 ->whereIn('scan_id', $scanIds)
+                ->contributesToScanTotal()
                 ->selectRaw('rule_key, COUNT(*) as count')
                 ->groupBy('rule_key')
                 ->orderByDesc('count')

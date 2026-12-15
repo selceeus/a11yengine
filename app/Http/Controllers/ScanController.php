@@ -119,6 +119,7 @@ class ScanController extends Controller
 
         $severityBreakdown = Finding::query()
             ->where('scan_id', $scan->id)
+            ->contributesToScanTotal()
             ->select('severity', DB::raw('count(*) as count'))
             ->groupBy('severity')
             ->orderByDesc('count')
@@ -130,8 +131,7 @@ class ScanController extends Controller
 
         $topRules = Finding::query()
             ->where('scan_id', $scan->id)
-            ->where('rule_key', 'not like', 'sr-%')
-            ->where('rule_key', 'not like', 'content-%')
+            ->contributesToScanTotal()
             ->select('rule_key', DB::raw('count(*) as count'))
             ->groupBy('rule_key')
             ->orderByDesc('count')

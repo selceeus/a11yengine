@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\FindingSeverity;
 use App\Enums\ScanJourneyAction;
 use App\Enums\ScanStatus;
 use App\Enums\UserRole as UserRoleEnum;
 use App\Jobs\RunScanJob;
 use App\Models\Agency;
+use App\Models\Finding;
 use App\Models\Organization;
 use App\Models\Property;
 use App\Models\Scan;
@@ -327,6 +329,39 @@ it('passes the scan to the show page', function (): void {
             ->where('scan.id', $scan->id)
             ->where('scan.status', ScanStatus::Pending->value)
         );
+});
+
+it('keeps auxiliary audit findings out of scan-total severity counts', function (): void {
+    $scan = Scan::factory()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->completed()
+        ->create(['total_violations' => 1]);
+
+    foreach ([
+        ['rule_key' => 'color-contrast', 'severity' => FindingSeverity::SERIOUS],
+        ['rule_key' => 'sr-screen-reader-name', 'severity' => FindingSeverity::CRITICAL],
+        ['rule_key' => 'content-reading-level', 'severity' => FindingSeverity::MODERATE],
+        ['rule_key' => 'int-keyboard-operable', 'severity' => FindingSeverity::MINOR],
+        ['rule_key' => 'kb-keyboard-focus', 'severity' => FindingSeverity::MINOR],
+    ] as $finding) {
+        Finding::factory()->create([
+            'agency_id' => $this->agency->id,
+            'property_id' => $this->property->id,
+            'scan_id' => $scan->id,
+            ...$finding,
+        ]);
+    }
+
+    $this->get(route('scans.show', $scan))
+        ->assertInertia(fn ($page) => $page
+            ->where('scan.total_violations', 1)
+            ->has('severityBreakdown', 1)
+            ->where('severityBreakdown.0.severity', FindingSeverity::SERIOUS->value)
+            ->where('severityBreakdown.0.count', 1)
+            ->has('screenReaderResults', 1)
+            ->where('screenReaderResults.0.rule_key', 'sr-screen-reader-name'));
 });
 
 it('includes scan pages in the show response', function (): void {

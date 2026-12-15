@@ -21,6 +21,7 @@ class ScanOverviewController extends Controller
 
         $severityBreakdown = Finding::query()
             ->where('scan_id', $scan->id)
+            ->contributesToScanTotal()
             ->selectRaw('severity, count(*) as count')
             ->groupBy('severity')
             ->orderByDesc('count')

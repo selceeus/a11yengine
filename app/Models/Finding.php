@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\FindingSeverity;
 use App\Models\Scopes\TenantScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -62,6 +63,15 @@ class Finding extends Model
             $journeyId,
             $page?->journey_step_key,
         );
+    }
+
+    public function scopeContributesToScanTotal(Builder $query): Builder
+    {
+        foreach (['sr-', 'content-', 'kb-', 'int-'] as $prefix) {
+            $query->where('rule_key', 'not like', $prefix.'%');
+        }
+
+        return $query;
     }
 
     public static function fingerprintFor(

@@ -67,6 +67,7 @@ class RiskDashboardController extends Controller
 
         $counts = Finding::withoutGlobalScopes()
             ->where('scan_id', $scan->id)
+            ->contributesToScanTotal()
             ->selectRaw('severity, COUNT(*) as total')
             ->groupBy('severity')
             ->pluck('total', 'severity');
