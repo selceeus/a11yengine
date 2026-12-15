@@ -101,9 +101,7 @@ export default function Dashboard() {
                             </Card>
                             <Card>
                                 <CardHeader className="flex flex-row items-center justify-between">
-                                    <CardTitle as="h2">
-                                        Latest Audit Scores
-                                    </CardTitle>
+                                    <CardTitle as="h2">Latest Audits</CardTitle>
                                     <Link
                                         href="/audits/dashboard"
                                         className="text-sm text-primary hover:underline"

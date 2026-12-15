@@ -121,6 +121,17 @@ it('sets resolved_at when status is changed to resolved', function (): void {
     expect($this->issue->fresh()->resolved_at)->not->toBeNull();
 });
 
+it('records the resolution date when resolving an ignored issue without changing it on repeated updates', function (): void {
+    $this->issue->update(['status' => IssueStatus::Ignored, 'resolved_at' => now()->subDays(10)]);
+    $this->patch(route('issues.update', $this->issue), ['status' => 'resolved'])->assertRedirect();
+    $resolvedAt = $this->issue->fresh()->resolved_at;
+
+    expect($resolvedAt->toDateString())->toBe(today()->toDateString());
+    $this->travel(1)->days();
+    $this->patch(route('issues.update', $this->issue), ['status' => 'resolved'])->assertRedirect();
+    expect($this->issue->fresh()->resolved_at->equalTo($resolvedAt))->toBeTrue();
+});
+
 it('clears resolved_at when status is changed away from resolved', function (): void {
     $this->issue->update(['status' => IssueStatus::Resolved, 'resolved_at' => now()]);
 

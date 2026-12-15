@@ -26,15 +26,6 @@ class GovernanceAgent implements Agent, HasStructuredOutput
     {
         return [
             'executive_narrative' => $schema->string()->required(),
-            'summary_cards' => $schema->array()->items(
-                $schema->object([
-                    'title' => $schema->string()->required(),
-                    'value' => $schema->number()->required(),
-                    'delta' => $schema->number()->required(),
-                    'trend' => $schema->string()->enum(['up', 'down', 'stable'])->required(),
-                    'unit' => $schema->string()->nullable()->required(),
-                ])->withoutAdditionalProperties()
-            )->required(),
             'legal_risk_rating' => $schema->string()->enum(['high', 'medium', 'low'])->required(),
             'legal_precedents' => $schema->array()->items(
                 $schema->object([

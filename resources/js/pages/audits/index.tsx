@@ -30,7 +30,6 @@ type Audit = {
     id: number;
     title: string;
     status: 'pending' | 'processing' | 'completed' | 'failed';
-    overall_score: number | null;
     generated_at: string | null;
     created_at: string;
     property: Property | null;
@@ -343,9 +342,6 @@ export default function Index({
                                     <th className="px-4 py-3 text-left font-medium">
                                         Status
                                     </th>
-                                    <th className="px-4 py-3 text-right font-medium">
-                                        Score
-                                    </th>
                                     <th className="px-4 py-3 text-left font-medium">
                                         Generated
                                     </th>
@@ -358,7 +354,7 @@ export default function Index({
                                 {audits.data.length === 0 ? (
                                     <tr>
                                         <td
-                                            colSpan={6}
+                                            colSpan={5}
                                             className="px-4 py-10 text-center text-sm text-muted-foreground"
                                         >
                                             {Object.values(filters).some(
@@ -388,11 +384,6 @@ export default function Index({
                                                 >
                                                     {audit.status}
                                                 </Badge>
-                                            </td>
-                                            <td className="px-4 py-3 text-right tabular-nums">
-                                                {audit.overall_score !== null
-                                                    ? `${audit.overall_score}/100`
-                                                    : '—'}
                                             </td>
                                             <td className="px-4 py-3 text-muted-foreground">
                                                 {audit.generated_at

@@ -132,7 +132,7 @@ class IssueController extends Controller
         if (isset($validated['status'])) {
             $newStatus = IssueStatus::from($validated['status']);
             $updateData['status'] = $newStatus;
-            $updateData['resolved_at'] = $newStatus->isTerminal() ? ($issue->resolved_at ?? now()) : null;
+            $updateData['resolved_at'] = $issue->resolvedAtForStatus($newStatus);
         }
 
         if (array_key_exists('due_date', $validated)) {

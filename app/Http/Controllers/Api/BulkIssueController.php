@@ -66,7 +66,7 @@ class BulkIssueController extends Controller
 
         $issue->update([
             'status' => $newStatus,
-            'resolved_at' => $newStatus->isTerminal() ? ($issue->resolved_at ?? now()) : null,
+            'resolved_at' => $issue->resolvedAtForStatus($newStatus),
         ]);
     }
 

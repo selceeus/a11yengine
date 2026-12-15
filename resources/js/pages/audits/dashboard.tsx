@@ -1,8 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { AuditScoreTrendChart } from '@/components/charts/AuditScoreTrendChart';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -12,9 +9,6 @@ type AuditCard = {
     id: number;
     title: string;
     status: string;
-    overall_score: number | null;
-    score_delta: number | null;
-    trend_direction: 'improving' | 'declining' | 'stable';
     generated_at: string | null;
     property: Property | null;
 };
@@ -31,13 +25,6 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Audits', href: '/audits' },
     { title: 'Audit Dashboard', href: '/audits/dashboard' },
 ];
-
-function scoreColor(score: number | null) {
-    if (score === null) return 'bg-muted text-muted-foreground';
-    if (score >= 80) return 'bg-green-100 text-green-800';
-    if (score >= 50) return 'bg-amber-100 text-amber-800';
-    return 'bg-red-100 text-red-800';
-}
 
 export default function AuditsDashboard({
     audits,
@@ -66,9 +53,7 @@ export default function AuditsDashboard({
                         <h1 className="mb-4 text-2xl font-bold">
                             Audit Dashboard
                         </h1>
-                        <p className="text-sm">
-                            Score trends and history for all completed audits.
-                        </p>
+                        <p className="text-sm">History of completed audits.</p>
                     </div>
                     <Link href="/audits">
                         <Button variant="outline" size="sm">
@@ -102,18 +87,6 @@ export default function AuditsDashboard({
                     </div>
                 )}
 
-                {/* Score trend chart — uses first audit's property as default */}
-                {audits.data.length > 0 && audits.data[0].property && (
-                    <div className="rounded border bg-card p-6">
-                        <h2 className="mb-4 text-sm">
-                            Score Trend — {audits.data[0].property.name}
-                        </h2>
-                        <AuditScoreTrendChart
-                            propertyId={audits.data[0].property.id}
-                        />
-                    </div>
-                )}
-
                 {/* Audit cards */}
                 {audits.data.length === 0 ? (
                     <div className="flex flex-col items-center gap-3 rounded border py-16 text-center">
@@ -143,45 +116,9 @@ export default function AuditsDashboard({
                                             </p>
                                         )}
                                     </div>
-                                    <span
-                                        className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${scoreColor(audit.overall_score)}`}
-                                    >
-                                        {audit.overall_score ?? '—'}
-                                    </span>
                                 </div>
 
                                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                    <div className="flex items-center gap-1">
-                                        {audit.trend_direction ===
-                                            'improving' && (
-                                            <TrendingUp className="h-3.5 w-3.5 text-green-600" />
-                                        )}
-                                        {audit.trend_direction ===
-                                            'declining' && (
-                                            <TrendingDown className="h-3.5 w-3.5 text-red-600" />
-                                        )}
-                                        {audit.trend_direction === 'stable' && (
-                                            <Minus className="h-3.5 w-3.5 text-muted-foreground" />
-                                        )}
-                                        {audit.score_delta !== null && (
-                                            <span
-                                                className={
-                                                    audit.trend_direction ===
-                                                    'improving'
-                                                        ? 'text-green-600'
-                                                        : audit.trend_direction ===
-                                                            'declining'
-                                                          ? 'text-red-600'
-                                                          : 'text-muted-foreground'
-                                                }
-                                            >
-                                                {audit.score_delta > 0
-                                                    ? '+'
-                                                    : ''}
-                                                {audit.score_delta} vs prev
-                                            </span>
-                                        )}
-                                    </div>
                                     {audit.generated_at && (
                                         <span>
                                             {new Date(

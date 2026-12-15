@@ -38,11 +38,7 @@ class UpdateIssueStatusTool extends Tool
 
         $data = ['status' => $newStatus];
 
-        if ($newStatus->isTerminal()) {
-            $data['resolved_at'] = $issue->resolved_at ?? now();
-        } else {
-            $data['resolved_at'] = null;
-        }
+        $data['resolved_at'] = $issue->resolvedAtForStatus($newStatus);
 
         if ($request->get('resolution_notes') !== null) {
             $data['resolution_notes'] = (string) $request->get('resolution_notes');

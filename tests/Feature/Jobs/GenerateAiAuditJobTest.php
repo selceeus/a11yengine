@@ -2,11 +2,14 @@
 
 use App\Ai\Agents\AuditAgent;
 use App\Enums\AuditStatus;
+use App\Enums\FindingSeverity;
 use App\Jobs\GenerateAiAuditJob;
 use App\Models\Agency;
 use App\Models\Audit;
+use App\Models\Finding;
 use App\Models\Organization;
 use App\Models\Property;
+use App\Models\Scan;
 use Laravel\Ai\Ai;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
@@ -42,8 +45,45 @@ it('transitions status from Pending through Processing to Completed on success',
 
     $fresh = $this->audit->fresh();
     expect($fresh->status)->toBe(AuditStatus::Completed)
-        ->and($fresh->overall_score)->toBe(78)
+        ->and($fresh->overall_score)->toBeNull()
         ->and($fresh->generated_at)->not->toBeNull();
+});
+
+it('counts findings only from selected completed scans instead of trusting AI totals', function (): void {
+    $selected = Scan::factory()->completed()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    $other = Scan::factory()->completed()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+    ]);
+    foreach ([[$selected, FindingSeverity::CRITICAL], [$selected, FindingSeverity::INFO], [$other, FindingSeverity::SERIOUS]] as [$scan, $severity]) {
+        Finding::factory()->create([
+            'agency_id' => $this->agency->id,
+            'property_id' => $this->property->id,
+            'scan_id' => $scan->id,
+            'severity' => $severity,
+        ]);
+    }
+    $this->audit->update(['source_scan_ids' => [$selected->id]]);
+    Ai::fakeAgent(AuditAgent::class, [[
+        'overall_score' => 99,
+        'executive_summary' => 'Summary.',
+        'summary_statistics' => ['total_issues' => 999],
+    ]]);
+
+    (new GenerateAiAuditJob($this->audit))->handle(app(\App\Services\AiAuditService::class));
+
+    expect($this->audit->fresh()->summary_statistics)->toMatchArray([
+        'count_basis' => 'findings',
+        'total_issues' => 2,
+        'critical' => 1,
+        'serious' => 0,
+        'info' => 1,
+    ])->and($this->audit->fresh()->overall_score)->toBeNull();
 });
 
 it('populates executive_summary from AI response', function (): void {

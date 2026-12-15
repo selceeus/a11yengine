@@ -1,16 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    ChevronDown,
-    ChevronUp,
-    Minus,
-    Scale,
-    TrendingDown,
-    TrendingUp,
-} from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Scale } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AuditController from '@/actions/App/Http/Controllers/AuditController';
-import { AuditScoreTrendChart } from '@/components/charts/AuditScoreTrendChart';
 import { ReportExportLinks } from '@/components/report-export-links';
 import {
     ShareLinkManager,
@@ -34,6 +25,8 @@ type SummaryStatistics = {
     serious?: number;
     moderate?: number;
     minor?: number;
+    info?: number;
+    count_basis?: string;
 };
 type TopRisk = {
     rank: number;
@@ -83,19 +76,6 @@ type Audit = {
     generated_at: string | null;
     created_at: string;
     property: { id: number; name: string; base_url?: string } | null;
-};
-
-type Trend = {
-    score_delta: number | null;
-    trend_direction: 'improving' | 'declining' | 'stable';
-    previous_score: number | null;
-    audit_count: number;
-    history: {
-        id: number;
-        overall_score: number | null;
-        generated_at: string;
-        title: string;
-    }[];
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -170,22 +150,12 @@ function complianceColor(status?: string) {
     }
 }
 
-function trendColor(direction: Trend['trend_direction']) {
-    switch (direction) {
-        case 'improving':
-            return 'text-green-700 dark:text-green-400';
-        case 'declining':
-            return 'text-red-700 dark:text-red-400';
-        default:
-            return 'text-muted-foreground';
-    }
-}
-
 const severityLevels = [
     { key: 'critical', label: 'Critical', bar: 'bg-red-500' },
     { key: 'serious', label: 'Serious', bar: 'bg-orange-400' },
     { key: 'moderate', label: 'Moderate', bar: 'bg-yellow-400' },
     { key: 'minor', label: 'Minor', bar: 'bg-blue-400' },
+    { key: 'info', label: 'Informational', bar: 'bg-slate-400' },
 ] as const;
 
 const wcagLevels = [
@@ -196,7 +166,6 @@ const wcagLevels = [
 
 export default function Show({
     audit,
-    trend,
     canDelete = false,
     canManageShareLinks,
     canCreateShareLink,
@@ -205,7 +174,6 @@ export default function Show({
     defaultExpiryDate,
 }: {
     audit: Audit;
-    trend: Trend | null;
     canDelete?: boolean;
     canManageShareLinks: boolean;
     canCreateShareLink: boolean;
@@ -245,7 +213,7 @@ export default function Show({
         ? new Date(audit.generated_at).toLocaleDateString()
         : null;
     const statistics = audit.summary_statistics ?? {};
-    const totalIssues = statistics.total_issues ?? 0;
+    const totalIssues = statistics.total_issues;
     const topRisks = audit.top_risks ?? [];
     const issueDetails = audit.issue_details ?? [];
     const remediations = audit.remediations ?? [];
@@ -254,17 +222,21 @@ export default function Show({
     const summaryCards: {
         title: string;
         value: number | string;
-        unit?: string;
-        showTrend?: boolean;
     }[] = [
         {
-            title: 'Overall Score',
-            value: audit.overall_score ?? '—',
-            unit: '/ 100',
-            showTrend: true,
+            title:
+                statistics.count_basis === 'findings'
+                    ? 'Total findings'
+                    : 'AI-reported total',
+            value: statistics.total_issues ?? 'Not available',
         },
-        { title: 'Total Issues', value: totalIssues },
-        { title: 'Critical Issues', value: statistics.critical ?? 0 },
+        {
+            title:
+                statistics.count_basis === 'findings'
+                    ? 'Critical findings'
+                    : 'AI-reported critical',
+            value: statistics.critical ?? 'Not available',
+        },
     ];
 
     const overview = (
@@ -335,46 +307,14 @@ export default function Show({
                             </p>
                             <p className="mt-1 text-2xl font-bold tabular-nums">
                                 {card.value}
-                                {card.unit && (
-                                    <span className="ml-1 text-sm font-normal text-muted-foreground">
-                                        {card.unit}
-                                    </span>
-                                )}
                             </p>
-                            {card.showTrend &&
-                                trend &&
-                                trend.score_delta !== null && (
-                                    <p
-                                        className={`mt-1 flex items-center gap-1 text-xs ${trendColor(trend.trend_direction)}`}
-                                    >
-                                        {trend.trend_direction ===
-                                            'improving' && (
-                                            <TrendingUp
-                                                aria-hidden="true"
-                                                className="h-3.5 w-3.5"
-                                            />
-                                        )}
-                                        {trend.trend_direction ===
-                                            'declining' && (
-                                            <TrendingDown
-                                                aria-hidden="true"
-                                                className="h-3.5 w-3.5"
-                                            />
-                                        )}
-                                        {trend.trend_direction === 'stable' && (
-                                            <Minus
-                                                aria-hidden="true"
-                                                className="h-3.5 w-3.5"
-                                            />
-                                        )}
-                                        <span>
-                                            {trend.score_delta > 0 ? '+' : ''}
-                                            {trend.score_delta} vs previous
-                                        </span>
-                                    </p>
-                                )}
                         </div>
                     ))}
+                    <p className="text-sm text-muted-foreground">
+                        {statistics.count_basis === 'findings'
+                            ? 'Findings count affected elements across the selected scans; the same issue may appear more than once.'
+                            : 'Historical counts were generated by AI and may not be verified.'}
+                    </p>
                 </div>
             </div>
 
@@ -385,8 +325,12 @@ export default function Show({
                 >
                     <div className="grid items-center gap-4 sm:grid-cols-4">
                         <h2 id="wcag-compliance-heading" className="text-sm">
-                            WCAG Compliance
+                            AI compliance assessment
                         </h2>
+                        <p className="text-sm text-muted-foreground">
+                            This AI assessment is not a conformance
+                            determination.
+                        </p>
                         {wcagLevels.map(({ key, label }) => {
                             const item = audit.compliance_status?.[key];
                             return (
@@ -653,23 +597,6 @@ export default function Show({
                                 </div>
                             </section>
                         )}
-
-                        {audit.property && (
-                            <section
-                                aria-labelledby="score-trend-heading"
-                                className="bg-card p-6 print:border-0 print:p-0"
-                            >
-                                <h2
-                                    id="score-trend-heading"
-                                    className="mb-4 text-sm"
-                                >
-                                    Score Trend
-                                </h2>
-                                <AuditScoreTrendChart
-                                    propertyId={audit.property.id}
-                                />
-                            </section>
-                        )}
                     </>
                 )}
 
@@ -685,8 +612,10 @@ export default function Show({
                                 <ul className="space-y-3">
                                     {severityLevels.map(
                                         ({ key, label, bar }) => {
-                                            const count = statistics[key] ?? 0;
+                                            const count = statistics[key];
                                             const percent =
+                                                count !== undefined &&
+                                                totalIssues !== undefined &&
                                                 totalIssues > 0
                                                     ? (count / totalIssues) *
                                                       100
@@ -705,8 +634,12 @@ export default function Show({
                                                             {label}
                                                         </span>
                                                         <span className="font-semibold tabular-nums">
-                                                            {count} of{' '}
-                                                            {totalIssues}
+                                                            {count === undefined
+                                                                ? 'Not available'
+                                                                : totalIssues ===
+                                                                    undefined
+                                                                  ? count
+                                                                  : `${count} of ${totalIssues}`}
                                                         </span>
                                                     </div>
                                                     <div

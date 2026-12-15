@@ -3,11 +3,16 @@
 use App\Ai\Agents\GovernanceAgent;
 use App\Domain\Governance\AiGovernanceService;
 use App\Enums\GovernanceReportStatus;
+use App\Enums\IssueSeverity;
+use App\Enums\IssueStatus;
 use App\Jobs\GenerateGovernanceReportJob;
 use App\Models\Agency;
 use App\Models\GovernanceReport;
+use App\Models\Issue;
 use App\Models\Organization;
 use App\Models\Property;
+use App\Models\Scan;
+use App\Models\ScanMetric;
 use Laravel\Ai\Ai;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
@@ -67,10 +72,93 @@ it('transitions the report to Completed after successful generation', function (
     $fresh = $this->report->fresh();
     expect($fresh->status)->toBe(GovernanceReportStatus::Completed)
         ->and($fresh->executive_narrative)->toBe('The site has improved accessibility significantly.')
-        ->and($fresh->summary_cards)->toHaveCount(1)
+        ->and($fresh->summary_cards)->toHaveCount(3)
         ->and($fresh->recommendations)->toHaveCount(1)
         ->and($fresh->generated_at)->not->toBeNull();
 });
+
+it('uses inclusive period boundaries and calculated metrics for property and agency reports', function (string $scope): void {
+    $this->report->update([
+        'report_scope' => $scope,
+        'property_id' => $scope === 'property' ? $this->property->id : null,
+        'period_from' => '2026-12-01',
+        'period_to' => '2026-12-14',
+    ]);
+
+    foreach (['2026-11-30 23:59:59', '2026-12-14 23:59:59', '2026-12-15 00:00:00'] as $date) {
+        Issue::factory()->create([
+            'agency_id' => $this->agency->id,
+            'organization_id' => $this->organization->id,
+            'property_id' => $this->property->id,
+            'status' => IssueStatus::Resolved,
+            'severity' => IssueSeverity::High,
+            'resolved_at' => $date,
+        ]);
+    }
+    Issue::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'status' => IssueStatus::Open,
+        'severity' => IssueSeverity::Critical,
+        'wcag_criteria' => '1.1.1 A',
+    ]);
+    Issue::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'status' => IssueStatus::Ignored,
+        'severity' => IssueSeverity::High,
+        'resolved_at' => '2026-12-14 12:00:00',
+    ]);
+    $deleted = Issue::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $this->property->id,
+        'status' => IssueStatus::Resolved,
+        'severity' => IssueSeverity::High,
+        'resolved_at' => '2026-12-14 12:00:00',
+    ]);
+    $deleted->delete();
+
+    foreach (['2026-12-14 23:59:59' => 47.3, '2026-12-15 00:00:00' => 99] as $date => $score) {
+        $scan = Scan::factory()->completed()->create([
+            'agency_id' => $this->agency->id,
+            'organization_id' => $this->organization->id,
+            'property_id' => $this->property->id,
+            'completed_at' => $date,
+        ]);
+        ScanMetric::create([
+            'agency_id' => $this->agency->id,
+            'scan_id' => $scan->id,
+            'metric_name' => 'experience_score',
+            'metric_value' => $score,
+            'metric_source' => 'experience',
+        ]);
+    }
+    Ai::fakeAgent(GovernanceAgent::class, [[
+        'executive_narrative' => 'Summary.',
+        'summary_cards' => [['title' => 'Invented', 'value' => 999, 'delta' => 0, 'trend' => 'stable']],
+        'recommendations' => [],
+    ]]);
+
+    (new GenerateGovernanceReportJob($this->report))->handle(app(AiGovernanceService::class));
+    $report = $this->report->fresh();
+    $cards = collect($report->summary_cards)->keyBy('title');
+
+    expect($report->remediation_progress)->toBe(['high' => ['resolved_in_period' => 1]])
+        ->and($report->compliance_status['wcag_a'])->toBe(['fail' => 1])
+        ->and($cards['Open issues at generation']['value'])->toBe(1)
+        ->and($cards['Currently resolved in period']['value'])->toBe(1)
+        ->and($cards['Experience score']['value'])->toEqual(47.3)
+        ->and($cards->has('Invented'))->toBeFalse()
+        ->and($cards['Open issues at generation'])->not->toHaveKey('delta');
+
+    if ($scope === 'property') {
+        expect($report->prompt_context)->toContain('"completed_at": "2026-12-14"')
+            ->not->toContain('"completed_at": "2026-12-15"');
+    }
+})->with(['property', 'agency']);
 
 // ── AI call ───────────────────────────────────────────────────────────────────
 

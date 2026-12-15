@@ -31,12 +31,13 @@ function complianceStatus(AiGovernanceService $service, ?int $propertyId, ?int $
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
 
-it('shows 100% pass rate when there are no active issues with wcag_criteria', function (): void {
+it('does not infer passes when there are no active issues with wcag_criteria', function (): void {
     $status = complianceStatus($this->service, $this->property->id, null);
 
     expect($status['wcag_a']['fail'])->toBe(0)
         ->and($status['wcag_aa']['fail'])->toBe(0)
-        ->and($status['wcag_aaa']['fail'])->toBe(0);
+        ->and($status['wcag_aaa']['fail'])->toBe(0)
+        ->and($status['wcag_a'])->not->toHaveKey('pass');
 });
 
 it('correctly buckets a Level A criterion violation', function (): void {
@@ -149,7 +150,7 @@ it('does not include issues from other properties', function (): void {
     expect($status['wcag_aa']['fail'])->toBe(0);
 });
 
-it('computes pass count as total criteria minus failing criteria', function (): void {
+it('reports observed criteria without inferring passing criteria', function (): void {
     Issue::factory()->create([
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
@@ -160,9 +161,7 @@ it('computes pass count as total criteria minus failing criteria', function (): 
 
     $status = complianceStatus($this->service, $this->property->id, null);
 
-    // Level A total = 30, 1 failing → 29 passing.
-    expect($status['wcag_a']['pass'])->toBe(29)
-        ->and($status['wcag_a']['fail'])->toBe(1);
+    expect($status['wcag_a'])->toBe(['fail' => 1]);
 });
 
 // ─── buildPrompt RAG injection ────────────────────────────────────────────────

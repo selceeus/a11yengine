@@ -1,22 +1,11 @@
 import { Link } from '@inertiajs/react';
-import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 
 export type AuditSummary = {
     id: number;
     title: string;
-    overall_score: number | null;
-    score_delta: number | null;
-    trend_direction: 'improving' | 'declining' | 'stable';
     generated_at: string | null;
     property: { id: number; name: string } | null;
 };
-
-function scoreColor(score: number | null) {
-    if (score === null) return 'bg-muted text-muted-foreground';
-    if (score >= 80) return 'bg-green-100 text-green-800';
-    if (score >= 50) return 'bg-amber-100 text-amber-800';
-    return 'bg-red-100 text-red-800';
-}
 
 export function AuditSummaryCards({ audits }: { audits: AuditSummary[] }) {
     if (audits.length === 0) {
@@ -49,41 +38,9 @@ export function AuditSummaryCards({ audits }: { audits: AuditSummary[] }) {
                                 </p>
                             )}
                         </div>
-                        <span
-                            className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${scoreColor(audit.overall_score)}`}
-                        >
-                            {audit.overall_score ?? '—'}
-                        </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <div className="flex items-center gap-1">
-                            {audit.trend_direction === 'improving' && (
-                                <TrendingUp className="h-3.5 w-3.5 text-green-600" />
-                            )}
-                            {audit.trend_direction === 'declining' && (
-                                <TrendingDown className="h-3.5 w-3.5 text-red-600" />
-                            )}
-                            {audit.trend_direction === 'stable' && (
-                                <Minus className="h-3.5 w-3.5 text-muted-foreground" />
-                            )}
-                            {audit.score_delta !== null && (
-                                <span
-                                    className={
-                                        audit.trend_direction === 'improving'
-                                            ? 'text-green-600'
-                                            : audit.trend_direction ===
-                                                'declining'
-                                              ? 'text-red-600'
-                                              : 'text-muted-foreground'
-                                    }
-                                >
-                                    {audit.score_delta > 0 ? '+' : ''}
-                                    {audit.score_delta} vs prev
-                                </span>
-                            )}
-                        </div>
-
+                    <div className="text-xs text-muted-foreground">
                         {audit.generated_at && (
                             <span>
                                 {new Date(

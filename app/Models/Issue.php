@@ -6,6 +6,7 @@ use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
 use App\Models\Scopes\TenantScope;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -119,6 +120,19 @@ class Issue extends Model
         $this->resolved_at = now();
         $this->resolution_notes = $notes;
         $this->save();
+    }
+
+    public function resolvedAtForStatus(IssueStatus $status): ?CarbonInterface
+    {
+        if (! $status->isTerminal()) {
+            return null;
+        }
+
+        if ($status === IssueStatus::Resolved && $this->status !== IssueStatus::Resolved) {
+            return now();
+        }
+
+        return $this->resolved_at ?? now();
     }
 
     public function incrementOccurrence(): void

@@ -67,7 +67,7 @@ class InsightContextService
                 ->select(['id', 'property_id', 'pages_scanned', 'total_violations', 'completed_at']),
             'audits' => fn (HasMany $query) => $query->where('agency_id', $agencyId)
                 ->where('status', 'completed')->orderByDesc('generated_at')->orderByDesc('id')->limit(1)
-                ->select(['id', 'property_id', 'overall_score', 'executive_summary', 'generated_at']),
+                ->select(['id', 'property_id', 'executive_summary', 'generated_at']),
         ]);
         $snapshots = PropertyRiskSnapshot::query()->whereIn('property_id', $ids)
             ->where('snapshot_date', '>=', now()->subDays(90)->toDateString())
@@ -93,7 +93,6 @@ class InsightContextService
                         'score_definition' => '0-100, lower is riskier; endpoints do not establish a continuous trend.',
                     ],
                     'latest_ai_audit' => $latestAudit ? [
-                        'score' => $latestAudit->overall_score,
                         'summary' => mb_substr($latestAudit->executive_summary ?? '', 0, 1500),
                         'generated_at' => $latestAudit->generated_at?->toIso8601String(),
                         'coverage' => 'Previous AI opinion, not verified compliance.',

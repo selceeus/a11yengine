@@ -117,11 +117,10 @@ class ShareLinkService
             'type' => 'audit',
             'title' => $report->title,
             'generated_at' => $report->generated_at?->toIso8601String(),
-            'overall_score' => $report->overall_score,
             'executive_summary' => $report->executive_summary,
             'compliance_status' => Arr::only($report->compliance_status ?? [], ['wcag_a', 'wcag_aa', 'wcag_aaa']),
             'summary_statistics' => Arr::only($report->summary_statistics ?? [], [
-                'total_issues', 'critical', 'serious', 'moderate', 'minor', 'critical_issues',
+                'count_basis', 'total_issues', 'critical', 'serious', 'moderate', 'minor', 'info', 'critical_issues',
                 'pages_scanned', 'avg_issues_per_page', 'most_common_issue',
             ]),
             'top_risks' => $this->onlyRecords($report->top_risks, [
@@ -159,8 +158,8 @@ class ShareLinkService
             'executive_narrative' => $report->executive_narrative,
             'summary_cards' => $this->onlyRecords($report->summary_cards, ['title', 'value', 'delta', 'trend', 'unit']),
             'risk_trend' => $this->onlyRecords($report->risk_trend, ['date', 'risk_score', 'open_issues']),
-            'severity_breakdown' => Arr::only($report->severity_breakdown ?? [], ['critical', 'serious', 'moderate', 'minor']),
-            'remediation_progress' => Arr::only($report->remediation_progress ?? [], ['critical', 'serious', 'moderate', 'minor']),
+            'severity_breakdown' => Arr::only($report->severity_breakdown ?? [], ['critical', 'high', 'medium', 'low', 'serious', 'moderate', 'minor']),
+            'remediation_progress' => Arr::only($report->remediation_progress ?? [], ['critical', 'high', 'medium', 'low', 'serious', 'moderate', 'minor']),
             'compliance_status' => Arr::only($report->compliance_status ?? [], ['wcag_a', 'wcag_aa', 'wcag_aaa']),
             'legal_risk_rating' => $report->legal_risk_rating,
             'legal_precedents' => $this->onlyRecords($report->legal_precedents, [

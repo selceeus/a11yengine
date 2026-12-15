@@ -14,6 +14,7 @@ use App\Models\PropertyRiskSnapshot;
 use App\Models\RiskAdvisory;
 use App\Models\Scan;
 use App\Models\ScanMetric;
+use App\Models\Scopes\TenantScope;
 use App\Services\RagRetrievalService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
@@ -44,7 +45,6 @@ class AiGovernanceService
 
         $report->update(array_merge($dataFields, [
             'executive_narrative' => $result['executive_narrative'] ?? '',
-            'summary_cards' => $result['summary_cards'] ?? [],
             'legal_risk_rating' => $result['legal_risk_rating'] ?? null,
             'legal_precedents' => $result['legal_precedents'] ?? [],
             'recommendations' => $result['recommendations'] ?? [],
@@ -90,7 +90,8 @@ class AiGovernanceService
         // Scan history in period
         $scans = Scan::withoutGlobalScopes()
             ->where('property_id', $report->property_id)
-            ->whereBetween('completed_at', [$periodFrom, $periodTo])
+            ->where('completed_at', '>=', $periodFrom)
+            ->where('completed_at', '<', $periodTo->copy()->addDay())
             ->orderBy('completed_at')
             ->get(['id', 'pages_scanned', 'total_violations', 'completed_at'])
             ->map(fn ($s) => [
@@ -121,7 +122,7 @@ class AiGovernanceService
         $topContentIssues = collect($latestContentAudit?->content_issues ?? [])->take(5)->values()->all();
 
         // Open issue counts for AI context
-        $openIssueCounts = Issue::withoutGlobalScopes()
+        $openIssueCounts = Issue::withoutGlobalScope(TenantScope::class)
             ->where('property_id', $report->property_id)
             ->whereIn('status', IssueStatus::activeStatusValues())
             ->selectRaw('severity, COUNT(*) as total')
@@ -132,9 +133,11 @@ class AiGovernanceService
         $latestExperienceScore = ScanMetric::withoutGlobalScopes()
             ->join('scans', 'scans.id', '=', 'scan_metrics.scan_id')
             ->where('scans.property_id', $report->property_id)
-            ->whereBetween('scans.completed_at', [$periodFrom, $periodTo])
+            ->where('scans.completed_at', '>=', $periodFrom)
+            ->where('scans.completed_at', '<', $periodTo->copy()->addDay())
             ->where('scan_metrics.metric_name', 'experience_score')
             ->whereNull('scan_metrics.page_id')
+            ->orderByDesc('scans.completed_at')
             ->orderByDesc('scan_metrics.scan_id')
             ->value('scan_metrics.metric_value');
 
@@ -143,6 +146,7 @@ class AiGovernanceService
             'severity_breakdown' => $severityBreakdown,
             'remediation_progress' => $remediationProgress,
             'compliance_status' => $complianceStatus,
+            'summary_cards' => $this->buildSummaryCards($openIssueCounts, $remediationProgress, $latestExperienceScore),
         ];
 
         $context = [
@@ -198,7 +202,7 @@ class AiGovernanceService
             ->orderBy('name')
             ->get(['id', 'name', 'base_url']);
 
-        $openIssueCounts = Issue::withoutGlobalScopes()
+        $openIssueCounts = Issue::withoutGlobalScope(TenantScope::class)
             ->where('agency_id', $agencyId)
             ->whereIn('status', IssueStatus::activeStatusValues())
             ->selectRaw('severity, COUNT(*) as total')
@@ -206,20 +210,22 @@ class AiGovernanceService
             ->pluck('total', 'severity')
             ->all();
 
+        $avgExperienceScore = ScanMetric::withoutGlobalScopes()
+            ->join('scans', 'scans.id', '=', 'scan_metrics.scan_id')
+            ->where('scans.agency_id', $agencyId)
+            ->where('scans.completed_at', '>=', $periodFrom)
+            ->where('scans.completed_at', '<', $periodTo->copy()->addDay())
+            ->where('scan_metrics.metric_name', 'experience_score')
+            ->whereNull('scan_metrics.page_id')
+            ->avg('scan_metrics.metric_value');
+
         $dataFields = [
             'risk_trend' => $snapshots,
             'severity_breakdown' => $severityBreakdown,
             'remediation_progress' => $remediationProgress,
             'compliance_status' => $complianceStatus,
+            'summary_cards' => $this->buildSummaryCards($openIssueCounts, $remediationProgress, $avgExperienceScore),
         ];
-
-        $avgExperienceScore = ScanMetric::withoutGlobalScopes()
-            ->join('scans', 'scans.id', '=', 'scan_metrics.scan_id')
-            ->where('scans.agency_id', $agencyId)
-            ->whereBetween('scans.completed_at', [$periodFrom, $periodTo])
-            ->where('scan_metrics.metric_name', 'experience_score')
-            ->whereNull('scan_metrics.page_id')
-            ->avg('scan_metrics.metric_value');
 
         $context = [
             'scope' => 'agency',
@@ -243,7 +249,7 @@ class AiGovernanceService
      */
     private function buildSeverityBreakdown(?int $propertyId, ?int $agencyId): array
     {
-        $query = Issue::withoutGlobalScopes();
+        $query = Issue::withoutGlobalScope(TenantScope::class);
 
         if ($propertyId !== null) {
             $query->where('property_id', $propertyId);
@@ -274,13 +280,13 @@ class AiGovernanceService
     }
 
     /**
-     * Build remediation progress (resolved vs total per severity) within a date period.
+     * Count currently resolved issues whose resolution was recorded in the period.
      *
      * @return array<string, array<string, int>>
      */
     private function buildRemediationProgress(?int $propertyId, ?int $agencyId, Carbon $periodFrom, Carbon $periodTo): array
     {
-        $query = Issue::withoutGlobalScopes();
+        $query = Issue::withoutGlobalScope(TenantScope::class);
 
         if ($propertyId !== null) {
             $query->where('property_id', $propertyId);
@@ -289,30 +295,18 @@ class AiGovernanceService
         }
 
         $rows = $query
-            ->selectRaw('severity, status, COUNT(*) as total')
-            ->groupBy('severity', 'status')
+            ->where('status', IssueStatus::Resolved->value)
+            ->where('resolved_at', '>=', $periodFrom)
+            ->where('resolved_at', '<', $periodTo->copy()->addDay())
+            ->selectRaw('severity, COUNT(*) as total')
+            ->groupBy('severity')
             ->get();
 
         $progress = [];
 
         foreach ($rows as $row) {
             $sev = $row->severity instanceof \App\Enums\IssueSeverity ? $row->severity->value : (string) $row->severity;
-            $status = $row->status instanceof IssueStatus ? $row->status->value : (string) $row->status;
-            $count = (int) $row->total;
-
-            $progress[$sev]['total'] = ($progress[$sev]['total'] ?? 0) + $count;
-
-            if ($status === 'resolved') {
-                $progress[$sev]['resolved'] = ($progress[$sev]['resolved'] ?? 0) + $count;
-            }
-        }
-
-        // Compute rate
-        foreach ($progress as $sev => $data) {
-            $total = $data['total'] ?? 0;
-            $resolved = $data['resolved'] ?? 0;
-            $progress[$sev]['resolved'] = $resolved;
-            $progress[$sev]['rate'] = $total > 0 ? (int) round(($resolved / $total) * 100) : 0;
+            $progress[$sev]['resolved_in_period'] = (int) $row->total;
         }
 
         return $progress;
@@ -329,7 +323,7 @@ class AiGovernanceService
      */
     private function buildComplianceStatus(?int $propertyId, ?int $agencyId): array
     {
-        $query = Issue::withoutGlobalScopes();
+        $query = Issue::withoutGlobalScope(TenantScope::class);
 
         if ($propertyId !== null) {
             $query->where('property_id', $propertyId);
@@ -356,12 +350,31 @@ class AiGovernanceService
             $failMap[$level]++;
         }
 
-        // Total success criteria counts per level (WCAG 2.1): A=30, AA=20, AAA=28.
         return [
-            'wcag_a' => ['pass' => max(0, 30 - $failMap['wcag_a']), 'fail' => $failMap['wcag_a'], 'partial' => 0],
-            'wcag_aa' => ['pass' => max(0, 20 - $failMap['wcag_aa']), 'fail' => $failMap['wcag_aa'], 'partial' => 0],
-            'wcag_aaa' => ['pass' => max(0, 28 - $failMap['wcag_aaa']), 'fail' => $failMap['wcag_aaa'], 'partial' => 0],
+            'wcag_a' => ['fail' => $failMap['wcag_a']],
+            'wcag_aa' => ['fail' => $failMap['wcag_aa']],
+            'wcag_aaa' => ['fail' => $failMap['wcag_aaa']],
         ];
+    }
+
+    /**
+     * @param  array<string, int>  $openIssueCounts
+     * @param  array<string, array<string, int>>  $remediationProgress
+     * @return list<array{title: string, value: int|float, unit: ?string}>
+     */
+    private function buildSummaryCards(array $openIssueCounts, array $remediationProgress, mixed $experienceScore): array
+    {
+        $cards = [
+            ['title' => 'Open issues at generation', 'value' => array_sum($openIssueCounts), 'unit' => null],
+            ['title' => 'Critical and high open issues', 'value' => ($openIssueCounts['critical'] ?? 0) + ($openIssueCounts['high'] ?? 0), 'unit' => null],
+            ['title' => 'Currently resolved in period', 'value' => array_sum(array_column($remediationProgress, 'resolved_in_period')), 'unit' => null],
+        ];
+
+        if ($experienceScore !== null) {
+            $cards[] = ['title' => 'Experience score', 'value' => round((float) $experienceScore, 2), 'unit' => '/100'];
+        }
+
+        return $cards;
     }
 
     /**
@@ -400,10 +413,9 @@ You are producing an AI Governance Report for "{$scopeName}" covering the period
 ## Your Task
 Using the data provided below, produce:
 1. An `executive_narrative` — 3-5 paragraph plain-English summary of the accessibility posture, risk trends, and key findings suitable for a non-technical executive audience.
-2. `summary_cards` — 4 KPI cards derived from the provided data. Each card has a `title`, `value` (number), `delta` (positive = improved, negative = worsened), `trend` ("up"|"down"|"stable"), and optional `unit` (e.g. "/100", "%", or null).
-3. `legal_risk_rating` — "high", "medium", or "low" based on the severity of open issues, industry litigation history from the ADA legal precedents below, and how many plaintiff-won or settled cases match the current violation profile.
-4. `legal_precedents` — up to 5 relevant ADA lawsuit cases from the knowledge base below. Each has `case_name`, `year` (integer or null), `outcome` ("plaintiff_won"|"defendant_won"|"settled"), and `relevance` (1-2 sentences explaining why this case is relevant to the current accessibility posture).
-5. `recommendations` — up to 5 prioritised, actionable recommendations for the next quarter. Each recommendation must include `source_refs` — an array of traceable evidence links referencing the data you were given. Each source_ref has `type` (one of: "issue", "scan", "audit", "advisory", "content_audit"), `id` (integer), `label` (descriptive text), and `url` (e.g. "/issues/42").
+2. `legal_risk_rating` — "high", "medium", or "low" based on the severity of open issues and the supplied ADA legal precedents.
+3. `legal_precedents` — up to 5 relevant ADA lawsuit cases from the knowledge base below.
+4. `recommendations` — up to 5 prioritised, actionable recommendations with traceable `source_refs`.
 
 ## Data
 {$contextJson}
@@ -415,9 +427,6 @@ Return a single JSON object only (no markdown fences, no prose outside the JSON)
 
 {
   "executive_narrative": "<3-5 paragraphs of plain-English executive summary>",
-  "summary_cards": [
-    { "title": "...", "value": <number>, "delta": <number>, "trend": "up|down|stable", "unit": "..." }
-  ],
   "legal_risk_rating": "<high|medium|low>",
   "legal_precedents": [
     {
@@ -444,6 +453,8 @@ Return a single JSON object only (no markdown fences, no prose outside the JSON)
 
 Rules:
 - Base all numbers, trends, and rationale on the provided data — do not fabricate statistics.
+- Do not infer WCAG passes, pass rates, or conformance from an absence of recorded issues.
+- Remediation counts include only issues currently resolved with a resolution date in the reporting period.
 - Only include source_refs that have a real `id` from the data you were given.
 - Keep `executive_narrative` free of jargon; assume the reader is a senior manager, not a developer.
 - Prioritise recommendations by user impact and compliance risk.

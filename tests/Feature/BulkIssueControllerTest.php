@@ -49,6 +49,13 @@ it('bulk changes status on selected issues', function (): void {
     }
 });
 
+it('records a new resolution date when bulk resolving a false positive', function (): void {
+    $issue = $this->issues->first();
+    $issue->update(['status' => IssueStatus::FalsePositive, 'resolved_at' => now()->subDays(10)]);
+    bulkPost(['ids' => [$issue->id], 'action' => 'status_change', 'status' => 'resolved'])->assertOk();
+    expect($issue->fresh()->resolved_at->toDateString())->toBe(today()->toDateString());
+});
+
 // ── assign ────────────────────────────────────────────────────────────────────
 
 it('bulk assigns issues to a user', function (): void {

@@ -9,6 +9,7 @@ use App\Models\LighthouseResult;
 use App\Models\Property;
 use App\Models\Scan;
 use App\Models\ScanPage;
+use App\Models\Scopes\TenantScope;
 
 class GatherAuditContext
 {
@@ -36,7 +37,7 @@ class GatherAuditContext
 
         $maxIssues = config('ai.audit.max_issues_in_prompt', 30);
 
-        $issues = \App\Models\Issue::withoutGlobalScopes()
+        $issues = \App\Models\Issue::withoutGlobalScope(TenantScope::class)
             ->where('property_id', $propertyId)
             ->whereIn('status', array_map(
                 fn (IssueStatus $s) => $s->value,
@@ -50,7 +51,7 @@ class GatherAuditContext
             'property' => $property->only(['id', 'name', 'base_url']),
             'scans' => $scans->map(fn (Scan $s) => $s->only(['id', 'pages_scanned', 'total_violations', 'completed_at'])),
             'issues' => $issues->toArray(),
-            'severity_breakdown' => $this->buildSeverityBreakdown($propertyId),
+            'severity_breakdown' => $this->buildSeverityBreakdown($scans->pluck('id')->all()),
             'top_pages' => $this->buildTopPages($scans->pluck('id')->all()),
             'lighthouse' => $this->buildLighthouseAverages($scans->pluck('id')->all()),
         ];
@@ -59,10 +60,10 @@ class GatherAuditContext
     /**
      * @return array<string, int>
      */
-    private function buildSeverityBreakdown(int $propertyId): array
+    private function buildSeverityBreakdown(array $scanIds): array
     {
         $rows = Finding::withoutGlobalScopes()
-            ->where('property_id', $propertyId)
+            ->whereIn('scan_id', $scanIds)
             ->selectRaw('severity, COUNT(*) as total')
             ->groupBy('severity')
             ->pluck('total', 'severity')

@@ -365,13 +365,15 @@ Four AI analysis types sit above the scan layer, each scoped to a property, orga
 
 | Type                  | Model              | Description                                                                                                                 |
 | --------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| **Audit**             | `Audit`            | Executive summary of a scan's findings with pass/fail compliance scoring                                                    |
+| **Audit**             | `Audit`            | Executive summary and finding counts for selected completed scans, with AI-generated assessments                            |
 | **Issue Clusters**    | `IssueCluster`     | Groups open issues into thematic clusters to reveal systemic problems; detail page at `/issue-clusters/{id}`                |
 | **Risk Advisory**     | `RiskAdvisory`     | Prioritised list of remediation recommendations ranked by impact and ease of fix                                            |
 | **Content Audit**     | `ContentAudit`     | Prose-level analysis of page content for accessibility and readability issues beyond automated rule checks                  |
 | **Governance Report** | `GovernanceReport` | Comprehensive executive report with narrative, risk trends, severity breakdown, remediation progress, and compliance status |
 
 Governance reports support configurable date ranges and can be scheduled alongside scans. They are exportable in JSON, CSV, and PDF formats.
+
+New audit finding totals count individual findings across the selected completed scans, including repeated findings across scans. Governance reports instead count tracked issues, which group findings; their current open-issue totals are snapshots at report generation. Remediation counts include issues still resolved whose recorded resolution date falls within the inclusive reporting period. Older resolution dates may reflect an earlier ignored or false-positive status. WCAG figures count distinct criteria linked to active issues, not passes or conformance. The experience score is a separate calculated scan metric. New audit reports do not generate an overall AI score; existing report snapshots and legacy API data are preserved. Historical JSON data can therefore still contain AI-generated scores and summary cards, inferred WCAG passes, and all-time remediation counts; these are not verified period metrics.
 
 ### Project Management Integrations
 
@@ -646,12 +648,12 @@ All agents use Laravel AI with structured JSON output. Audit and report agents u
 
 | Agent               | Input                                                                     | Output                                                                                                                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AuditAgent`        | Scan findings, property context, RAG                                      | `overall_score`, `executive_summary`, `compliance_status`, `top_risks`, `issue_details`, `legal_precedents`                                                                                                                       |
+| `AuditAgent`        | Scan findings, property context, RAG                                      | `executive_summary`, `compliance_status`, `top_risks`, `issue_details`, `legal_precedents`                                                                                                                                        |
 | `RemediationAgent`  | Single issue + WCAG context, RAG                                          | `explanation`, `wcag_reference`, `wcag_level`, `user_impact`, `severity_rating`, `code_fix`, `aria_fix`, `remediation_steps`, `testing_guidance`, `estimated_effort`, `resources`                                                 |
 | `ContentAuditAgent` | Per-page findings (from crawler tracks) + server-computed reading metrics | `content_issues` per category (`alt_text`, `link_text`, `heading_structure`, `form_label`, `readability`, `video_media`), `suggested_alt_text` for image issues; reading metrics are injected as context, not returned by the LLM |
 | `RiskAdvisoryAgent` | Open issues, property/org/agency scope, RAG                               | Prioritised list with `severity`, `risk_reduction_score`, `ease_of_remediation`, `quick_win`                                                                                                                                      |
 | `IssueClusterAgent` | Open issue set                                                            | `clusters` with `cluster_name`, `common_component`, `recommended_fix`, `severity` (critical/high/medium/low), `priority` (high/medium/low), `issue_ids`, `wcag_categories`, `affected_pages`, `ai_notes`                          |
-| `GovernanceAgent`   | Audit + scan + content audit data, RAG                                    | `executive_narrative`, `summary_cards`, `recommendations`, `source_refs`                                                                                                                                                          |
+| `GovernanceAgent`   | Audit + scan + content audit data, RAG                                    | `executive_narrative`, `recommendations`, `source_refs`; summary cards are calculated separately                                                                                                                                   |
 | `InsightAgent` | Private conversation + agency-scoped property evidence + WCAG/remediation retrieval | Plain-text `answer` and validated `source_ids` |
 
 ### RAG Knowledge Base

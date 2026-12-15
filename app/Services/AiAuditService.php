@@ -29,8 +29,10 @@ class AiAuditService
 
         $response = AuditAgent::make()->prompt($prompt);
         $result = json_decode($response->text, true) ?? [];
+        $breakdown = $context['severity_breakdown'];
 
         $audit->update([
+            'source_scan_ids' => $context['scans']->pluck('id')->all(),
             'prompt_context' => $prompt,
             'raw_ai_response' => $response->text,
             'executive_summary' => $result['executive_summary'] ?? null,
@@ -39,8 +41,16 @@ class AiAuditService
             'issue_details' => $result['issue_details'] ?? null,
             'remediations' => $result['remediations'] ?? null,
             'legal_precedents' => $result['legal_precedents'] ?? [],
-            'summary_statistics' => $result['summary_statistics'] ?? null,
-            'overall_score' => isset($result['overall_score']) ? (int) $result['overall_score'] : null,
+            'summary_statistics' => [
+                'count_basis' => 'findings',
+                'total_issues' => array_sum($breakdown),
+                'critical' => (int) ($breakdown['critical'] ?? 0),
+                'serious' => (int) ($breakdown['serious'] ?? 0),
+                'moderate' => (int) ($breakdown['moderate'] ?? 0),
+                'minor' => (int) ($breakdown['minor'] ?? 0),
+                'info' => (int) ($breakdown['info'] ?? 0),
+            ],
+            'overall_score' => null,
             'status' => AuditStatus::Completed,
             'generated_at' => Date::now(),
         ]);
@@ -92,19 +102,11 @@ Performance: {$lhPerf} | Accessibility: {$lhA11y} | Best Practices: {$lhBp} | SE
 Respond with a single JSON object matching this exact schema (no prose, no markdown fences):
 
 {
-  "overall_score": <integer 0-100, higher is better>,
   "executive_summary": "<2-4 paragraph narrative summary of the accessibility state>",
   "compliance_status": {
     "wcag_a":   { "status": "pass|partial|fail", "notes": "<brief note>" },
     "wcag_aa":  { "status": "pass|partial|fail", "notes": "<brief note>" },
     "wcag_aaa": { "status": "pass|partial|fail", "notes": "<brief note>" }
-  },
-  "summary_statistics": {
-    "total_issues": <int>,
-    "critical": <int>,
-    "serious": <int>,
-    "moderate": <int>,
-    "minor": <int>
   },
   "top_risks": [
     {

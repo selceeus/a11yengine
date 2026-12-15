@@ -25,7 +25,6 @@ class AuditAgent implements Agent, HasStructuredOutput
     public function schema(JsonSchema $schema): array
     {
         return [
-            'overall_score' => $schema->integer()->required(),
             'executive_summary' => $schema->string()->required(),
             'compliance_status' => $schema->object([
                 'wcag_a' => $schema->object([
@@ -40,13 +39,6 @@ class AuditAgent implements Agent, HasStructuredOutput
                     'status' => $schema->string()->enum(['pass', 'partial', 'fail'])->required(),
                     'notes' => $schema->string()->required(),
                 ])->withoutAdditionalProperties()->required(),
-            ])->withoutAdditionalProperties()->required(),
-            'summary_statistics' => $schema->object([
-                'total_issues' => $schema->integer()->required(),
-                'critical' => $schema->integer()->required(),
-                'serious' => $schema->integer()->required(),
-                'moderate' => $schema->integer()->required(),
-                'minor' => $schema->integer()->required(),
             ])->withoutAdditionalProperties()->required(),
             'top_risks' => $schema->array()->items(
                 $schema->object([

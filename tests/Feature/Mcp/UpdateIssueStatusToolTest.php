@@ -39,6 +39,16 @@ it('resolves an issue and sets resolved_at', function (): void {
         ->and($this->issue->resolved_at)->not->toBeNull();
 });
 
+it('records the resolution date when resolving a previously ignored issue', function (): void {
+    $this->issue->update(['status' => IssueStatus::Ignored, 'resolved_at' => now()->subDays(10)]);
+    PropertyAccessibilityServer::tool(UpdateIssueStatusTool::class, [
+        'issue_id' => $this->issue->id,
+        'status' => 'resolved',
+    ])->assertOk();
+
+    expect($this->issue->fresh()->resolved_at->toDateString())->toBe(today()->toDateString());
+});
+
 it('clears resolved_at when moving back to open', function (): void {
     $this->issue->update(['status' => IssueStatus::Resolved, 'resolved_at' => now()]);
 
