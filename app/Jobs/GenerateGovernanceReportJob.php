@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Domain\Governance\AiGovernanceService;
 use App\Enums\GovernanceReportStatus;
 use App\Models\GovernanceReport;
+use App\Services\CompletedActivityNotifier;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -34,7 +35,17 @@ class GenerateGovernanceReportJob implements ShouldBeUnique, ShouldQueue
     {
         $this->report->update(['status' => GovernanceReportStatus::Processing]);
 
-        $service->generate($this->report->fresh());
+        $report = $this->report->fresh()->load('property');
+        $service->generate($report);
+
+        $scope = $report->property?->name
+            ?? ($report->property_id === null ? 'Agency-wide' : "Property #{$report->property_id}");
+
+        app(CompletedActivityNotifier::class)->forAgency(
+            $this->report->agency_id,
+            'Governance report completed',
+            "{$scope} - Report #{$this->report->id}",
+        );
     }
 
     public function failed(Throwable $e): void

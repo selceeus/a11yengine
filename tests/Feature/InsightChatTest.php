@@ -134,13 +134,16 @@ it('retrieves exact scoped totals, latest records and bounded historical evidenc
 });
 
 it('persists validated answers and server-owned citation links', function (): void {
+    $colleague = User::factory()->create(['agency_id' => $this->agency->id]);
     $response = $this->actingAs($this->admin)->postJson(route('insights.store'), ['question' => 'Priorities?']);
     $conversation = InsightConversation::query()->findOrFail($response->json('conversation_id'));
     $answer = $conversation->messages()->where('role', 'assistant')->firstOrFail();
     InsightAgent::fake([['answer' => 'Review your current issues.', 'source_ids' => ['portfolio']]]);
     (new GenerateInsightAnswerJob($answer->id))->handle(app(InsightContextService::class));
     expect($answer->fresh()->status)->toBe('completed')
-        ->and($answer->fresh()->sources[0]['url'])->toBe(route('properties.index'));
+        ->and($answer->fresh()->sources[0]['url'])->toBe(route('properties.index'))
+        ->and($this->admin->notifications()->firstOrFail()->data['title'])->toBe('Insights answer completed')
+        ->and($colleague->notifications()->count())->toBe(0);
     $this->getJson(route('insights.show', $conversation->id))
         ->assertOk()->assertJsonPath('messages.1.content', 'Review your current issues.');
 });

@@ -85,6 +85,7 @@ it('marks the document as failed immediately when the pdf scanner is disabled', 
     (new ScanPdfJob($this->doc))->handle();
 
     expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Failed);
+    expect(auth()->user()->notifications()->count())->toBe(0);
     Http::assertNothingSent();
 });
 
@@ -114,7 +115,8 @@ it('creates a PdfViolation record for each check occurrence returned by the scan
 
     (new ScanPdfJob($this->doc))->handle();
 
-    expect(PdfViolation::query()->count())->toBe(2);
+    expect(PdfViolation::query()->count())->toBe(2)
+        ->and(auth()->user()->notifications()->firstOrFail()->data['title'])->toBe('PDF scan completed');
 });
 
 it('maps clause 6.2 to rule_key ua1/6.2-1 with wcag_criteria 1.3.1 and critical severity', function (): void {

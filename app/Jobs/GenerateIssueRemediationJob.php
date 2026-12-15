@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Domain\Issues\AiRemediationService;
 use App\Models\Issue;
+use App\Services\CompletedActivityNotifier;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -41,6 +42,12 @@ class GenerateIssueRemediationJob implements ShouldBeUnique, ShouldQueue
         ]);
 
         IndexRemediationPatternJob::dispatch($this->issue->fresh());
+
+        app(CompletedActivityNotifier::class)->forAgency(
+            $this->issue->agency_id,
+            'Issue remediation completed',
+            $this->issue->rule_key,
+        );
     }
 
     public function failed(Throwable $e): void

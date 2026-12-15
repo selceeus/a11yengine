@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Domain\Issues\AiIssueClusterService;
 use App\Enums\ClusterStatus;
 use App\Models\IssueCluster;
+use App\Services\CompletedActivityNotifier;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -34,7 +35,14 @@ class GenerateIssueClusteringJob implements ShouldBeUnique, ShouldQueue
     {
         $this->issueCluster->update(['status' => ClusterStatus::Processing]);
 
-        $service->generate($this->issueCluster->fresh()->load('property'));
+        $cluster = $this->issueCluster->fresh()->load('property');
+        $service->generate($cluster);
+
+        app(CompletedActivityNotifier::class)->forAgency(
+            $this->issueCluster->agency_id,
+            'Issue clustering completed',
+            $cluster->property?->name ?? "Property #{$cluster->property_id}",
+        );
     }
 
     public function failed(Throwable $e): void

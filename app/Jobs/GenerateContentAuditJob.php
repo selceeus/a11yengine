@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Domain\Content\AiContentAuditService;
 use App\Enums\ContentAuditStatus;
 use App\Models\ContentAudit;
+use App\Services\CompletedActivityNotifier;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -34,7 +35,14 @@ class GenerateContentAuditJob implements ShouldBeUnique, ShouldQueue
     {
         $this->contentAudit->update(['status' => ContentAuditStatus::Processing]);
 
-        $service->generate($this->contentAudit->fresh()->load('property'));
+        $audit = $this->contentAudit->fresh()->load('property');
+        $service->generate($audit);
+
+        app(CompletedActivityNotifier::class)->forAgency(
+            $this->contentAudit->agency_id,
+            'Content audit completed',
+            $audit->property?->name ?? "Property #{$audit->property_id}",
+        );
     }
 
     public function failed(Throwable $e): void

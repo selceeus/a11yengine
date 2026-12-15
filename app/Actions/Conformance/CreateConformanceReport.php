@@ -10,6 +10,7 @@ use App\Models\ConformanceReport;
 use App\Models\Issue;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\CompletedActivityNotifier;
 use Illuminate\Support\Facades\DB;
 
 class CreateConformanceReport
@@ -75,6 +76,12 @@ class CreateConformanceReport
                     'affected_page_count' => $affectedPageCount,
                 ]);
             }
+
+            app(CompletedActivityNotifier::class)->forAgency(
+                $report->agency_id,
+                'Conformance report created',
+                $report->product_name,
+            );
 
             return $report;
         });

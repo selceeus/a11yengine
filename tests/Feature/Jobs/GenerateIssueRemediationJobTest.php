@@ -6,6 +6,7 @@ use App\Jobs\GenerateIssueRemediationJob;
 use App\Jobs\IndexRemediationPatternJob;
 use App\Models\Agency;
 use App\Models\Issue;
+use App\Models\User;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Ai\Ai;
 
@@ -19,6 +20,7 @@ beforeEach(function (): void {
 
 it('dispatches IndexRemediationPatternJob after saving ai_suggestions', function (): void {
     Queue::fake([IndexRemediationPatternJob::class]);
+    $user = User::factory()->create(['agency_id' => $this->agency->id]);
 
     $aiSuggestions = [
         'explanation' => 'Image is missing alt text.',
@@ -42,6 +44,8 @@ it('dispatches IndexRemediationPatternJob after saving ai_suggestions', function
     ]);
 
     (new GenerateIssueRemediationJob($issue))->handle(app(AiRemediationService::class));
+
+    expect($user->notifications()->firstOrFail()->data['title'])->toBe('Issue remediation completed');
 
     Queue::assertPushed(IndexRemediationPatternJob::class, function (IndexRemediationPatternJob $job) use ($issue): bool {
         return $job->issue->id === $issue->id;

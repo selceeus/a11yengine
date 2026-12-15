@@ -145,6 +145,9 @@ it('creates a WCAG 2.2 draft with conservative criterion suggestions', function 
     $report = ConformanceReport::query()->with('criteria')->firstOrFail();
     $criteria = $report->criteria->keyBy('criterion');
 
+    expect($this->user->notifications()->firstOrFail()->data)
+        ->toMatchArray(['title' => 'Conformance report created', 'description' => 'Example service']);
+
     expect($report->edition)->toBe('wcag22')
         ->and($report->status)->toBe(ConformanceReportStatus::Draft)
         ->and($report->criteria)->toHaveCount(55)

@@ -7,6 +7,7 @@ use App\Enums\IntegrationStatus;
 use App\Models\Integration;
 use App\Models\Issue;
 use App\Models\IssueLink;
+use App\Services\CompletedActivityNotifier;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -55,6 +56,12 @@ class PushIssueToIntegrationJob implements ShouldQueue
             'error_message' => null,
             'last_synced_at' => now(),
         ]);
+
+        app(CompletedActivityNotifier::class)->forAgency(
+            $this->issue->agency_id,
+            'Issue sent to integration',
+            $this->issue->rule_key,
+        );
     }
 
     public function failed(Throwable $exception): void

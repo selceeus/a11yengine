@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Bell, Check } from 'lucide-react';
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { Bell } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +21,8 @@ type NotificationData = {
     rule_key?: string;
     severity?: string;
     assigner_name?: string;
+    title?: string;
+    description?: string;
     [key: string]: unknown;
 };
 
@@ -39,6 +41,9 @@ type PaginatedResponse = {
 };
 
 function notificationTitle(n: Notification): string {
+    if (n.type.includes('ActivityCompleted')) {
+        return n.data.title ?? 'Activity completed';
+    }
     if (n.type.includes('ScanCompleted')) {
         return `Scan completed: ${n.data.property_name ?? 'Unknown'}`;
     }
@@ -55,6 +60,9 @@ function notificationTitle(n: Notification): string {
 }
 
 function notificationDescription(n: Notification): string {
+    if (n.type.includes('ActivityCompleted')) {
+        return n.data.description ?? '';
+    }
     if (n.type.includes('ScanCompleted')) {
         return `${n.data.total_violations ?? 0} violations found`;
     }
@@ -90,6 +98,11 @@ export function NotificationBell() {
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
     const [open, setOpen] = useState(false);
+    const [announcement, setAnnouncement] = useState<{
+        key: string;
+        text: string;
+    } | null>(null);
+    const seenIds = useRef<Set<string> | null>(null);
     const agencyId = usePage().props.auth?.agencyId;
 
     const fetchNotifications = useCallback(async () => {
@@ -100,12 +113,38 @@ export function NotificationBell() {
                     'X-Requested-With': 'XMLHttpRequest',
                 },
             });
-            if (!res.ok) return;
+            if (!res.ok) {
+                throw new Error(`Notification request failed: ${res.status}`);
+            }
             const data: PaginatedResponse = await res.json();
+            if (seenIds.current !== null) {
+                const newCompletions = data.data.filter(
+                    (n) =>
+                        !seenIds.current?.has(n.id) &&
+                        !n.read_at &&
+                        (n.type.includes('ActivityCompleted') ||
+                            n.type.includes('ScanCompleted')),
+                );
+                if (newCompletions.length > 0) {
+                    const first = newCompletions[0];
+                    const description = notificationDescription(first);
+                    setAnnouncement({
+                        key: newCompletions.map((n) => n.id).join(','),
+                        text:
+                            newCompletions.length === 1
+                                ? `${notificationTitle(first)}${description ? `. ${description}` : ''}`
+                                : `${newCompletions.length} activities completed`,
+                    });
+                }
+            }
+            seenIds.current = new Set([
+                ...(seenIds.current ?? []),
+                ...data.data.map((n) => n.id),
+            ]);
             setNotifications(data.data.slice(0, 10));
             setUnreadCount(data.data.filter((n) => !n.read_at).length);
-        } catch {
-            // silently ignore
+        } catch (error) {
+            console.error('Unable to load notifications.', error);
         }
     }, []);
 
@@ -164,67 +203,77 @@ export function NotificationBell() {
     };
 
     return (
-        <DropdownMenu open={open} onOpenChange={setOpen}>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative">
-                    <Bell className="h-5 w-5" />
-                    {unreadCount > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">
-                            {unreadCount > 9 ? '9+' : unreadCount}
-                        </span>
-                    )}
-                    <span className="sr-only">Notifications</span>
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
-                <div className="flex items-center justify-between px-2">
-                    <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-                    {unreadCount > 0 && (
-                        <DropdownMenuItem
-                            onSelect={(e) => {
-                                e.preventDefault();
-                                markAllAsRead();
-                            }}
-                            className="text-xs text-muted-foreground hover:text-foreground"
-                        >
-                            Mark all read
-                        </DropdownMenuItem>
-                    )}
-                </div>
-                <DropdownMenuSeparator />
-                {notifications.length === 0 ? (
-                    <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-                        No notifications
-                    </div>
-                ) : (
-                    notifications.map((n) => (
-                        <DropdownMenuItem
-                            key={n.id}
-                            className="flex cursor-pointer items-start gap-2 py-2"
-                            onClick={() => {
-                                if (!n.read_at) markAsRead(n.id);
-                            }}
-                        >
-                            <div className="flex-1 space-y-0.5">
-                                <p
-                                    className={`text-sm leading-tight ${!n.read_at ? 'font-semibold' : ''}`}
-                                >
-                                    {notificationTitle(n)}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                    {notificationDescription(n)}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                    {timeAgo(n.created_at)}
-                                </p>
-                            </div>
-                            {!n.read_at && (
-                                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />
-                            )}
-                        </DropdownMenuItem>
-                    ))
+        <>
+            <span className="sr-only" role="status">
+                {announcement && (
+                    <span key={announcement.key}>{announcement.text}</span>
                 )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+            </span>
+            <DropdownMenu open={open} onOpenChange={setOpen}>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="relative">
+                        <Bell className="h-5 w-5" />
+                        {unreadCount > 0 && (
+                            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">
+                                {unreadCount > 9 ? '9+' : unreadCount}
+                            </span>
+                        )}
+                        <span className="sr-only">
+                            {unreadCount > 0
+                                ? `Notifications, ${unreadCount} unread`
+                                : 'Notifications'}
+                        </span>
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-80">
+                    <div className="flex items-center justify-between px-2">
+                        <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+                        {unreadCount > 0 && (
+                            <DropdownMenuItem
+                                onSelect={() => {
+                                    markAllAsRead();
+                                }}
+                                className="text-xs text-muted-foreground hover:text-foreground"
+                            >
+                                Mark all read
+                            </DropdownMenuItem>
+                        )}
+                    </div>
+                    <DropdownMenuSeparator />
+                    {notifications.length === 0 ? (
+                        <div className="px-2 py-4 text-center text-sm text-muted-foreground">
+                            No notifications
+                        </div>
+                    ) : (
+                        notifications.map((n) => (
+                            <DropdownMenuItem
+                                key={n.id}
+                                className="flex cursor-pointer items-start gap-2 py-2"
+                                onClick={() => {
+                                    if (!n.read_at) markAsRead(n.id);
+                                }}
+                            >
+                                <div className="flex-1 space-y-0.5">
+                                    <p
+                                        className={`text-sm leading-tight ${!n.read_at ? 'font-semibold' : ''}`}
+                                    >
+                                        {notificationTitle(n)}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {notificationDescription(n)}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {timeAgo(n.created_at)}
+                                    </p>
+                                </div>
+                                {!n.read_at && (
+                                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                                )}
+                            </DropdownMenuItem>
+                        ))
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </>
     );
 }

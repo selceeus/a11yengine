@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\AuditStatus;
 use App\Models\Audit;
 use App\Services\AiAuditService;
+use App\Services\CompletedActivityNotifier;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -35,6 +36,12 @@ class GenerateAiAuditJob implements ShouldBeUnique, ShouldQueue
         $this->audit->update(['status' => AuditStatus::Processing]);
 
         $service->generate($this->audit->fresh());
+
+        app(CompletedActivityNotifier::class)->forAgency(
+            $this->audit->agency_id,
+            'Audit report completed',
+            $this->audit->title,
+        );
     }
 
     public function failed(Throwable $e): void

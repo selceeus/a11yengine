@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Domain\Risk\AiRiskAdvisorService;
 use App\Enums\RiskAdvisoryStatus;
 use App\Models\RiskAdvisory;
+use App\Services\CompletedActivityNotifier;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -34,7 +35,14 @@ class GenerateRiskAdvisoryJob implements ShouldBeUnique, ShouldQueue
     {
         $this->riskAdvisory->update(['status' => RiskAdvisoryStatus::Processing]);
 
-        $service->generate($this->riskAdvisory->fresh()->load('property'));
+        $advisory = $this->riskAdvisory->fresh()->load('property');
+        $service->generate($advisory);
+
+        app(CompletedActivityNotifier::class)->forAgency(
+            $this->riskAdvisory->agency_id,
+            'Risk advisory completed',
+            $advisory->property?->name ?? "Property #{$advisory->property_id}",
+        );
     }
 
     public function failed(Throwable $e): void

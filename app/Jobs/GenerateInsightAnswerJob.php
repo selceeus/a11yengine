@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Ai\Agents\InsightAgent;
 use App\Models\InsightMessage;
+use App\Notifications\ActivityCompletedNotification;
 use App\Services\InsightContextService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -91,6 +92,7 @@ class GenerateInsightAnswerJob implements ShouldBeUnique, ShouldQueue
                 ])->values()->all(),
         ]);
         $conversation->touch();
+        $user->notify(new ActivityCompletedNotification('Insights answer completed', 'Your answer is ready.'));
     }
 
     public function failed(Throwable $exception): void
