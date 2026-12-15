@@ -33,6 +33,13 @@
             }
         }
 
+        .report-logo {
+            display: block;
+            height: 32px;
+            margin-bottom: 1rem;
+            width: auto;
+        }
+
         h1,
         h2,
         h3 {
@@ -165,6 +172,7 @@
 </head>
 <body>
     <header>
+        @include('pdf.logo')
         <h1>@yield('heading')</h1>
         @hasSection('subtitle')
             <p class="subtitle">@yield('subtitle')</p>
