@@ -82,11 +82,25 @@ class ScheduledScan extends Model
 
         return match ($this->frequency) {
             'daily' => $fromLocal->copy()->addDay()->setTime($h, $min, 0)->utc(),
-            'weekly' => $fromLocal->copy()->addWeek()->setTime($h, $min, 0)->utc(),
+            'weekly' => $this->computeNextWeekly($fromLocal, $h, $min),
             'monthly' => $this->computeNextMonthly($fromLocal, $h, $min, $dom),
             'quarterly' => $this->computeNextQuarterly($fromLocal, $h, $min, $dom),
             default => $fromLocal->copy()->addDay()->setTime($h, $min, 0)->utc(),
         };
+    }
+
+    private function computeNextWeekly(Carbon $from, int $h, int $min): Carbon
+    {
+        $dayOfWeek = $this->run_day_of_week ?? 1;
+        $next = $from->copy()
+            ->addDays(($dayOfWeek - $from->dayOfWeek + 7) % 7)
+            ->setTime($h, $min, 0);
+
+        if ($next->lessThanOrEqualTo($from)) {
+            $next->addWeek();
+        }
+
+        return $next->utc();
     }
 
     private function computeNextMonthly(Carbon $from, int $h, int $min, int $dom): Carbon

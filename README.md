@@ -173,6 +173,13 @@ composer run dev
 composer run dev:ssr
 ```
 
+Scheduled scans also require Laravel's scheduler; neither development command
+starts it. When you are ready to run scheduled tasks locally, run
+`php artisan schedule:work` in a separate terminal. Starting it executes overdue
+scans and other due scheduled tasks. On Forge, configure `php artisan schedule:run`
+to run every minute in the site's application directory, and keep a queue worker
+running for scans.
+
 ### WebSockets (Real-Time Scan Progress)
 
 Real-time scan progress requires [Laravel Reverb](https://laravel.com/docs/reverb). Start it alongside the dev server:

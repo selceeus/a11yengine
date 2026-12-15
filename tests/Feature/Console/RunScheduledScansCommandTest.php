@@ -87,6 +87,7 @@ it('updates next_run_at for a recurring schedule', function (): void {
         'property_id' => $this->property->id,
         'type' => 'recurring',
         'frequency' => 'weekly',
+        'run_day_of_week' => 0,
     ]);
 
     $this->artisan('scans:run-scheduled')->assertSuccessful();
