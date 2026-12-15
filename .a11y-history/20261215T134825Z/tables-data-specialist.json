@@ -1,0 +1,16 @@
+{
+  "skill": "tables-data-specialist",
+  "scope": [
+    "resources/js/components/AuditPdfStatistics.tsx",
+    "resources/views/audits/pdf.blade.php"
+  ],
+  "findings": [],
+  "passed": [
+    "Both PDF summary tables have only PDF and per-document violation-count columns.",
+    "Both tables retain captions, column headers with scope=\"col\", and row headers with scope=\"row\".",
+    "Neither PDF summary table includes granular issue details or a status column."
+  ],
+  "notes": [
+    "The Blade report retains separate WCAG compliance-status and issue-details sections outside the PDF summary table."
+  ]
+}

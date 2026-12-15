@@ -1,0 +1,23 @@
+{
+  "skill": "tables-data-specialist",
+  "scope": [
+    "resources/js/pages/audits/show.tsx",
+    "resources/js/pages/shared/show.tsx",
+    "resources/views/audits/pdf.blade.php"
+  ],
+  "findings": [
+    {
+      "rule": "TABLE-LABEL-001",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "location": "resources/js/pages/shared/show.tsx:244,570",
+      "summary": "Generic title-casing renders WCAG compliance level labels as “Wcag Aa,” obscuring the standard acronym and making level names inconsistent.",
+      "fix": "Map WCAG level keys to explicit labels such as “WCAG Level AA,” preserving the acronym and clearly identifying each as a level.",
+      "evidence": "titleCase(key) and titleCase(level) render the compliance keys."
+    }
+  ],
+  "notes": [
+    "No per-scan findings statistics table or row-per-scan display appears in the scoped files, so its header structure, responsive behavior, and keyboard access cannot be assessed. The visible statistics are aggregate summaries or severity breakdowns.",
+    "The existing audit and PDF compliance tables use captions and scoped column/row headers. The assessment sections also disclaim conformance determination."
+  ]
+}

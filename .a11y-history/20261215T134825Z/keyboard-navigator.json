@@ -1,0 +1,18 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "resources/js/components/AuditPdfStatistics.tsx",
+    "resources/js/components/FindingStatisticsTable.tsx",
+    "resources/views/audits/pdf.blade.php",
+    "resources/views/pdf/layout.blade.php"
+  ],
+  "findings": [],
+  "passed": [
+    "Both React table scroll regions are keyboard-focusable and define visible focus outlines.",
+    "All six PDF template table regions are keyboard-focusable, named by their captions, and have a visible focus outline in screen styles.",
+    "The tables use semantic table markup with captions and scoped headers; no custom keyboard widgets or positive tabindex values were found."
+  ],
+  "notes": [
+    "Source review only; keyboard behavior and focus styling were not runtime-tested in a browser. PDF-reader navigation and tagging were not assessed."
+  ]
+}

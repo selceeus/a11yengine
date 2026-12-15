@@ -1,0 +1,18 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "resources/js/components/FindingStatisticsTable.tsx",
+    "resources/js/components/AuditPdfStatistics.tsx",
+    "resources/js/pages/audits/show.tsx",
+    "resources/js/pages/shared/show.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Statistics tables use native table captions and scoped row/column headers.",
+    "Named scroll regions reference captions, and section labels reference matching headings.",
+    "Caption IDs are distinct across the provided audit and shared report usages."
+  ],
+  "notes": [
+    "Static source review only; rendered DOM was not tested."
+  ]
+}

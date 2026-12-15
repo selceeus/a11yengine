@@ -1,0 +1,19 @@
+{
+  "skill": "tables-data-specialist",
+  "scope": [
+    "resources/js/components/FindingStatisticsTable.tsx",
+    "resources/js/components/AuditPdfStatistics.tsx",
+    "resources/views/audits/pdf.blade.php"
+  ],
+  "findings": [],
+  "passed": [
+    "Tables have descriptive captions placed first inside each table.",
+    "Column headers use th with scope=col; scan, document, and violation rows use scope=row where appropriate.",
+    "Scrollable table wrappers are keyboard-focusable and named by their captions.",
+    "Empty report states are presented as text rather than empty data tables.",
+    "Visible horizontal-scroll instructions were added beside responsive report tables."
+  ],
+  "notes": [
+    "The initial review identified missing visible scroll instructions; they were added before final validation."
+  ]
+}

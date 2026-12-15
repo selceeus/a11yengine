@@ -1,0 +1,18 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "resources/js/pages/audits/show.tsx",
+    "resources/js/pages/shared/show.tsx",
+    "resources/js/components/FindingStatisticsTable.tsx",
+    "resources/js/components/AuditPdfStatistics.tsx"
+  ],
+  "findings": [],
+  "passed": [
+    "Scrollable report table wrappers are keyboard-focusable and show a visible focus outline.",
+    "Native tables, captions, scoped headers, and DOM order are used.",
+    "No positive tabindex values or non-native click targets were found."
+  ],
+  "notes": [
+    "Runtime keyboard traversal was not verified; the report pages require specific audit data."
+  ]
+}
