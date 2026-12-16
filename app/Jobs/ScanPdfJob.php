@@ -6,7 +6,6 @@ use App\Enums\FindingSeverity;
 use App\Enums\PdfScanStatus;
 use App\Models\PdfDocument;
 use App\Models\PdfViolation;
-use App\Services\CompletedActivityNotifier;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
@@ -139,12 +138,6 @@ class ScanPdfJob implements ShouldQueue
             'violation_count' => count($violations),
             'scanned_at' => now(),
         ]);
-
-        app(CompletedActivityNotifier::class)->forAgency(
-            $this->pdfDocument->agency_id,
-            'PDF scan completed',
-            $this->pdfDocument->filename ?? "Document #{$this->pdfDocument->id}",
-        );
     }
 
     /**

@@ -91,7 +91,9 @@ it('marks the document as failed immediately when the pdf scanner is disabled', 
 
 // ─── Happy path ───────────────────────────────────────────────────────────────
 
-it('creates a PdfViolation record for each check occurrence returned by the scanner', function (): void {
+it('records pdf violations without sending per-document notifications', function (): void {
+    $colleague = User::factory()->create(['agency_id' => $this->agency->id]);
+
     Http::fake([
         '*/api/validate/*' => Http::response(veraResponse([
             [
@@ -116,7 +118,8 @@ it('creates a PdfViolation record for each check occurrence returned by the scan
     (new ScanPdfJob($this->doc))->handle();
 
     expect(PdfViolation::query()->count())->toBe(2)
-        ->and(auth()->user()->notifications()->firstOrFail()->data['title'])->toBe('PDF scan completed');
+        ->and(auth()->user()->notifications()->count())->toBe(0)
+        ->and($colleague->notifications()->count())->toBe(0);
 });
 
 it('maps clause 6.2 to rule_key ua1/6.2-1 with wcag_criteria 1.3.1 and critical severity', function (): void {
