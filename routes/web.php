@@ -230,6 +230,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
     Route::get('issue-clusters', [IssueClusterController::class, 'index'])->name('issue-clusters.index');
     Route::get('issue-clusters/{issueCluster}', [IssueClusterController::class, 'show'])->name('issue-clusters.show');
+    Route::get('issue-clusters/{issueCluster}/export/{format}', [IssueClusterController::class, 'export'])
+        ->where('format', 'json|csv|pdf|html')
+        ->name('issue-clusters.export');
 
     Route::get('api/properties/{property}/risk-advisory', PropertyRiskAdvisoryController::class)
         ->name('api.properties.risk-advisory');

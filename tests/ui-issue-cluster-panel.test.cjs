@@ -6,6 +6,125 @@ const esbuild = require('esbuild');
 const { compile } = require('@tailwindcss/node');
 const { chromium } = require('../crawler/node_modules/playwright');
 
+test('cluster details opens the issues for the selected report and cluster', async () => {
+    const root = path.resolve(__dirname, '..');
+    const bundle = await esbuild.build({
+        stdin: {
+            contents: `
+                import React from 'react';
+                import { createRoot } from 'react-dom/client';
+                import Show from './resources/js/pages/issue-clusters/show';
+                const item = (name, issue_ids) => ({
+                    cluster_name: name, common_component: null, recommended_fix: 'Fix it',
+                    severity: 'high', priority: 'high', issue_ids,
+                    wcag_categories: [], affected_pages: 1, ai_notes: '',
+                });
+                const cluster = {
+                    id: 27, status: location.search === '?failed' ? 'failed' : 'completed', total_clusters: 2, open_issues_analyzed: 3,
+                    generated_at: null, error_message: null,
+                    property: location.search ? null : {id: 14, name: 'Site', base_url: 'https://example.test'},
+                    clusters: [item('First cluster', [1, 2]), item('Second cluster', [3])],
+                };
+                window.requests = [];
+                window.fetch = async (url) => {
+                    window.requests.push(url);
+                    if (url.includes('/clusters/0/')) return new Response('', {status: 500});
+                    return Response.json({
+                        issues: [{id: 3, rule_key: 'image-alt', severity: 'high', status: 'open',
+                            wcag_category: null, wcag_criteria: '1.1.1', occurrence_count: 2,
+                            last_detected_at: null, due_date: null, property: {id: 14, name: 'Site'},
+                            assigned_user_id: null, assigned_user: null}],
+                        users: [], can_assign: false,
+                    });
+                };
+                createRoot(document.getElementById('root')).render(<Show cluster={cluster} />);
+            `,
+            resolveDir: root,
+            loader: 'tsx',
+        },
+        plugins: [{
+            name: 'mock-shell',
+            setup(build) {
+                build.onResolve(
+                    { filter: /^(@inertiajs\/react|@\/layouts\/app-layout)$/ },
+                    (args) => ({ path: args.path, namespace: 'test' }),
+                );
+                build.onLoad({ filter: /.*/, namespace: 'test' }, (args) => ({
+                    resolveDir: root,
+                    loader: 'jsx',
+                    contents: args.path.includes('app-layout')
+                        ? "import React from 'react'; export default function Layout({children}) { return <main>{children}</main>; }"
+                        : "import React from 'react'; export const Head = () => null; export const Link = ({children, ...props}) => <a {...props}>{children}</a>;",
+                }));
+            },
+        }],
+        alias: { '@': path.join(root, 'resources', 'js') },
+        bundle: true,
+        write: false,
+        format: 'iife',
+    });
+    const server = http.createServer((request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end(`<html lang="en"><div id="root"></div><script>${bundle.outputFiles[0].text}</script></html>`);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    let browser;
+    try {
+        browser = await chromium.launch({ headless: true });
+        const page = await browser.newPage();
+        const url = `http://127.0.0.1:${server.address().port}`;
+        await page.goto(url);
+        const first = page.getByRole('button', { name: 'View issues in First cluster' });
+        const second = page.getByRole('button', { name: 'View issues in Second cluster' });
+        const download = page.getByRole('button', { name: 'Download report' });
+        await download.focus();
+        await page.keyboard.press('Enter');
+        const menu = page.getByRole('menu');
+        const formats = ['html', 'pdf', 'csv', 'json'];
+        const items = menu.getByRole('menuitem');
+        assert.equal(await items.count(), formats.length);
+        for (const [index, format] of formats.entries()) {
+            assert.equal(await items.nth(index).getAttribute('href'), `/issue-clusters/27/export/${format}`);
+        }
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await items.nth(1).evaluate((element) => element === document.activeElement), true);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => document.activeElement?.textContent?.includes('Download report'));
+        await second.focus();
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog', { name: 'Issues in Second cluster' });
+        await dialog.getByRole('rowheader', { name: 'image-alt' }).waitFor();
+        assert.equal(await dialog.getByRole('status').getByText('1 issue loaded.').count(), 1);
+        await page.keyboard.press('Tab');
+        assert.equal(await dialog.evaluate((element) => element.contains(document.activeElement)), true);
+        assert.deepEqual(await page.evaluate(() => window.requests), [
+            '/api/properties/14/issue-clusters/27/clusters/1/issues',
+        ]);
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        await second.waitFor({ state: 'visible' });
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'View issues in Second cluster');
+        await first.click();
+        await page.getByRole('dialog', { name: 'Issues in First cluster' })
+            .getByRole('alert').getByText('Could not load the cluster issues. Close the dialog and try again.').waitFor();
+        assert.equal(await page.getByRole('rowheader', { name: 'image-alt' }).count(), 0);
+        assert.deepEqual(await page.evaluate(() => window.requests), [
+            '/api/properties/14/issue-clusters/27/clusters/1/issues',
+            '/api/properties/14/issue-clusters/27/clusters/0/issues',
+        ]);
+        await page.goto(`${url}/?no-property`);
+        await page.getByRole('heading', { name: 'First cluster' }).waitFor();
+        assert.equal(await page.getByRole('button', { name: /View issues in/ }).count(), 0);
+        await page.goto(`${url}/?failed`);
+        await page.getByRole('heading', { name: 'First cluster' }).waitFor();
+        assert.equal(await page.getByRole('button', { name: 'Download report' }).count(), 0);
+    } finally {
+        if (browser) await browser.close();
+        await new Promise((resolve, reject) =>
+            server.close((error) => (error ? reject(error) : resolve())),
+        );
+    }
+});
 test('issue cluster panel displays the names and components returned by the API', async () => {
     const root = path.resolve(__dirname, '..');
     const tailwind = await compile('@import "tailwindcss" source(none);', {
@@ -140,7 +259,7 @@ test('issue cluster panel displays the names and components returned by the API'
         assert.deepEqual(await dialog.getByRole('columnheader').allTextContents(), [
             'Severity', 'Rule', 'Status', 'WCAG', 'Occurrences', 'Last detected', 'Due', 'Property', 'Assigned to', 'Actions',
         ]);
-        assert.equal(await dialog.getByText('Some issues in this cluster are no longer available.').isVisible(), true);
+        assert.equal(await dialog.getByText('Some issues in this cluster are no longer available.', { exact: true }).isVisible(), true);
         const assigner = dialog.getByRole('combobox', { name: 'Assignee for image-alt (issue 1)' });
         await assigner.click();
         await page.getByRole('option', { name: 'Alex' }).click();

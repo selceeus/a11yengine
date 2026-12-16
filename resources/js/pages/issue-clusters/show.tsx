@@ -1,7 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import { useState } from 'react';
 import * as IssueClusterController from '@/actions/App/Http/Controllers/IssueClusterController';
+import { ClusterIssuesDialog } from '@/components/ClusterIssuesDialog';
+import { ReportExportLinks } from '@/components/report-export-links';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useDialogFocusReturn } from '@/hooks/use-dialog-focus-return';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -65,6 +70,13 @@ function priorityVariant(
 
 export default function Show({ cluster }: PageProps) {
     const propertyName = cluster.property?.name ?? 'Unknown property';
+    const [selectedCluster, setSelectedCluster] = useState<{
+        name: string;
+        index: number;
+        reportId: number;
+        issueCount: number;
+    } | null>(null);
+    const { rememberOpener, restoreFocus } = useDialogFocusReturn();
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -72,13 +84,14 @@ export default function Show({ cluster }: PageProps) {
 
             <div className="flex flex-col gap-6 p-6">
                 {/* Header */}
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex items-center gap-3">
                         <Link
                             href={IssueClusterController.index().url}
                             className="text-muted-foreground hover:text-foreground"
+                            aria-label="Back to issue clusters"
                         >
-                            <ArrowLeft className="h-5 w-5" />
+                            <ArrowLeft aria-hidden="true" className="h-5 w-5" />
                         </Link>
                         <div>
                             <h1 className="mb-4 text-2xl font-bold">
@@ -98,6 +111,16 @@ export default function Show({ cluster }: PageProps) {
                             </p>
                         </div>
                     </div>
+                    {cluster.status === 'completed' && (
+                        <ReportExportLinks
+                            urlFor={(format) =>
+                                IssueClusterController.exportMethod.url({
+                                    issueCluster: cluster.id,
+                                    format,
+                                })
+                            }
+                        />
+                    )}
                 </div>
 
                 {/* Error state */}
@@ -232,6 +255,30 @@ export default function Show({ cluster }: PageProps) {
                                             ))}
                                         </div>
                                     )}
+                                    {cluster.property && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="mt-4"
+                                            aria-label={`View issues in ${c.cluster_name}`}
+                                            onClick={(event) => {
+                                                rememberOpener(
+                                                    event.currentTarget,
+                                                );
+                                                setSelectedCluster({
+                                                    name: c.cluster_name,
+                                                    index: i,
+                                                    reportId: cluster.id,
+                                                    issueCount: new Set(
+                                                        c.issue_ids,
+                                                    ).size,
+                                                });
+                                            }}
+                                        >
+                                            View issues
+                                        </Button>
+                                    )}
                                 </div>
                             ))}
                         </div>
@@ -247,6 +294,14 @@ export default function Show({ cluster }: PageProps) {
                         </div>
                     )}
             </div>
+            {cluster.property && (
+                <ClusterIssuesDialog
+                    propertyId={cluster.property.id}
+                    selection={selectedCluster}
+                    onClose={() => setSelectedCluster(null)}
+                    restoreFocus={restoreFocus}
+                />
+            )}
         </AppLayout>
     );
 }

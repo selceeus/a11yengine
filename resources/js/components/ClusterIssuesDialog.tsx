@@ -125,6 +125,14 @@ export function ClusterIssuesDialog({
                     </p>
                 )}
                 {!data && !error && <p role="status">Loading issues...</p>}
+                <p role="status" className="sr-only">
+                    {data &&
+                        `${data.issues.length} ${data.issues.length === 1 ? 'issue' : 'issues'} loaded.${
+                            data.issues.length < (selection?.issueCount ?? 0)
+                                ? ' Some issues in this cluster are no longer available.'
+                                : ''
+                        }`}
+                </p>
                 {data && (
                     <>
                         {data.issues.length < (selection?.issueCount ?? 0) && (
@@ -143,7 +151,7 @@ export function ClusterIssuesDialog({
                                 role="region"
                                 aria-label="Cluster issues table"
                                 tabIndex={0}
-                                className="max-w-full min-w-0 overflow-x-auto"
+                                className="max-w-full min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                                 <table className="w-full text-sm">
                                     <caption className="sr-only">
