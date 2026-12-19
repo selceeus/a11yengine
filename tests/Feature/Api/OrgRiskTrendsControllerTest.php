@@ -18,7 +18,7 @@ beforeEach(function (): void {
         'organization_id' => $this->organization->id,
     ]);
     $this->user = User::factory()
-        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->withRole(UserRole::OrgAdmin, orgId: $this->organization->id)
         ->create(['agency_id' => $this->agency->id]);
 });
 
@@ -41,6 +41,16 @@ it('returns 403 when the user has no access to the organization scope', function
 
     $this->actingAs($this->user)
         ->getJson(route('api.organizations.risk-trends', $otherOrganization->id))
+        ->assertForbidden();
+});
+
+it('forbids property-scoped users from viewing organization-wide risk trends', function (): void {
+    $viewer = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($viewer)
+        ->getJson(route('api.organizations.risk-trends', $this->organization->id))
         ->assertForbidden();
 });
 

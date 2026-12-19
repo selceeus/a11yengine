@@ -3,6 +3,7 @@
 use App\Enums\ActivityLogEvent;
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
+use App\Enums\UserRole;
 use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\ContentAudit;
@@ -37,6 +38,10 @@ function createTenantUser(): array
 
 it('returns issue summary for an organization', function (): void {
     [$user, $agency, $organization, $property] = createTenantUser();
+    $user->roles()->create([
+        'role' => UserRole::Viewer->value,
+        'property_id' => $property->id,
+    ]);
 
     Issue::factory()->create([
         'agency_id' => $agency->id,
@@ -50,12 +55,22 @@ it('returns issue summary for an organization', function (): void {
         'severity' => IssueSeverity::Low,
         'status' => IssueStatus::Open,
     ]);
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $agency->id,
+        'organization_id' => $organization->id,
+    ]);
+    Issue::factory()->create([
+        'agency_id' => $agency->id,
+        'property_id' => $otherProperty->id,
+        'severity' => IssueSeverity::High,
+        'status' => IssueStatus::Open,
+    ]);
 
     $this->actingAs($user)
         ->getJson(route('api.organizations.issues.summary', $organization))
         ->assertOk()
         ->assertJsonStructure(['critical', 'high', 'medium', 'low', 'total', 'generated_at'])
-        ->assertJson(['critical' => 1, 'low' => 1, 'total' => 2]);
+        ->assertJson(['critical' => 1, 'high' => 0, 'low' => 1, 'total' => 2]);
 });
 
 // ── Org API: Scan Activity ──────────────────────────────────────────────────

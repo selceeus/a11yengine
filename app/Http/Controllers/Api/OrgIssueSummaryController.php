@@ -19,8 +19,11 @@ class OrgIssueSummaryController extends Controller
 
         abort_unless($user->canViewOrg($organization->id), 403);
 
+        $accessiblePropertyIds = $user->accessiblePropertyIds();
+
         $propertyIds = Property::withoutGlobalScopes()
             ->where('organization_id', $organization->id)
+            ->when($accessiblePropertyIds !== null, fn ($query) => $query->whereIn('id', $accessiblePropertyIds))
             ->pluck('id');
 
         /** @var array<string, int> $counts */
