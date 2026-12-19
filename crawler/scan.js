@@ -363,9 +363,13 @@ async function scan() {
     axeConfig.runOnly = { type: 'tag', values: tags };
 
     const baseResolution = await resolvePublicUrl(baseUrl);
-    const resolverArgs = baseResolution.literal
-        ? []
-        : [`--host-resolver-rules=MAP ${baseResolution.hostname} ${baseResolution.family === 6 ? `[${baseResolution.address}]` : baseResolution.address}`];
+    const resolverRules = baseResolution.literal
+        ? ['MAP * ~NOTFOUND']
+        : [
+            `MAP ${baseResolution.hostname} ${baseResolution.family === 6 ? `[${baseResolution.address}]` : baseResolution.address}`,
+            'MAP * ~NOTFOUND',
+        ];
+    const resolverArgs = [`--host-resolver-rules=${resolverRules.join(', ')}`];
     const browser = await chromium.launch({
         ...config.playwright,
         args: [...config.playwright.args, ...resolverArgs],
@@ -391,7 +395,7 @@ async function scan() {
             ...(journeyStdin ? { serviceWorkers: 'block' } : {}),
         };
         context = await browser.newContext(contextOptions);
-        networkGuard = await guardPublicNetwork(context);
+        networkGuard = await guardPublicNetwork(context, baseResolution.hostname);
         const page = await context.newPage();
         page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
         page.setDefaultTimeout(config.pageTimeoutMs);

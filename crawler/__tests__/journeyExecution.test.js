@@ -8,7 +8,7 @@ jest.mock('../urlSafety', () => ({
         hostname: new URL(rawUrl).hostname,
         address: '127.0.0.1',
         family: 4,
-        literal: true,
+        literal: false,
     })),
     guardPublicNetwork: jest.fn().mockResolvedValue({ dispose: jest.fn().mockResolvedValue(undefined) }),
 }));
@@ -45,7 +45,7 @@ beforeAll(async () => {
             </body></html>`);
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    baseUrl = `http://127.0.0.1:${server.address().port}`;
+    baseUrl = `http://localhost:${server.address().port}`;
 });
 
 afterAll(async () => {

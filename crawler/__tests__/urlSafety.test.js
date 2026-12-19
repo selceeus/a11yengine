@@ -70,11 +70,11 @@ describe('guardPublicNetwork', () => {
             unroute: jest.fn(),
         };
         const route = {
-            request: () => ({ url: () => 'https://internal.example/data' }),
+            request: () => ({ url: () => 'https://site.example/data' }),
             abort: jest.fn(),
             fallback: jest.fn(),
         };
-        const guard = await guardPublicNetwork(context, async () => [
+        const guard = await guardPublicNetwork(context, 'site.example', async () => [
             { address: '10.0.0.4', family: 4 },
         ]);
 
@@ -82,6 +82,29 @@ describe('guardPublicNetwork', () => {
 
         expect(route.abort).toHaveBeenCalledWith('blockedbyclient');
         expect(route.fallback).not.toHaveBeenCalled();
+        await guard.dispose();
+    });
+
+    test('aborts hostname requests outside the pinned scan host', async () => {
+        let routeHandler;
+        const context = {
+            route: jest.fn(async (_pattern, handler) => {
+                routeHandler = handler;
+            }),
+            unroute: jest.fn(),
+        };
+        const route = {
+            request: () => ({ url: () => 'https://external.example/data' }),
+            abort: jest.fn(),
+            fallback: jest.fn(),
+        };
+        const lookup = jest.fn();
+        const guard = await guardPublicNetwork(context, 'site.example', lookup);
+
+        await routeHandler(route);
+
+        expect(route.abort).toHaveBeenCalledWith('blockedbyclient');
+        expect(lookup).not.toHaveBeenCalled();
         await guard.dispose();
     });
 });

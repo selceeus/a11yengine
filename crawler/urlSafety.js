@@ -95,7 +95,7 @@ function pinnedLookup(resolution) {
     };
 }
 
-async function guardPublicNetwork(context, lookup = lookupHost) {
+async function guardPublicNetwork(context, allowedHostname, lookup = lookupHost) {
     const handleRoute = async (route) => {
         const rawUrl = route.request().url();
         if (/^(?:about:|blob:|data:)/i.test(rawUrl)) {
@@ -104,6 +104,11 @@ async function guardPublicNetwork(context, lookup = lookupHost) {
         }
 
         try {
+            const hostname = new URL(rawUrl).hostname.replace(/^\[|\]$/g, '');
+            if (hostname.toLowerCase() !== allowedHostname.toLowerCase() && !net.isIP(hostname)) {
+                throw new Error('Cross-host requests are not allowed.');
+            }
+
             await resolvePublicUrl(rawUrl, lookup);
             await route.fallback();
         } catch {

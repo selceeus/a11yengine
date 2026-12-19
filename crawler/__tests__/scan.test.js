@@ -151,7 +151,7 @@ describe('scan — browser lifecycle', () => {
 
         expect(chromium.launch).toHaveBeenCalledWith({
             ...config.playwright,
-            args: [...config.playwright.args, '--host-resolver-rules=MAP example.com 93.184.216.34'],
+            args: [...config.playwright.args, '--host-resolver-rules=MAP example.com 93.184.216.34, MAP * ~NOTFOUND'],
         });
     });
 
