@@ -15,6 +15,12 @@ class CreateTeamMember
      */
     public function handle(Agency $agency, string $name, string $email, string $password, ?UserRoleEnum $role = null): User
     {
+        if ($role !== null && ! in_array($role, UserRoleEnum::teamAssignableRoles(), true)) {
+            throw ValidationException::withMessages([
+                'role' => ['The selected role is invalid.'],
+            ]);
+        }
+
         $this->assertNoExistingMember($agency, $email);
 
         $user = User::create([

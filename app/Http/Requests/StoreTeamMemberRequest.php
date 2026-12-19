@@ -25,7 +25,7 @@ class StoreTeamMemberRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')],
             'password' => $this->passwordRules(),
-            'role' => ['nullable', Rule::enum(UserRole::class)],
+            'role' => ['nullable', 'string', Rule::in(UserRole::teamAssignableValues())],
         ];
     }
 }

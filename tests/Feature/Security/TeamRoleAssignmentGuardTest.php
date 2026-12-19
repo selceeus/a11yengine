@@ -1,9 +1,11 @@
 <?php
 
+use App\Domain\Agency\CreateTeamMember;
 use App\Enums\UserRole;
 use App\Models\Agency;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -34,5 +36,33 @@ describe('PATCH team.members.role', function (): void {
                 'role' => UserRole::Viewer->value,
             ])
             ->assertRedirect();
+    });
+});
+
+describe('POST team.members.store', function (): void {
+    it('rejects assigning the SuperUser role', function (): void {
+        $this->actingAs($this->admin)
+            ->post(route('team.members.store'), [
+                'name' => 'Privileged User',
+                'email' => 'privileged@example.com',
+                'password' => 'Password1!',
+                'password_confirmation' => 'Password1!',
+                'role' => UserRole::SuperUser->value,
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['email' => 'privileged@example.com']);
+    });
+
+    it('rejects the SuperUser role at the creation action boundary', function (): void {
+        expect(fn () => app(CreateTeamMember::class)->handle(
+            $this->agency,
+            'Privileged User',
+            'privileged@example.com',
+            'Password1!',
+            UserRole::SuperUser,
+        ))->toThrow(ValidationException::class);
+
+        $this->assertDatabaseMissing('users', ['email' => 'privileged@example.com']);
     });
 });
