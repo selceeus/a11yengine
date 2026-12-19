@@ -24,20 +24,27 @@ class SearchController extends Controller
         }
 
         $like = '%'.$term.'%';
+        $propertyIds = $request->user()->accessiblePropertyIds();
 
         $properties = Property::query()
+            ->when($propertyIds !== null, fn ($query) => $query->whereIn('id', $propertyIds))
             ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('base_url', 'like', $like))
             ->select(['id', 'name', 'base_url'])
             ->limit(5)
             ->get();
 
         $organizations = Organization::query()
+            ->when(
+                $propertyIds !== null,
+                fn ($query) => $query->whereHas('properties', fn ($propertyQuery) => $propertyQuery->whereIn('id', $propertyIds)),
+            )
             ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('domain', 'like', $like))
             ->select(['id', 'name', 'domain'])
             ->limit(5)
             ->get();
 
         $issues = Issue::query()
+            ->when($propertyIds !== null, fn ($query) => $query->whereIn('property_id', $propertyIds))
             ->where(fn ($q) => $q
                 ->where('description', 'like', $like)
                 ->orWhere('rule_key', 'like', $like)

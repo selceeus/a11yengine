@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\Agency;
 use App\Models\Audit;
 use App\Models\Organization;
@@ -13,7 +14,9 @@ beforeEach(function (): void {
     $this->organization = Organization::factory()->create(['agency_id' => $this->agency->id]);
     $this->property = Property::factory()->for($this->agency)->for($this->organization)->create();
 
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
 });
 
 it('requires authentication', function (): void {

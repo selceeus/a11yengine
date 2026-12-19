@@ -13,7 +13,9 @@ uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
     $this->organization = Organization::factory()->create(['agency_id' => $this->agency->id]);
     $this->property = Property::factory()->create([
         'agency_id' => $this->agency->id,
@@ -31,6 +33,16 @@ it('returns 403 when the user belongs to a different agency', function (): void 
 
     $this->actingAs($this->user)
         ->getJson(route('api.agencies.scans.activity', $otherAgency->id))
+        ->assertForbidden();
+});
+
+it('forbids property-scoped users from accessing agency-wide scan totals', function (): void {
+    $viewer = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($viewer)
+        ->getJson(route('api.agencies.scans.activity', $this->agency->id))
         ->assertForbidden();
 });
 
@@ -275,7 +287,7 @@ it('excludes old scans when recent completed scans exist', function (): void {
     }
 });
 
-it('restricts prop_admin to their assigned properties', function (): void {
+it('forbids prop_admin from accessing agency-wide scan activity', function (): void {
     $propAdmin = User::factory()->create(['agency_id' => $this->agency->id]);
     UserRoleModel::factory()->create([
         'user_id' => $propAdmin->id,
@@ -307,13 +319,10 @@ it('restricts prop_admin to their assigned properties', function (): void {
 
     $response = $this->actingAs($propAdmin)
         ->getJson(route('api.agencies.scans.activity', $this->agency->id))
-        ->assertOk();
-
-    expect(collect($response->json('days'))->sum('scans'))->toBe(1)
-        ->and(collect($response->json('days'))->sum('violations'))->toBe(3);
+        ->assertForbidden();
 });
 
-it('restricts historical fallback to the prop admins assigned properties', function (): void {
+it('forbids prop_admin from accessing historical agency-wide scan activity', function (): void {
     $propAdmin = User::factory()->create(['agency_id' => $this->agency->id]);
     UserRoleModel::factory()->create([
         'user_id' => $propAdmin->id,
@@ -338,10 +347,7 @@ it('restricts historical fallback to the prop admins assigned properties', funct
 
     $this->actingAs($propAdmin)
         ->getJson(route('api.agencies.scans.activity', $this->agency->id))
-        ->assertOk()
-        ->assertJsonPath('all_time', true)
-        ->assertJsonPath('days.0.scans', 1)
-        ->assertJsonPath('days.0.violations', 3);
+        ->assertForbidden();
 });
 
 it('allows super_user to see all scans', function (): void {

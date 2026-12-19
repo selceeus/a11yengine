@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\RiskAdvisoryStatus;
+use App\Enums\UserRole;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
@@ -16,7 +17,9 @@ beforeEach(function (): void {
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
     ]);
-    $this->actor = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->actor = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
 });
 
 // ── Authentication ────────────────────────────────────────────────────────────
@@ -34,6 +37,17 @@ it('returns 404 for a user from another agency (TenantScope hides the property)'
     $this->actingAs($outsider)
         ->getJson(route('api.properties.risk-advisory', $this->property))
         ->assertNotFound();
+});
+
+it('forbids a same-agency user outside the property scope', function (): void {
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+
+    $this->actingAs($this->actor)
+        ->getJson(route('api.properties.risk-advisory', $otherProperty))
+        ->assertForbidden();
 });
 
 // ── Empty state ───────────────────────────────────────────────────────────────

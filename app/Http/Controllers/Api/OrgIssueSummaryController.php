@@ -17,7 +17,7 @@ class OrgIssueSummaryController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user->isSuperUser() || $user->agency_id === $organization->agency_id, 403);
+        abort_unless($user->canViewOrg($organization->id), 403);
 
         $propertyIds = Property::withoutGlobalScopes()
             ->where('organization_id', $organization->id)

@@ -19,12 +19,15 @@ class OrgTopRiskPropertiesController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user->isSuperUser() || $user->agency_id === $organization->agency_id, 403);
+        abort_unless($user->canViewOrg($organization->id), 403);
+
+        $accessiblePropertyIds = $user->accessiblePropertyIds();
 
         $activeStatuses = IssueStatus::activeStatusValues();
 
         $properties = Property::withoutGlobalScopes()
             ->where('properties.organization_id', $organization->id)
+            ->when($accessiblePropertyIds !== null, fn ($query) => $query->whereIn('properties.id', $accessiblePropertyIds))
             ->withCount([
                 'issues as open_issue_count' => fn ($q) => $q
                     ->withoutGlobalScopes()

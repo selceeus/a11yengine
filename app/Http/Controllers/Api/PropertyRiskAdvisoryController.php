@@ -14,7 +14,7 @@ class PropertyRiskAdvisoryController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user->isSuperUser() || $user->agency_id === $property->agency_id, 403);
+        abort_unless($user->canViewProperty($property->id), 403);
 
         $latest = RiskAdvisory::withoutGlobalScopes()
             ->where('property_id', $property->id)

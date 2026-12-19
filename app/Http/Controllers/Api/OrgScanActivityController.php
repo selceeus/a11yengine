@@ -18,13 +18,16 @@ class OrgScanActivityController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user->isSuperUser() || $user->agency_id === $organization->agency_id, 403);
+        abort_unless($user->canViewOrg($organization->id), 403);
+
+        $accessiblePropertyIds = $user->accessiblePropertyIds();
 
         $timezone = $request->validated('timezone', 'UTC');
         $windowStart = CarbonImmutable::now($timezone)->subDays(29)->startOfDay();
 
         $propertyIds = Property::withoutGlobalScopes()
             ->where('organization_id', $organization->id)
+            ->when($accessiblePropertyIds !== null, fn ($query) => $query->whereIn('id', $accessiblePropertyIds))
             ->pluck('id');
 
         $result = ScanActivitySummary::forQuery(

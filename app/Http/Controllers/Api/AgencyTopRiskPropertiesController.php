@@ -19,7 +19,7 @@ class AgencyTopRiskPropertiesController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user->isSuperUser() || $user->agency_id === $agency->id, 403);
+        abort_unless($user->canManageAgency($agency->id), 403);
 
         $activeStatuses = IssueStatus::activeStatusValues();
 

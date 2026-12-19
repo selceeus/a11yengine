@@ -25,7 +25,7 @@ class RiskMapController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        abort_unless($user->isSuperUser() || $user->agency_id === $property->agency_id, 403);
+        abort_unless($user->canViewProperty($property->id), 403);
 
         $latestScan = Scan::withoutGlobalScopes()
             ->where('property_id', $property->id)

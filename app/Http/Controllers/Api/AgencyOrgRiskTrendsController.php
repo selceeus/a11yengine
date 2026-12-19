@@ -17,7 +17,7 @@ class AgencyOrgRiskTrendsController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user->isSuperUser() || $user->agency_id === $agency->id, 403);
+        abort_unless($user->canManageAgency($agency->id), 403);
 
         $days = (int) $request->query('days', 30);
 

@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Models\Agency;
 use App\Models\Organization;
+use App\Models\Property;
 use App\Models\RiskSnapshot;
 use App\Models\User;
 use App\Models\UserRole as UserRoleModel;
@@ -11,8 +12,14 @@ uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
     $this->organization = Organization::factory()->create(['agency_id' => $this->agency->id]);
+    $this->property = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+    $this->user = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
 });
 
 it('requires authentication', function (): void {
@@ -27,6 +34,14 @@ it('returns 404 when the user belongs to a different agency', function (): void 
     $this->actingAs($this->user)
         ->getJson(route('api.organizations.risk-trends', $otherOrg->id))
         ->assertNotFound();
+});
+
+it('returns 403 when the user has no access to the organization scope', function (): void {
+    $otherOrganization = Organization::factory()->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($this->user)
+        ->getJson(route('api.organizations.risk-trends', $otherOrganization->id))
+        ->assertForbidden();
 });
 
 it('returns 422 for an invalid days parameter', function (): void {

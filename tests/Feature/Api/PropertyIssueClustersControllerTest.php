@@ -18,7 +18,9 @@ beforeEach(function (): void {
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
     ]);
-    $this->actor = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->actor = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
 });
 
 // ── Authentication ────────────────────────────────────────────────────────────
@@ -36,6 +38,17 @@ it('returns 404 for a user from another agency (TenantScope hides the property)'
     $this->actingAs($outsider)
         ->getJson(route('api.properties.issue-clusters', $this->property))
         ->assertNotFound();
+});
+
+it('forbids a same-agency user outside the property scope', function (): void {
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+
+    $this->actingAs($this->actor)
+        ->getJson(route('api.properties.issue-clusters', $otherProperty))
+        ->assertForbidden();
 });
 
 // ── Empty state ───────────────────────────────────────────────────────────────
@@ -182,7 +195,7 @@ it('rejects inaccessible reports, invalid indexes, and malformed cluster IDs', f
     $this->getJson($url)->assertUnauthorized();
     $this->actingAs($this->actor)->getJson($url)->assertUnprocessable();
     $this->getJson(route('api.properties.issue-clusters.issues', [$this->property, $report, 3]))->assertNotFound();
-    $this->getJson(route('api.properties.issue-clusters.issues', [$otherProperty, $report, 0]))->assertNotFound();
+    $this->getJson(route('api.properties.issue-clusters.issues', [$otherProperty, $report, 0]))->assertForbidden();
     $outsider = User::factory()->create(['agency_id' => Agency::factory()->create()->id]);
     $this->actingAs($outsider)->getJson($url)->assertForbidden();
 });

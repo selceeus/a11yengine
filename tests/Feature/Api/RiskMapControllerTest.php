@@ -3,6 +3,7 @@
 use App\Enums\FindingSeverity;
 use App\Enums\ScanPageStatus;
 use App\Enums\ScanStatus;
+use App\Enums\UserRole;
 use App\Models\Agency;
 use App\Models\Finding;
 use App\Models\Issue;
@@ -16,7 +17,9 @@ use Illuminate\Database\Eloquent\Factories\Sequence;
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
     $this->org = Organization::factory()->create(['agency_id' => $this->agency->id]);
     $this->property = Property::factory()->create([
         'agency_id' => $this->agency->id,

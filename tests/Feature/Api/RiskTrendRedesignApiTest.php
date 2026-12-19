@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\Agency;
 use App\Models\Organization;
 use App\Models\Property;
@@ -11,7 +12,9 @@ uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
 it('adds trend-specific index and raw fields without changing the existing raw score fields', function (): void {
     $agency = Agency::factory()->create();
-    $user = User::factory()->create(['agency_id' => $agency->id]);
+    $user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $agency->id)
+        ->create(['agency_id' => $agency->id]);
     $organization = Organization::factory()->create(['agency_id' => $agency->id]);
     $property = Property::factory()->create([
         'agency_id' => $agency->id,
@@ -88,7 +91,9 @@ it('adds trend-specific index and raw fields without changing the existing raw s
 
 it('marks trend data unavailable for dates without a snapshot', function (): void {
     $agency = Agency::factory()->create();
-    $user = User::factory()->create(['agency_id' => $agency->id]);
+    $user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $agency->id)
+        ->create(['agency_id' => $agency->id]);
     $organization = Organization::factory()->create(['agency_id' => $agency->id]);
 
     $this->actingAs($user)
@@ -104,7 +109,9 @@ it('marks trend data unavailable for dates without a snapshot', function (): voi
 
 it('returns a risk-index comparison against the latest snapshot at least 30 days earlier', function (): void {
     $agency = Agency::factory()->create();
-    $user = User::factory()->create(['agency_id' => $agency->id]);
+    $user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $agency->id)
+        ->create(['agency_id' => $agency->id]);
     $organization = Organization::factory()->create(['agency_id' => $agency->id]);
 
     foreach ([
@@ -131,7 +138,9 @@ it('returns a risk-index comparison against the latest snapshot at least 30 days
 
 it('selects the latest snapshot on each day and reports the comparison interval', function (): void {
     $agency = Agency::factory()->create();
-    $user = User::factory()->create(['agency_id' => $agency->id]);
+    $user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $agency->id)
+        ->create(['agency_id' => $agency->id]);
     $organization = Organization::factory()->create(['agency_id' => $agency->id]);
     $today = now()->startOfDay();
     $baselineDate = $today->copy()->subDays(31);

@@ -2,6 +2,7 @@
 
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
+use App\Enums\UserRole;
 use App\Models\Agency;
 use App\Models\Issue;
 use App\Models\Organization;
@@ -12,7 +13,9 @@ uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
     $this->org = Organization::factory()->create(['agency_id' => $this->agency->id]);
     $this->property = Property::factory()->create([
         'agency_id' => $this->agency->id,
@@ -33,6 +36,16 @@ it('returns 403 when the user belongs to a different agency', function (): void 
         ->assertForbidden();
 });
 
+it('forbids property-scoped users from accessing agency-wide top risks', function (): void {
+    $viewer = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($viewer)
+        ->getJson(route('api.agencies.properties.top-risk', $this->agency->id))
+        ->assertForbidden();
+});
+
 it('returns the correct top-level response structure', function (): void {
     $this->actingAs($this->user)
         ->getJson(route('api.agencies.properties.top-risk', $this->agency->id))
@@ -42,7 +55,9 @@ it('returns the correct top-level response structure', function (): void {
 
 it('returns an empty properties array when the agency has no properties', function (): void {
     $emptyAgency = Agency::factory()->create();
-    $emptyUser = User::factory()->create(['agency_id' => $emptyAgency->id]);
+    $emptyUser = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $emptyAgency->id)
+        ->create(['agency_id' => $emptyAgency->id]);
 
     $this->actingAs($emptyUser)
         ->getJson(route('api.agencies.properties.top-risk', $emptyAgency->id))

@@ -14,7 +14,9 @@ uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
     $this->organization = Organization::factory()->create(['agency_id' => $this->agency->id]);
     $this->property = Property::factory()->create([
         'agency_id' => $this->agency->id,
@@ -32,6 +34,16 @@ it('returns 403 when the user belongs to a different agency', function (): void 
 
     $this->actingAs($this->user)
         ->getJson(route('api.agencies.issues.summary', $otherAgency->id))
+        ->assertForbidden();
+});
+
+it('forbids property-scoped users from accessing agency-wide issue totals', function (): void {
+    $viewer = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($viewer)
+        ->getJson(route('api.agencies.issues.summary', $this->agency->id))
         ->assertForbidden();
 });
 
@@ -110,7 +122,7 @@ it('excludes resolved, ignored and false_positive issues', function (): void {
         ->assertJson(['critical' => 0, 'high' => 0, 'low' => 1, 'total' => 1]);
 });
 
-it('restricts prop_admin to only their assigned properties', function (): void {
+it('forbids prop_admin from accessing agency-wide issue totals', function (): void {
     $propAdmin = User::factory()->create(['agency_id' => $this->agency->id]);
     UserRoleModel::factory()->create([
         'user_id' => $propAdmin->id,
@@ -142,8 +154,7 @@ it('restricts prop_admin to only their assigned properties', function (): void {
 
     $this->actingAs($propAdmin)
         ->getJson(route('api.agencies.issues.summary', $this->agency->id))
-        ->assertOk()
-        ->assertJson(['critical' => 1, 'high' => 0, 'total' => 1]);
+        ->assertForbidden();
 });
 
 it('allows super_user to see all issues across any agency', function (): void {

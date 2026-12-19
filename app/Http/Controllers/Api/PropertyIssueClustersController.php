@@ -15,7 +15,7 @@ class PropertyIssueClustersController extends Controller
     public function issues(Request $request, Property $property, IssueCluster $issueCluster, int $clusterIndex): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user->isSuperUser() || $user->agency_id === $property->agency_id, 403);
+        abort_unless($user->canViewProperty($property->id), 403);
         abort_unless($issueCluster->property_id === $property->id, 404);
 
         $cluster = $issueCluster->clusters[$clusterIndex] ?? null;
@@ -45,7 +45,7 @@ class PropertyIssueClustersController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user->isSuperUser() || $user->agency_id === $property->agency_id, 403);
+        abort_unless($user->canViewProperty($property->id), 403);
 
         $latest = IssueCluster::withoutGlobalScopes()
             ->where('property_id', $property->id)

@@ -13,7 +13,9 @@ uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
     $this->org = Organization::factory()->create(['agency_id' => $this->agency->id]);
 });
 
@@ -27,6 +29,20 @@ it('returns 403 when the user belongs to a different agency', function (): void 
 
     $this->actingAs($this->user)
         ->getJson(route('api.agencies.organizations.risk-trends', $other->id))
+        ->assertForbidden();
+});
+
+it('forbids property-scoped users from accessing agency-wide trends', function (): void {
+    $property = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->org->id,
+    ]);
+    $viewer = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $property->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($viewer)
+        ->getJson(route('api.agencies.organizations.risk-trends', $this->agency->id))
         ->assertForbidden();
 });
 
@@ -52,7 +68,9 @@ it('returns the correct response structure', function (): void {
 
 it('returns empty organizations when none exist', function (): void {
     $emptyAgency = Agency::factory()->create();
-    $emptyUser = User::factory()->create(['agency_id' => $emptyAgency->id]);
+    $emptyUser = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $emptyAgency->id)
+        ->create(['agency_id' => $emptyAgency->id]);
 
     $this->actingAs($emptyUser)
         ->getJson(route('api.agencies.organizations.risk-trends', $emptyAgency->id))

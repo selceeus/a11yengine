@@ -21,7 +21,9 @@ beforeEach(function (): void {
         'agency_id' => $this->agency->id,
         'organization_id' => $this->organization->id,
     ]);
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->user = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
 });
 
 // ── Authentication & Authorization ────────────────────────────────────────────
@@ -50,10 +52,20 @@ it('allows a super user to access any agency', function (): void {
         ->assertOk();
 });
 
-it('allows any user belonging to the agency to access the report', function (): void {
+it('allows an agency administrator to access the report', function (): void {
     $this->actingAs($this->user)
         ->getJson(route('api.agencies.governance-report', $this->agency->id))
         ->assertOk();
+});
+
+it('forbids property-scoped users from accessing the agency report', function (): void {
+    $viewer = User::factory()
+        ->withRole(UserRole::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+
+    $this->actingAs($viewer)
+        ->getJson(route('api.agencies.governance-report', $this->agency->id))
+        ->assertForbidden();
 });
 
 // ── Response structure ────────────────────────────────────────────────────────

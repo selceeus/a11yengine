@@ -2,6 +2,7 @@
 
 use App\Enums\FindingSeverity;
 use App\Enums\ScanStatus;
+use App\Enums\UserRole as UserRoleEnum;
 use App\Models\Agency;
 use App\Models\Finding;
 use App\Models\LighthouseResult;
@@ -13,12 +14,14 @@ use App\Models\User;
 
 beforeEach(function (): void {
     $this->agency = Agency::factory()->create();
-    $this->user = User::factory()->create(['agency_id' => $this->agency->id]);
     $this->org = Organization::factory()->create(['agency_id' => $this->agency->id]);
     $this->property = Property::factory()->create([
         'agency_id' => $this->agency->id,
         'organization_id' => $this->org->id,
     ]);
+    $this->user = User::factory()
+        ->withRole(UserRoleEnum::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
 });
 
 // ─── Auth & authorization ─────────────────────────────────────────────────────
@@ -34,6 +37,17 @@ it('returns 403 when the user belongs to a different agency', function (): void 
 
     $this->actingAs($otherUser)
         ->getJson(route('api.sites.risk-dashboard', $this->property->id))
+        ->assertForbidden();
+});
+
+it('returns 403 when the user cannot view the property scope', function (): void {
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->org->id,
+    ]);
+
+    $this->actingAs($this->user)
+        ->getJson(route('api.sites.risk-dashboard', $otherProperty->id))
         ->assertForbidden();
 });
 

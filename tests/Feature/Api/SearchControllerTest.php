@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole as UserRoleEnum;
 use App\Models\Agency;
 use App\Models\Issue;
 use App\Models\Organization;
@@ -17,7 +18,9 @@ beforeEach(function (): void {
         'name' => 'Carbon Base Digital',
         'base_url' => 'https://carbonbasedigital.com',
     ]);
-    $this->actor = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->actor = User::factory()
+        ->withRole(UserRoleEnum::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
 });
 
 // ── Authentication ────────────────────────────────────────────────────────────
@@ -81,15 +84,12 @@ it('returns matching properties by base_url', function (): void {
 it('returns matching organizations by name', function (): void {
     app()->instance(Agency::class, $this->agency);
 
-    $org = Organization::factory()->create([
-        'agency_id' => $this->agency->id,
-        'name' => 'Acme Corp',
-    ]);
+    $this->organization->update(['name' => 'Acme Corp']);
 
     $this->actingAs($this->actor)
         ->getJson(route('api.search', ['q' => 'Acme']))
         ->assertOk()
-        ->assertJsonPath('organizations.0.id', $org->id);
+        ->assertJsonPath('organizations.0.id', $this->organization->id);
 });
 
 // ── Issue search ──────────────────────────────────────────────────────────────
@@ -146,6 +146,36 @@ it('does not return records from other agencies', function (): void {
         ->assertOk()
         ->assertJsonCount(1, 'properties')
         ->assertJsonPath('properties.0.id', $this->property->id);
+});
+
+it('restricts search results to the users assigned property scope', function (): void {
+    $otherOrganization = Organization::factory()->create(['agency_id' => $this->agency->id]);
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $otherOrganization->id,
+        'name' => 'Carbon Base Private',
+        'base_url' => 'https://carbonbaseprivate.example',
+    ]);
+    $otherIssue = Issue::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $otherOrganization->id,
+        'property_id' => $otherProperty->id,
+        'rule_key' => 'carbon-base-private-rule',
+    ]);
+
+    app()->instance(Agency::class, $this->agency);
+
+    $this->actingAs($this->actor)
+        ->getJson(route('api.search', ['q' => 'Carbon Base']))
+        ->assertOk()
+        ->assertJsonCount(1, 'properties')
+        ->assertJsonPath('properties.0.id', $this->property->id)
+        ->assertJsonCount(0, 'organizations');
+
+    $this->getJson(route('api.search', ['q' => 'carbon-base-private-rule']))
+        ->assertOk()
+        ->assertJsonCount(0, 'issues')
+        ->assertJsonMissing(['id' => $otherIssue->id]);
 });
 
 // ── Result structure ──────────────────────────────────────────────────────────

@@ -16,11 +16,15 @@ class UserAssignedIssuesController extends Controller
         /** @var Agency $agency */
         $agency = app(Agency::class);
 
-        abort_unless($user->agency_id === $agency->id, 403);
+        $requestingUser = $request->user();
+        abort_unless($user->agency_id === $agency->id && $requestingUser->agency_id === $agency->id, 403);
+
+        $propertyIds = $requestingUser->accessiblePropertyIds();
 
         $issues = Issue::query()
             ->with(['property:id,name'])
             ->where('assigned_user_id', $user->id)
+            ->when($propertyIds !== null, fn ($query) => $query->whereIn('property_id', $propertyIds))
             ->select(['id', 'rule_key', 'severity', 'status', 'property_id', 'occurrence_count', 'last_detected_at'])
             ->latest('last_detected_at')
             ->get();
