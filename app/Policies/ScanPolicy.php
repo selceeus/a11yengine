@@ -16,7 +16,7 @@ class ScanPolicy
 
     public function view(User $user, Scan $scan): bool
     {
-        return $user->agency_id === $scan->agency_id;
+        return $scan->property_id !== null && $user->canViewProperty($scan->property_id);
     }
 
     public function create(User $user, ?Property $property = null): bool

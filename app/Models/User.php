@@ -75,6 +75,135 @@ class User extends Authenticatable
                 ->exists();
     }
 
+    public function canViewOrg(int $orgId): bool
+    {
+        if ($this->isSuperUser()) {
+            return true;
+        }
+
+        $organization = Organization::withoutGlobalScopes()->where('id', $orgId)->first(['agency_id']);
+        if ($organization === null) {
+            return false;
+        }
+
+        if ($this->canManageAgency($organization->agency_id)) {
+            return true;
+        }
+
+        if ($this->roles()->where('role', UserRoleEnum::OrgAdmin->value)->where('organization_id', $orgId)->exists()) {
+            return true;
+        }
+
+        if ($this->roles()
+            ->whereIn('role', [UserRoleEnum::Editor->value, UserRoleEnum::Viewer->value])
+            ->where(function ($query) use ($orgId, $organization): void {
+                $query->where('organization_id', $orgId)
+                    ->orWhere('agency_id', $organization->agency_id);
+            })
+            ->exists()) {
+            return true;
+        }
+
+        return $this->roles()
+            ->whereIn('role', [UserRoleEnum::PropAdmin->value, UserRoleEnum::Editor->value, UserRoleEnum::Viewer->value])
+            ->whereNotNull('property_id')
+            ->whereIn('property_id', Property::withoutGlobalScopes()
+                ->where('organization_id', $orgId)
+                ->pluck('id'))
+            ->exists();
+    }
+
+    public function canViewProperty(int $propertyId): bool
+    {
+        if ($this->isSuperUser()) {
+            return true;
+        }
+
+        $property = Property::withoutGlobalScopes()
+            ->where('id', $propertyId)
+            ->first(['organization_id', 'agency_id']);
+
+        if ($property === null) {
+            return false;
+        }
+
+        if ($this->canManageAgency($property->agency_id)) {
+            return true;
+        }
+
+        if ($this->roles()->where('role', UserRoleEnum::OrgAdmin->value)->where('organization_id', $property->organization_id)->exists()) {
+            return true;
+        }
+
+        if ($this->roles()
+            ->whereIn('role', [
+                UserRoleEnum::PropAdmin->value,
+                UserRoleEnum::Editor->value,
+                UserRoleEnum::Viewer->value,
+            ])
+            ->where('property_id', $propertyId)
+            ->exists()) {
+            return true;
+        }
+
+        return $this->roles()
+            ->whereIn('role', [UserRoleEnum::Editor->value, UserRoleEnum::Viewer->value])
+            ->where(function ($query) use ($property): void {
+                $query->where('organization_id', $property->organization_id)
+                    ->orWhere('agency_id', $property->agency_id);
+            })
+            ->exists();
+    }
+
+    /**
+     * @return array<int>|null Null means the user may view every property in the agency.
+     */
+    public function accessiblePropertyIds(): ?array
+    {
+        if ($this->isSuperUser()) {
+            return null;
+        }
+
+        if ($this->roles()
+            ->where('role', UserRoleEnum::AgencyAdmin->value)
+            ->where('agency_id', $this->agency_id)
+            ->exists()) {
+            return null;
+        }
+
+        $ids = Property::withoutGlobalScopes()
+            ->where('agency_id', $this->agency_id)
+            ->where(function ($query): void {
+                $organizationIds = $this->roles()
+                    ->whereIn('role', [UserRoleEnum::OrgAdmin->value, UserRoleEnum::Editor->value, UserRoleEnum::Viewer->value])
+                    ->whereNotNull('organization_id')
+                    ->pluck('organization_id');
+
+                $propertyIds = $this->roles()
+                    ->whereIn('role', [UserRoleEnum::PropAdmin->value, UserRoleEnum::Editor->value, UserRoleEnum::Viewer->value])
+                    ->whereNotNull('property_id')
+                    ->pluck('property_id');
+
+                $agencyScoped = $this->roles()
+                    ->whereIn('role', [UserRoleEnum::Editor->value, UserRoleEnum::Viewer->value])
+                    ->where('agency_id', $this->agency_id)
+                    ->exists();
+
+                if ($agencyScoped) {
+                    $query->whereRaw('1 = 1');
+
+                    return;
+                }
+
+                $query->whereIn('organization_id', $organizationIds)
+                    ->orWhereIn('id', $propertyIds);
+            })
+            ->pluck('id')
+            ->all();
+
+        return array_values(array_unique($ids));
+    }
+
     public function canManageOrg(int $orgId): bool
     {
         if ($this->isSuperUser()) {

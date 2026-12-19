@@ -34,9 +34,25 @@ it('allows any authenticated user to view the issues list', function (): void {
 
 // ─── view ────────────────────────────────────────────────────────────────────
 
-it('allows a user to view an issue belonging to their agency', function (): void {
-    $user = User::factory()->create(['agency_id' => $this->agency->id]);
+it('allows an agency admin to view an issue belonging to their agency', function (): void {
+    $user = User::factory()->withRole(UserRoleEnum::AgencyAdmin, agencyId: $this->agency->id)->create(['agency_id' => $this->agency->id]);
     expect($user->can('view', $this->issue))->toBeTrue();
+});
+
+it('denies a property admin from viewing an issue for another property', function (): void {
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+    $otherIssue = Issue::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $otherProperty->id,
+    ]);
+    $user = User::factory()->withRole(UserRoleEnum::PropAdmin, propertyId: $this->property->id)->create(['agency_id' => $this->agency->id]);
+
+    expect($user->can('view', $this->issue))->toBeTrue()
+        ->and($user->can('view', $otherIssue))->toBeFalse();
 });
 
 it('denies a user from viewing an issue belonging to another agency', function (): void {

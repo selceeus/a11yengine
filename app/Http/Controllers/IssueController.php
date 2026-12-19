@@ -34,6 +34,11 @@ class IssueController extends Controller
         $perPage = in_array((int) request('per_page'), [25, 50, 100]) ? (int) request('per_page') : 25;
 
         $baseQuery = Issue::query()
+            ->when(
+                $propertyIds = request()->user()->accessiblePropertyIds(),
+                fn ($q) => $q->whereIn('property_id', $propertyIds),
+                fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
+            )
             ->when(request('status'), fn ($q, $status) => $q->where('status', $status))
             ->when(request('severity'), fn ($q, $severity) => $q->where('severity', $severity))
             ->when(request('property_id'), fn ($q, $propertyId) => $q->where('property_id', $propertyId))
@@ -50,6 +55,11 @@ class IssueController extends Controller
 
         // Summary counts scoped only to property_id (not other filters)
         $summary = Issue::query()
+            ->when(
+                $propertyIds,
+                fn ($q) => $q->whereIn('property_id', $propertyIds),
+                fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
+            )
             ->when(request('property_id'), fn ($q, $propertyId) => $q->where('property_id', $propertyId))
             ->selectRaw("
                 COUNT(*) as total,
@@ -71,6 +81,11 @@ class IssueController extends Controller
 
         $properties = $this->agency->properties()
             ->select(['id', 'name'])
+            ->when(
+                $propertyIds,
+                fn ($q) => $q->whereIn('id', $propertyIds),
+                fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
+            )
             ->orderBy('name')
             ->get();
 

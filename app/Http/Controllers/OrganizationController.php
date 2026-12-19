@@ -31,6 +31,11 @@ class OrganizationController extends Controller
 
         $organizations = Organization::query()
             ->withCount('properties')
+            ->when(
+                $propertyIds = request()->user()->accessiblePropertyIds(),
+                fn ($q) => $q->whereHas('properties', fn ($propertyQuery) => $propertyQuery->whereIn('id', $propertyIds)),
+                fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
+            )
             ->when(request('search'), fn ($q, $s) => $q->where(fn ($sub) => $sub
                 ->where('name', 'like', '%'.$s.'%')
                 ->orWhere('domain', 'like', '%'.$s.'%')
@@ -71,7 +76,18 @@ class OrganizationController extends Controller
     {
         $this->authorize('view', $organization);
 
-        $organization->load(['properties' => fn ($q) => $q->orderBy('name')]);
+        $propertyIds = request()->user()->accessiblePropertyIds();
+        $organization->load([
+            'properties' => function ($query) use ($organization, $propertyIds): void {
+                $query->where('organization_id', $organization->id)
+                    ->when(
+                        $propertyIds,
+                        fn ($q) => $q->whereIn('id', $propertyIds),
+                        fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
+                    )
+                    ->orderBy('name');
+            },
+        ]);
 
         $propertyIds = $organization->properties->pluck('id');
 

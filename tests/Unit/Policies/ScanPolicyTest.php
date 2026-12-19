@@ -46,9 +46,25 @@ it('denies a viewer from creating a scan', function (): void {
 
 // ─── view ────────────────────────────────────────────────────────────────────
 
-it('allows a user to view a scan belonging to their agency', function (): void {
-    $user = User::factory()->create(['agency_id' => $this->agency->id]);
+it('allows an agency admin to view a scan belonging to their agency', function (): void {
+    $user = User::factory()->withRole(UserRoleEnum::AgencyAdmin, agencyId: $this->agency->id)->create(['agency_id' => $this->agency->id]);
     expect($user->can('view', $this->scan))->toBeTrue();
+});
+
+it('denies a property admin from viewing a scan for another property', function (): void {
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+    $otherScan = Scan::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+        'property_id' => $otherProperty->id,
+    ]);
+    $user = User::factory()->withRole(UserRoleEnum::PropAdmin, propertyId: $this->property->id)->create(['agency_id' => $this->agency->id]);
+
+    expect($user->can('view', $this->scan))->toBeTrue()
+        ->and($user->can('view', $otherScan))->toBeFalse();
 });
 
 it('denies a user from viewing a scan belonging to another agency', function (): void {

@@ -21,7 +21,7 @@ beforeEach(function (): void {
     $this->orgAdmin = User::factory()->withRole(UserRoleEnum::OrgAdmin, orgId: $this->organization->id)->create(['agency_id' => $this->agency->id]);
     $this->propAdmin = User::factory()->withRole(UserRoleEnum::PropAdmin, propertyId: $this->property->id)->create(['agency_id' => $this->agency->id]);
     $this->editor = User::factory()->withRole(UserRoleEnum::Editor, propertyId: $this->property->id)->create(['agency_id' => $this->agency->id]);
-    $this->viewer = User::factory()->create(['agency_id' => $this->agency->id]);
+    $this->viewer = User::factory()->withRole(UserRoleEnum::Viewer, propertyId: $this->property->id)->create(['agency_id' => $this->agency->id]);
     $this->otherAgencyUser = User::factory()->create(['agency_id' => $this->otherAgency->id]);
 });
 
@@ -34,9 +34,20 @@ it('allows any user to viewAny organizations', function (): void {
 
 // ─── view ─────────────────────────────────────────────────────────────────────
 
-it('allows same-agency user to view an organization', function (): void {
-    expect($this->viewer->can('view', $this->organization))->toBeTrue();
+it('allows users with access to the organization or its properties to view it', function (): void {
+    expect($this->agencyAdmin->can('view', $this->organization))->toBeTrue();
+    expect($this->orgAdmin->can('view', $this->organization))->toBeTrue();
+    expect($this->propAdmin->can('view', $this->organization))->toBeTrue();
     expect($this->editor->can('view', $this->organization))->toBeTrue();
+    expect($this->viewer->can('view', $this->organization))->toBeTrue();
+});
+
+it('forbids property-scoped users from viewing another organization', function (): void {
+    $otherOrganization = Organization::factory()->create(['agency_id' => $this->agency->id]);
+
+    expect($this->propAdmin->cannot('view', $otherOrganization))->toBeTrue();
+    expect($this->editor->cannot('view', $otherOrganization))->toBeTrue();
+    expect($this->viewer->cannot('view', $otherOrganization))->toBeTrue();
 });
 
 it('allows superUser to view any organization', function (): void {

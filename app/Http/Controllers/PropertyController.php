@@ -40,6 +40,11 @@ class PropertyController extends Controller
 
         $properties = Property::query()
             ->with('organization:id,name')
+            ->when(
+                $propertyIds = request()->user()->accessiblePropertyIds(),
+                fn ($q) => $q->whereIn('id', $propertyIds),
+                fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
+            )
             ->when(request()->filled('search'), fn ($q) => $q->where(fn ($sub) => $sub
                 ->whereRaw('LOWER(name) like ?', ['%'.mb_strtolower(request('search')).'%'])
                 ->orWhereRaw('LOWER(base_url) like ?', ['%'.mb_strtolower(request('search')).'%'])
@@ -60,7 +65,14 @@ class PropertyController extends Controller
         return Inertia::render('properties/index', [
             'properties' => $properties,
             'filters' => $filters,
-            'organizations' => Organization::query()->whereHas('properties')->orderBy('name')->get(['id', 'name']),
+            'organizations' => Organization::query()
+                ->whereHas('properties', function ($query) use ($propertyIds): void {
+                    if ($propertyIds !== null) {
+                        $query->whereIn('id', $propertyIds);
+                    }
+                })
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'industries' => array_map(
                 fn (PropertyIndustry $industry) => ['value' => $industry->value, 'label' => $industry->label()],
                 PropertyIndustry::cases(),

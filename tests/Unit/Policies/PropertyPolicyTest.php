@@ -38,9 +38,32 @@ it('denies a viewer from creating a property', function (): void {
 
 // ─── view ────────────────────────────────────────────────────────────────────
 
-it('allows a user to view a property belonging to their agency', function (): void {
-    $user = User::factory()->create(['agency_id' => $this->agency->id]);
+it('allows an agency admin to view a property belonging to their agency', function (): void {
+    $user = User::factory()->withRole(UserRoleEnum::AgencyAdmin, agencyId: $this->agency->id)->create(['agency_id' => $this->agency->id]);
     expect($user->can('view', $this->property))->toBeTrue();
+});
+
+it('allows a property admin to view only their property', function (): void {
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $this->organization->id,
+    ]);
+    $user = User::factory()->withRole(UserRoleEnum::PropAdmin, propertyId: $this->property->id)->create(['agency_id' => $this->agency->id]);
+
+    expect($user->can('view', $this->property))->toBeTrue()
+        ->and($user->can('view', $otherProperty))->toBeFalse();
+});
+
+it('allows an organization admin to view properties in their organization', function (): void {
+    $otherOrganization = Organization::factory()->create(['agency_id' => $this->agency->id]);
+    $otherProperty = Property::factory()->create([
+        'agency_id' => $this->agency->id,
+        'organization_id' => $otherOrganization->id,
+    ]);
+    $user = User::factory()->withRole(UserRoleEnum::OrgAdmin, orgId: $this->organization->id)->create(['agency_id' => $this->agency->id]);
+
+    expect($user->can('view', $this->property))->toBeTrue()
+        ->and($user->can('view', $otherProperty))->toBeFalse();
 });
 
 it('denies a user from viewing a property belonging to another agency', function (): void {

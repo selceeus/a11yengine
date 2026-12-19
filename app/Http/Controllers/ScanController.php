@@ -40,11 +40,21 @@ class ScanController extends Controller
 
         $scans = Scan::query()
             ->with('property:id,name,base_url')
+            ->when(
+                $propertyIds = request()->user()->accessiblePropertyIds(),
+                fn ($q) => $q->whereIn('property_id', $propertyIds),
+                fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
+            )
             ->latest()
             ->get();
 
         $properties = $this->agency->properties()
             ->select(['id', 'name', 'base_url', 'organization_id', 'scan_config'])
+            ->when(
+                $propertyIds,
+                fn ($q) => $q->whereIn('id', $propertyIds),
+                fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
+            )
             ->orderBy('name')
             ->get()
             ->map(function (Property $property): array {

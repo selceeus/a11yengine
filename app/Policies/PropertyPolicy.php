@@ -16,7 +16,7 @@ class PropertyPolicy
 
     public function view(User $user, Property $property): bool
     {
-        return $user->agency_id === $property->agency_id;
+        return $user->canViewProperty($property->id);
     }
 
     public function create(User $user, ?Organization $organization = null): bool

@@ -14,7 +14,7 @@ class IssuePolicy
 
     public function view(User $user, Issue $issue): bool
     {
-        return $user->agency_id === $issue->agency_id;
+        return $issue->property_id !== null && $user->canViewProperty($issue->property_id);
     }
 
     public function update(User $user, Issue $issue): bool
