@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\AccessReview;
+use App\Support\CsvFormulaSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AccessReviewsExportController extends Controller
@@ -15,7 +16,7 @@ class AccessReviewsExportController extends Controller
         return response()->streamDownload(function (): void {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, [
+            CsvFormulaSanitizer::writeRow($handle, [
                 'period',
                 'status',
                 'due_at',
@@ -29,7 +30,7 @@ class AccessReviewsExportController extends Controller
                 ->orderByDesc('created_at')
                 ->chunk(200, function ($reviews) use ($handle): void {
                     foreach ($reviews as $review) {
-                        fputcsv($handle, [
+                        CsvFormulaSanitizer::writeRow($handle, [
                             $review->period,
                             $review->status->value,
                             $review->due_at->toIso8601String(),

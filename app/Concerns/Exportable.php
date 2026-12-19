@@ -5,6 +5,7 @@ namespace App\Concerns;
 use App\Enums\ActivityLogEvent;
 use App\Services\ActivityLogger;
 use App\Services\PdfRenderer;
+use App\Support\CsvFormulaSanitizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -30,10 +31,10 @@ trait Exportable
         return response()->streamDownload(function () use ($rows, $headers): void {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, $headers);
+            CsvFormulaSanitizer::writeRow($handle, $headers);
 
             foreach ($rows as $row) {
-                fputcsv($handle, $row);
+                CsvFormulaSanitizer::writeRow($handle, $row);
             }
 
             fclose($handle);

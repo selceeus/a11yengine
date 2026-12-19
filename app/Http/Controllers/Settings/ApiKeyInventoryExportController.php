@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\ApiKey;
+use App\Support\CsvFormulaSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApiKeyInventoryExportController extends Controller
@@ -15,7 +16,7 @@ class ApiKeyInventoryExportController extends Controller
         return response()->streamDownload(function (): void {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, [
+            CsvFormulaSanitizer::writeRow($handle, [
                 'name',
                 'key_prefix',
                 'scopes',
@@ -32,7 +33,7 @@ class ApiKeyInventoryExportController extends Controller
                 ->orderByDesc('created_at')
                 ->chunk(200, function ($keys) use ($handle): void {
                     foreach ($keys as $key) {
-                        fputcsv($handle, [
+                        CsvFormulaSanitizer::writeRow($handle, [
                             $key->name,
                             $key->key_prefix,
                             implode(', ', $key->scopes ?? []),

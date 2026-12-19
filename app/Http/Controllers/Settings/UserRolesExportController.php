@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\CsvFormulaSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserRolesExportController extends Controller
@@ -17,7 +18,7 @@ class UserRolesExportController extends Controller
         return response()->streamDownload(function () use ($agencyId): void {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, [
+            CsvFormulaSanitizer::writeRow($handle, [
                 'name',
                 'email',
                 'role',
@@ -41,7 +42,7 @@ class UserRolesExportController extends Controller
                 ->chunk(200, function ($users) use ($handle, $lastLogins): void {
                     foreach ($users as $user) {
                         if ($user->roles->isEmpty()) {
-                            fputcsv($handle, [
+                            CsvFormulaSanitizer::writeRow($handle, [
                                 $user->name,
                                 $user->email,
                                 '(no role)',
@@ -58,7 +59,7 @@ class UserRolesExportController extends Controller
                                     default => 'agency',
                                 };
 
-                                fputcsv($handle, [
+                                CsvFormulaSanitizer::writeRow($handle, [
                                     $user->name,
                                     $user->email,
                                     $role->role->value,

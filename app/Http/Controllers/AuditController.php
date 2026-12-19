@@ -14,6 +14,7 @@ use App\Models\Audit;
 use App\Models\Property;
 use App\Models\Scan;
 use App\Services\ShareLinkService;
+use App\Support\CsvFormulaSanitizer;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -197,12 +198,12 @@ class AuditController extends Controller
         return response()->streamDownload(function () use ($audit): void {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, ['Type', 'Priority/Severity', 'Title', 'Description', 'Details', 'WCAG Standard']);
+            CsvFormulaSanitizer::writeRow($handle, ['Type', 'Priority/Severity', 'Title', 'Description', 'Details', 'WCAG Standard']);
             $wcagStandards = implode(', ', $this->wcagStandards($audit)) ?: 'Not captured';
             $statistics = $this->reportStatistics($audit);
 
             foreach ($statistics['scanStatistics'] as $scan) {
-                fputcsv($handle, [
+                CsvFormulaSanitizer::writeRow($handle, [
                     'Scan total',
                     '',
                     'Scan #'.$scan['scan_id'].' — '.$scan['scan_date'],
@@ -213,7 +214,7 @@ class AuditController extends Controller
             }
 
             foreach ($statistics['screenReaderStatistics'] as $scan) {
-                fputcsv($handle, [
+                CsvFormulaSanitizer::writeRow($handle, [
                     'Screen reader',
                     '',
                     'Scan #'.$scan['scan_id'].' — '.$scan['scan_date'],
@@ -225,7 +226,7 @@ class AuditController extends Controller
 
             foreach ($statistics['pdfStatistics'] as $scan) {
                 foreach ($scan['documents'] as $document) {
-                    fputcsv($handle, [
+                    CsvFormulaSanitizer::writeRow($handle, [
                         'PDF',
                         '',
                         $document['filename'] ?? $document['url'],
@@ -237,15 +238,15 @@ class AuditController extends Controller
             }
 
             foreach ($audit->top_risks ?? [] as $risk) {
-                fputcsv($handle, ['Top Risk', $risk['severity'] ?? '', $risk['title'] ?? '', $risk['impact'] ?? '', 'Occurrences: '.($risk['occurrences'] ?? ''), $wcagStandards]);
+                CsvFormulaSanitizer::writeRow($handle, ['Top Risk', $risk['severity'] ?? '', $risk['title'] ?? '', $risk['impact'] ?? '', 'Occurrences: '.($risk['occurrences'] ?? ''), $wcagStandards]);
             }
 
             foreach ($audit->issue_details ?? [] as $issue) {
-                fputcsv($handle, ['Issue', $issue['severity'] ?? '', $issue['title'] ?? '', $issue['description'] ?? '', $issue['remediation_hint'] ?? '', $wcagStandards]);
+                CsvFormulaSanitizer::writeRow($handle, ['Issue', $issue['severity'] ?? '', $issue['title'] ?? '', $issue['description'] ?? '', $issue['remediation_hint'] ?? '', $wcagStandards]);
             }
 
             foreach ($audit->remediations ?? [] as $rem) {
-                fputcsv($handle, ['Remediation', $rem['priority'] ?? '', $rem['title'] ?? '', $rem['description'] ?? '', implode(' | ', $rem['steps'] ?? []), $wcagStandards]);
+                CsvFormulaSanitizer::writeRow($handle, ['Remediation', $rem['priority'] ?? '', $rem['title'] ?? '', $rem['description'] ?? '', implode(' | ', $rem['steps'] ?? []), $wcagStandards]);
             }
 
             fclose($handle);

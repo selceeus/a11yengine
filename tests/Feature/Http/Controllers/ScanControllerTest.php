@@ -78,6 +78,29 @@ it('does not expose scans from another agency on the index', function (): void {
         ->assertInertia(fn ($page) => $page->has('scans', 0));
 });
 
+it('neutralizes spreadsheet formulas in CSV finding fields', function (): void {
+    $scan = Scan::factory()->completed()
+        ->for($this->agency)
+        ->for($this->organization)
+        ->for($this->property)
+        ->create();
+
+    Finding::factory()->create([
+        'agency_id' => $this->agency->id,
+        'scan_id' => $scan->id,
+        'property_id' => $this->property->id,
+        'element_identifier' => "\t=1+1",
+        'message' => ' =HYPERLINK("https://example.com","click")',
+    ]);
+
+    $response = $this->get(route('scans.export', [$scan, 'csv']));
+
+    $response->assertOk();
+    expect($response->streamedContent())
+        ->toContain("'\t=1+1")
+        ->toContain("' =HYPERLINK(");
+});
+
 // ─── store ───────────────────────────────────────────────────────────────────
 
 it('creates a scan in pending status', function (): void {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Support\CsvFormulaSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ActivityLogExportController extends Controller
@@ -15,7 +16,7 @@ class ActivityLogExportController extends Controller
         return response()->streamDownload(function (): void {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, [
+            CsvFormulaSanitizer::writeRow($handle, [
                 'created_at',
                 'event',
                 'event_category',
@@ -32,7 +33,7 @@ class ActivityLogExportController extends Controller
                 ->orderByDesc('created_at')
                 ->chunk(500, function ($logs) use ($handle): void {
                     foreach ($logs as $log) {
-                        fputcsv($handle, [
+                        CsvFormulaSanitizer::writeRow($handle, [
                             $log->created_at->toIso8601String(),
                             $log->event->value,
                             $log->event->category(),
