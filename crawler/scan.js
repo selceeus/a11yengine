@@ -7,6 +7,7 @@ const { auditPage } = require('./pageAuditor');
 const { configureAuth, contextOptionsForAuth, originsMatch, redactData, redactSecrets } = require('./authenticator');
 const { executeJourneyAction } = require('./journeyActions');
 const { guardJourneyNavigation } = require('./journeyGuard');
+const { guardPublicNetwork, resolvePublicUrl } = require('./urlSafety');
 
 let activeAuth = null;
 let activeSensitiveValues = [];
@@ -361,8 +362,16 @@ async function scan() {
     );
     axeConfig.runOnly = { type: 'tag', values: tags };
 
-    const browser = await chromium.launch(config.playwright);
+    const baseResolution = await resolvePublicUrl(baseUrl);
+    const resolverArgs = baseResolution.literal
+        ? []
+        : [`--host-resolver-rules=MAP ${baseResolution.hostname} ${baseResolution.family === 6 ? `[${baseResolution.address}]` : baseResolution.address}`];
+    const browser = await chromium.launch({
+        ...config.playwright,
+        args: [...config.playwright.args, ...resolverArgs],
+    });
     let context;
+    let networkGuard;
 
     /** @type {Set<string>} */
     const visited = new Set();
@@ -382,6 +391,7 @@ async function scan() {
             ...(journeyStdin ? { serviceWorkers: 'block' } : {}),
         };
         context = await browser.newContext(contextOptions);
+        networkGuard = await guardPublicNetwork(context);
         const page = await context.newPage();
         page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
         page.setDefaultTimeout(config.pageTimeoutMs);
@@ -526,6 +536,9 @@ async function scan() {
         }
     } finally {
         clearTimeout(selfExitTimer);
+        if (networkGuard) {
+            await networkGuard.dispose();
+        }
         if (context) {
             await context.close();
         }

@@ -2,6 +2,7 @@
 
 const http = require('http');
 const https = require('https');
+const { pinnedLookup, resolvePublicUrl } = require('./urlSafety');
 
 const MAX_SITEMAP_DOCUMENTS = 20;
 const MAX_SITEMAP_BYTES = 50 * 1024 * 1024;
@@ -14,17 +15,22 @@ const SITEMAP_DISCOVERY_TIMEOUT_MS = 15000;
  * @param {string} baseUrl
  * @returns {Promise<string>}
  */
-function fetchRobotsTxt(baseUrl) {
-    return new Promise((resolve) => {
-        try {
-            const { protocol, hostname, port } = new URL(baseUrl);
-            const robotsUrl = `${protocol}//${hostname}${port ? ':' + port : ''}/robots.txt`;
-            const lib = protocol === 'https:' ? https : http;
+async function fetchRobotsTxt(baseUrl) {
+    try {
+        const { protocol, hostname, port } = new URL(baseUrl);
+        const robotsUrl = `${protocol}//${hostname}${port ? ':' + port : ''}/robots.txt`;
+        const resolution = await resolvePublicUrl(robotsUrl);
+        const lib = protocol === 'https:' ? https : http;
 
-            const req = lib.get(robotsUrl, { timeout: 5000 }, (res) => {
+        return await new Promise((resolve) => {
+            const req = lib.get(robotsUrl, {
+                timeout: 5000,
+                lookup: pinnedLookup(resolution),
+            }, (res) => {
                 if (res.statusCode !== 200) {
                     res.resume();
-                    return resolve('');
+                    resolve('');
+                    return;
                 }
 
                 let body = '';
@@ -37,10 +43,10 @@ function fetchRobotsTxt(baseUrl) {
                 req.destroy();
                 resolve('');
             });
-        } catch {
-            resolve('');
-        }
-    });
+        });
+    } catch {
+        return '';
+    }
 }
 
 function sitemapDocumentUrl(baseUrl, rawUrl) {
@@ -109,12 +115,13 @@ function parseSitemapXml(xml) {
 }
 
 async function readSitemapBody(response) {
-    const contentLength = Number(response.headers?.get('content-length'));
+    const contentLength = Number(response.headers?.get?.('content-length') ?? response.headers?.['content-length']);
     if (Number.isFinite(contentLength) && contentLength > MAX_SITEMAP_BYTES) {
         throw new Error('Sitemap exceeds the size limit.');
     }
 
-    if (!response.body?.getReader) {
+    const bodyStream = response.body ?? response;
+    if (!bodyStream?.getReader && !bodyStream?.[Symbol.asyncIterator]) {
         const body = await response.text();
         if (Buffer.byteLength(body, 'utf8') > MAX_SITEMAP_BYTES) {
             throw new Error('Sitemap exceeds the size limit.');
@@ -122,32 +129,53 @@ async function readSitemapBody(response) {
         return body;
     }
 
-    const reader = response.body.getReader();
     const chunks = [];
     let byteLength = 0;
 
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-            break;
-        }
+    if (bodyStream.getReader) {
+        const reader = bodyStream.getReader();
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+                break;
+            }
 
-        byteLength += value.byteLength;
-        if (byteLength > MAX_SITEMAP_BYTES) {
-            await reader.cancel();
-            throw new Error('Sitemap exceeds the size limit.');
+            byteLength += value.byteLength;
+            if (byteLength > MAX_SITEMAP_BYTES) {
+                await reader.cancel();
+                throw new Error('Sitemap exceeds the size limit.');
+            }
+            chunks.push(Buffer.from(value));
         }
-        chunks.push(value);
+    } else {
+        for await (const chunk of bodyStream) {
+            const buffer = Buffer.from(chunk);
+            byteLength += buffer.byteLength;
+            if (byteLength > MAX_SITEMAP_BYTES) {
+                bodyStream.destroy?.();
+                throw new Error('Sitemap exceeds the size limit.');
+            }
+            chunks.push(buffer);
+        }
     }
 
-    const body = new Uint8Array(byteLength);
-    let offset = 0;
-    for (const chunk of chunks) {
-        body.set(chunk, offset);
-        offset += chunk.byteLength;
-    }
+    return Buffer.concat(chunks).toString('utf8');
+}
 
-    return new TextDecoder().decode(body);
+async function fetchSitemapResponse(url, { timeoutMs = 8000 } = {}) {
+    const resolution = await resolvePublicUrl(url);
+    const parsedUrl = new URL(url);
+    const lib = parsedUrl.protocol === 'https:' ? https : http;
+
+    return new Promise((resolve, reject) => {
+        const request = lib.get(url, {
+            timeout: timeoutMs,
+            lookup: pinnedLookup(resolution),
+        }, resolve);
+
+        request.on('timeout', () => request.destroy(new Error('Sitemap request timed out.')));
+        request.on('error', reject);
+    });
 }
 
 /**
@@ -159,7 +187,7 @@ async function readSitemapBody(response) {
  * @param {(url: string) => boolean} [shouldIncludeUrl]
  * @returns {Promise<{urls: string[], errors: string[]}>}
  */
-async function discoverSitemapUrls(baseUrl, robotsTxt, maxUrls, shouldIncludeUrl = () => true) {
+async function discoverSitemapUrls(baseUrl, robotsTxt, maxUrls, shouldIncludeUrl = () => true, fetcher = fetchSitemapResponse) {
     if (maxUrls <= 0) {
         return { urls: [], errors: [] };
     }
@@ -210,13 +238,13 @@ async function discoverSitemapUrls(baseUrl, robotsTxt, maxUrls, shouldIncludeUrl
         documentsFetched++;
 
         try {
-            const response = await fetch(sitemapUrl, {
+            const response = await fetcher(sitemapUrl, {
                 redirect: 'manual',
-                signal: AbortSignal.timeout(
-                    Math.max(1, Math.min(8000, deadline - Date.now())),
-                ),
+                timeoutMs: Math.max(1, Math.min(8000, deadline - Date.now())),
             });
-            if (!response.ok) {
+            const statusCode = response.statusCode ?? (response.ok ? 200 : 500);
+            if (statusCode < 200 || statusCode >= 300) {
+                response.resume?.();
                 continue;
             }
 

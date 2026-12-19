@@ -58,12 +58,12 @@ it('SendWebhookNotificationJob blocks private IPs at dispatch time', function ()
     Log::spy();
 
     $checker = Mockery::mock(IpSafetyChecker::class);
-    $checker->shouldReceive('isSafe')
+    $checker->shouldReceive('resolvePublicAddress')
         ->once()
-        ->andReturnUsing(function (string $url, ?string &$reason = null): bool {
+        ->andReturnUsing(function (string $url, ?string &$reason = null): ?array {
             $reason = 'IP address 192.168.1.1 is in a private or reserved range.';
 
-            return false;
+            return null;
         });
 
     app()->instance(IpSafetyChecker::class, $checker);

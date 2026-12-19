@@ -186,7 +186,7 @@ describe('discoverSitemapUrls', () => {
     });
 
     test('follows robots sitemap indexes and returns bounded same-host page URLs', async () => {
-        const fetchMock = jest.spyOn(global, 'fetch')
+        const fetchMock = jest.fn()
             .mockResolvedValueOnce({
                 ok: true,
                 headers: { get: () => null },
@@ -204,6 +204,8 @@ describe('discoverSitemapUrls', () => {
             'https://example.com/',
             'User-agent: *\nSitemap: https://example.com/index.xml',
             2,
+            () => true,
+            fetchMock,
         );
 
         expect(result).toEqual({
@@ -216,12 +218,12 @@ describe('discoverSitemapUrls', () => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
         expect(fetchMock).toHaveBeenCalledWith(
             'https://example.com/index.xml',
-            expect.objectContaining({ redirect: 'manual' }),
+            expect.objectContaining({ redirect: 'manual', timeoutMs: expect.any(Number) }),
         );
     });
 
     test('uses the conventional sitemap path and rejects cross-origin sitemap documents', async () => {
-        const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+        const fetchMock = jest.fn().mockResolvedValue({
             ok: true,
             headers: { get: () => null },
             body: null,
@@ -232,17 +234,19 @@ describe('discoverSitemapUrls', () => {
             'https://example.com/',
             'Sitemap: https://external.com/sitemap.xml',
             10,
+            () => true,
+            fetchMock,
         );
 
         expect(result.urls).toEqual(['https://example.com/about']);
         expect(fetchMock).toHaveBeenCalledWith(
             'https://example.com/sitemap.xml',
-            expect.any(Object),
+            expect.objectContaining({ redirect: 'manual', timeoutMs: expect.any(Number) }),
         );
     });
 
     test('continues past sitemap pages excluded by the crawl policy', async () => {
-        const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+        const fetchMock = jest.fn().mockResolvedValue({
             ok: true,
             headers: { get: () => null },
             body: null,
@@ -254,20 +258,21 @@ describe('discoverSitemapUrls', () => {
             '',
             1,
             (url) => !url.endsWith('/private'),
+            fetchMock,
         );
 
         expect(result.urls).toEqual(['https://example.com/about']);
         expect(fetchMock).toHaveBeenCalledWith(
             'https://example.com/sitemap.xml',
-            expect.any(Object),
+            expect.objectContaining({ redirect: 'manual', timeoutMs: expect.any(Number) }),
         );
     });
 
     test('does not fetch sitemap documents when no page slots are available', async () => {
-        const fetchMock = jest.spyOn(global, 'fetch');
+        const fetchMock = jest.fn();
 
         await expect(
-            discoverSitemapUrls('https://example.com/', '', 0),
+            discoverSitemapUrls('https://example.com/', '', 0, () => true, fetchMock),
         ).resolves.toEqual({ urls: [], errors: [] });
 
         expect(fetchMock).not.toHaveBeenCalled();

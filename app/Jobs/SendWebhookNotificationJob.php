@@ -28,7 +28,8 @@ class SendWebhookNotificationJob implements ShouldQueue
 
     public function handle(IpSafetyChecker $checker): void
     {
-        if (! $checker->isSafe($this->url, $reason)) {
+        $resolution = $checker->resolvePublicAddress($this->url, $reason);
+        if ($resolution === null) {
             Log::warning('Webhook blocked: URL resolved to a private or reserved IP.', [
                 'url' => $this->url,
                 'reason' => $reason,
@@ -46,7 +47,18 @@ class SendWebhookNotificationJob implements ShouldQueue
             MessagingPlatform::Discord => $this->buildDiscordPayload(),
         };
 
-        $response = Http::timeout(10)->post($this->url, $payload);
+        $options = ['allow_redirects' => false];
+        if (! $resolution['literal']) {
+            $options['curl'] = [
+                CURLOPT_RESOLVE => [
+                    "{$resolution['host']}:{$resolution['port']}:{$resolution['address']}",
+                ],
+            ];
+        }
+
+        $response = Http::timeout(10)
+            ->withOptions($options)
+            ->post($this->url, $payload);
 
         if (! $response->successful()) {
             throw new \RuntimeException(

@@ -1,8 +1,17 @@
 'use strict';
 
 const http = require('http');
-const path = require('path');
-const { spawn } = require('child_process');
+const { Readable } = require('node:stream');
+
+jest.mock('../urlSafety', () => ({
+    resolvePublicUrl: jest.fn(async (rawUrl) => ({
+        hostname: new URL(rawUrl).hostname,
+        address: '127.0.0.1',
+        family: 4,
+        literal: true,
+    })),
+    guardPublicNetwork: jest.fn().mockResolvedValue({ dispose: jest.fn().mockResolvedValue(undefined) }),
+}));
 
 jest.setTimeout(90000);
 
@@ -43,21 +52,42 @@ afterAll(async () => {
     await new Promise((resolve) => server.close(resolve));
 });
 
-function runCrawler(input) {
-    return new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [
-            path.join(__dirname, '..', 'scan.js'),
-            baseUrl,
-            '--journey-stdin',
-        ], { env: { ...process.env, CRAWLER_LOG_LEVEL: 'warn' } });
-        let stdout = '';
-        let stderr = '';
-        child.stdout.on('data', (chunk) => { stdout += chunk; });
-        child.stderr.on('data', (chunk) => { stderr += chunk; });
-        child.on('error', reject);
-        child.on('close', (code) => resolve({ code, stdout, stderr }));
-        child.stdin.end(JSON.stringify(input));
+async function runCrawler(input) {
+    const { scan } = require('../scan');
+    const originalArgv = process.argv;
+    const originalExitCode = process.exitCode;
+    const originalStdin = Object.getOwnPropertyDescriptor(process, 'stdin');
+    const stdout = [];
+    const stderr = [];
+    const stdoutWrite = jest.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+        stdout.push(String(chunk));
+        return true;
     });
+    const stderrWrite = jest.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+        stderr.push(String(chunk));
+        return true;
+    });
+
+    process.argv = [process.execPath, 'scan.js', baseUrl, '--journey-stdin'];
+    process.exitCode = undefined;
+    Object.defineProperty(process, 'stdin', {
+        configurable: true,
+        value: Readable.from([JSON.stringify(input)]),
+    });
+
+    try {
+        await scan();
+
+        return { code: process.exitCode, stdout: stdout.join(''), stderr: stderr.join('') };
+    } finally {
+        stdoutWrite.mockRestore();
+        stderrWrite.mockRestore();
+        process.argv = originalArgv;
+        process.exitCode = originalExitCode;
+        if (originalStdin) {
+            Object.defineProperty(process, 'stdin', originalStdin);
+        }
+    }
 }
 
 test('audits the live form state and redacts sensitive values from the crawler output', async () => {

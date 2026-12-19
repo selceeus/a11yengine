@@ -7,10 +7,20 @@ jest.mock('../crawlUtils', () => ({
     fetchRobotsTxt: jest.fn().mockResolvedValue(''),
     discoverSitemapUrls: jest.fn().mockResolvedValue({ urls: [], errors: [] }),
 }));
+jest.mock('../urlSafety', () => ({
+    resolvePublicUrl: jest.fn().mockResolvedValue({
+        hostname: 'example.com',
+        address: '93.184.216.34',
+        family: 4,
+        literal: false,
+    }),
+    guardPublicNetwork: jest.fn().mockResolvedValue({ dispose: jest.fn().mockResolvedValue(undefined) }),
+}));
 
 const { chromium } = require('playwright');
 const { runAxe } = require('../axeRunner');
 const { fetchRobotsTxt, discoverSitemapUrls } = require('../crawlUtils');
+const config = require('../config');
 const { scan, scanUrlList, parseArgs } = require('../scan');
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -137,11 +147,12 @@ describe('parseArgs', () => {
 
 describe('scan — browser lifecycle', () => {
     test('launches Playwright chromium with the config options', async () => {
-        const config = require('../config');
-
         await scan();
 
-        expect(chromium.launch).toHaveBeenCalledWith(config.playwright);
+        expect(chromium.launch).toHaveBeenCalledWith({
+            ...config.playwright,
+            args: [...config.playwright.args, '--host-resolver-rules=MAP example.com 93.184.216.34'],
+        });
     });
 
     test('closes the browser after the scan completes', async () => {
