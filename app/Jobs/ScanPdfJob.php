@@ -136,7 +136,7 @@ class ScanPdfJob implements ShouldQueue
 
         $body = $response->json();
 
-        if (! is_array($body) || ! is_bool($body['report']['jobs'][0]['validationResult'][0]['isCompliant'] ?? null)) {
+        if (! is_array($body) || ! is_bool($body['report']['jobs'][0]['validationResult'][0]['compliant'] ?? null)) {
             $this->pdfDocument->update([
                 'status' => PdfScanStatus::Failed,
                 'error_message' => 'PDF scanner returned an invalid validation report.',

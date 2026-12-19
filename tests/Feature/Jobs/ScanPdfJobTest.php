@@ -30,7 +30,7 @@ function veraResponse(array $failedRules = [], ?bool $isCompliant = null): array
         'report' => [
             'jobs' => [[
                 'validationResult' => [[
-                    'isCompliant' => $isCompliant,
+                    'compliant' => $isCompliant,
                     'details' => [
                         'ruleSummaries' => array_map(
                             fn (array $r) => [
