@@ -10,6 +10,9 @@ use App\Models\PdfViolation;
 use App\Models\Property;
 use App\Models\Scan;
 use App\Models\User;
+use App\Services\IpSafetyChecker;
+use App\Services\SafePdfDownloader;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -74,6 +77,8 @@ beforeEach(function (): void {
     ]);
 
     config(['services.pdf_scanner.enabled' => true, 'services.pdf_scanner.url' => 'http://pdf-scanner:8080']);
+    $this->downloader = Mockery::mock(SafePdfDownloader::class);
+    $this->downloader->shouldReceive('download')->with($this->doc->url)->andReturn('%PDF-1.7 test document')->byDefault();
 });
 
 // ─── Feature flag guard ───────────────────────────────────────────────────────
@@ -82,7 +87,7 @@ it('marks the document as failed immediately when the pdf scanner is disabled', 
     config(['services.pdf_scanner.enabled' => false]);
     Http::fake();
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Failed);
     expect(auth()->user()->notifications()->count())->toBe(0);
@@ -115,7 +120,7 @@ it('records pdf violations without sending per-document notifications', function
         ]), 200),
     ]);
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     expect(PdfViolation::query()->count())->toBe(2)
         ->and(auth()->user()->notifications()->count())->toBe(0)
@@ -134,7 +139,7 @@ it('maps clause 6.2 to rule_key ua1/6.2-1 with wcag_criteria 1.3.1 and critical 
         ]), 200),
     ]);
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     $violation = PdfViolation::query()->first();
     expect($violation->rule_key)->toBe('ua1/6.2-1')
@@ -154,7 +159,7 @@ it('extracts the 1-based page number from the veraPDF context string', function 
         ]), 200),
     ]);
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     // pages[2] is 0-indexed → page_number should be 3
     expect(PdfViolation::query()->first()->page_number)->toBe(3);
@@ -172,7 +177,7 @@ it('falls back gracefully for unknown clauses', function (): void {
         ]), 200),
     ]);
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     $violation = PdfViolation::query()->first();
     expect($violation->rule_key)->toBe('ua1/99.99-99')
@@ -185,7 +190,7 @@ it('transitions the document status to Completed on success', function (): void 
         '*/api/validate/*' => Http::response(veraResponse(), 200),
     ]);
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     $fresh = $this->doc->fresh();
     expect($fresh->status)->toBe(PdfScanStatus::Completed)
@@ -207,7 +212,7 @@ it('sets violation_count to the number of check occurrences returned', function 
         ]), 200),
     ]);
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     expect($this->doc->fresh()->violation_count)->toBe(2);
 });
@@ -219,7 +224,7 @@ it('marks the document as failed when the scanner returns a 5xx response', funct
         '*/api/validate/*' => Http::response(['message' => 'Internal error'], 500),
     ]);
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     $fresh = $this->doc->fresh();
     expect($fresh->status)->toBe(PdfScanStatus::Failed)
@@ -231,7 +236,7 @@ it('marks the document as failed when the scanner returns a 422 response', funct
         '*/api/validate/*' => Http::response(['message' => 'Could not download PDF.'], 422),
     ]);
 
-    (new ScanPdfJob($this->doc))->handle();
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
 
     expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Failed);
 });
@@ -255,3 +260,88 @@ it('does not overwrite a terminal status via the failed() handler', function ():
 
     expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Completed);
 });
+
+it('uploads PDF bytes using the verified ua1 file endpoint without sending the source URL', function (): void {
+    Http::fake(function (Request $request, array $options) {
+        expect($options['allow_redirects'])->toBeFalse()
+            ->and($options['timeout'])->toBe(85)
+            ->and($options['connect_timeout'])->toBe(5);
+
+        return Http::response(veraResponse());
+    });
+
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'http://pdf-scanner:8080/api/validate/ua1'
+        && $request->method() === 'POST'
+        && $request->hasFile('file', '%PDF-1.7 test document', 'document.pdf')
+        && $request->hasHeader('X-File-Size', (string) strlen('%PDF-1.7 test document'))
+        && ! str_contains($request->body(), $this->doc->url));
+    Http::assertSentCount(1);
+    expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Completed);
+});
+
+it('does not download when the scanner is disabled', function (): void {
+    config(['services.pdf_scanner.enabled' => false]);
+    $this->downloader->shouldNotReceive('download');
+    Http::fake();
+
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
+
+    Http::assertNothingSent();
+});
+
+it('fails safely without contacting veraPDF when download is rejected', function (string $message): void {
+    $this->downloader->shouldReceive('download')->once()->andThrow(new RuntimeException($message));
+    Http::fake();
+
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
+
+    expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Failed)
+        ->and($this->doc->fresh()->error_message)->toBe($message)
+        ->and($this->doc->fresh()->scanned_at)->not->toBeNull()
+        ->and(PdfViolation::query()->count())->toBe(0);
+    Http::assertNothingSent();
+})->with([
+    'PDF URL blocked by SSRF protection.',
+    'PDF download failed: redirects and HTTP errors are not allowed.',
+    'PDF download exceeds the 20 MiB size limit.',
+    'PDF download failed or timed out.',
+    'PDF download did not return a PDF document.',
+]);
+
+it('rejects a redirect from veraPDF instead of marking the document complete', function (): void {
+    Http::fake(['*/api/validate/ua1' => Http::response('', 302, ['Location' => 'http://127.0.0.1/'])]);
+
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
+
+    expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Failed)
+        ->and($this->doc->fresh()->error_message)->toBe('PDF scanner returned HTTP 302.');
+    Http::assertSentCount(1);
+});
+
+it('blocks attacker URLs through the real downloader without sending them to veraPDF', function (string $url): void {
+    $this->doc->update(['url' => $url]);
+    Http::fake();
+
+    (new ScanPdfJob($this->doc))->handle(new SafePdfDownloader(new IpSafetyChecker));
+
+    expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Failed)
+        ->and($this->doc->fresh()->error_message)->not->toBeEmpty()
+        ->and($this->doc->fresh()->scanned_at)->not->toBeNull();
+    Http::assertNothingSent();
+})->with([
+    'http://127.0.0.1/report.pdf', 'http://169.254.169.254/report.pdf',
+    'http://100.64.0.1/report.pdf', 'http://[::ffff:127.0.0.1]/report.pdf',
+    'file:///etc/passwd', 'https://user:password@example.com/report.pdf',
+]);
+
+it('fails explicitly on malformed scanner reports', function (mixed $body): void {
+    Http::fake(['*/api/validate/ua1' => Http::response($body)]);
+
+    (new ScanPdfJob($this->doc))->handle($this->downloader);
+
+    expect($this->doc->fresh()->status)->toBe(PdfScanStatus::Failed)
+        ->and($this->doc->fresh()->error_message)->toBe('PDF scanner returned an invalid validation report.')
+        ->and($this->doc->fresh()->scanned_at)->not->toBeNull();
+})->with([['<html>error</html>'], [[]], [['report' => ['jobs' => []]]]]);

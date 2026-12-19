@@ -6,9 +6,11 @@ use App\Enums\FindingSeverity;
 use App\Enums\PdfScanStatus;
 use App\Models\PdfDocument;
 use App\Models\PdfViolation;
+use App\Services\SafePdfDownloader;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Throwable;
 
 class ScanPdfJob implements ShouldQueue
@@ -84,11 +86,11 @@ class ScanPdfJob implements ShouldQueue
     /**
      * Execute the job.
      *
-     * Posts the PDF URL to the veraPDF REST microservice for PDF/UA-1 validation,
+     * Downloads the PDF safely and uploads bytes for PDF/UA-1 validation,
      * translates the response into PdfViolation records, and transitions the
      * PdfDocument status to Completed (or Failed on error).
      */
-    public function handle(): void
+    public function handle(SafePdfDownloader $downloader): void
     {
         if (! config('services.pdf_scanner.enabled')) {
             $this->pdfDocument->update(['status' => PdfScanStatus::Failed, 'error_message' => 'PDF scanner is not enabled.']);
@@ -98,28 +100,53 @@ class ScanPdfJob implements ShouldQueue
 
         $this->pdfDocument->update(['status' => PdfScanStatus::Scanning]);
 
-        $url = rtrim((string) config('services.pdf_scanner.url'), '/');
-        $timeout = (int) config('services.pdf_scanner.timeout', 120);
-
-        $response = Http::timeout($timeout)
-            ->accept('application/json')
-            ->asMultipart()
-            ->post("{$url}/api/validate/url/ua1", [
-                ['name' => 'url', 'contents' => $this->pdfDocument->url],
-            ]);
-
-        if ($response->failed()) {
-            $error = $response->json('message') ?? $response->body();
+        try {
+            $pdf = $downloader->download($this->pdfDocument->url);
+        } catch (RuntimeException $exception) {
             $this->pdfDocument->update([
                 'status' => PdfScanStatus::Failed,
-                'error_message' => substr((string) $error, 0, 500),
+                'error_message' => substr($exception->getMessage(), 0, 500),
                 'scanned_at' => now(),
             ]);
 
             return;
         }
 
-        $violations = $this->translateVeraPdfResponse($response->json() ?? []);
+        $url = rtrim((string) config('services.pdf_scanner.url'), '/');
+        $timeout = max(1, min(85, (int) config('services.pdf_scanner.timeout', 120)));
+
+        $response = Http::timeout($timeout)
+            ->connectTimeout(5)
+            ->withoutRedirecting()
+            ->accept('application/json')
+            ->withHeaders(['X-File-Size' => (string) strlen($pdf)])
+            ->attach('file', $pdf, 'document.pdf', ['Content-Type' => 'application/pdf'])
+            ->post("{$url}/api/validate/ua1");
+
+        if (! $response->successful()) {
+            $error = $response->json('message') ?? $response->body();
+            $this->pdfDocument->update([
+                'status' => PdfScanStatus::Failed,
+                'error_message' => substr((string) $error, 0, 500) ?: "PDF scanner returned HTTP {$response->status()}.",
+                'scanned_at' => now(),
+            ]);
+
+            return;
+        }
+
+        $body = $response->json();
+
+        if (! is_array($body) || ! is_bool($body['report']['jobs'][0]['validationResult'][0]['isCompliant'] ?? null)) {
+            $this->pdfDocument->update([
+                'status' => PdfScanStatus::Failed,
+                'error_message' => 'PDF scanner returned an invalid validation report.',
+                'scanned_at' => now(),
+            ]);
+
+            return;
+        }
+
+        $violations = $this->translateVeraPdfResponse($body);
 
         foreach ($violations as $v) {
             PdfViolation::create([
