@@ -263,12 +263,17 @@ Set `AI_DRIVER=openai` (or `anthropic`) and provide the corresponding API key. A
 | `LIGHTHOUSE_ENABLED`     | Toggle Lighthouse performance audits on/off               |
 | `LIGHTHOUSE_CHROME_PATH` | Path to Chromium executable used by Lighthouse (optional) |
 
+Lighthouse routes browser traffic through a local proxy that resolves and pins
+public destinations for each connection. Private and reserved addresses are
+blocked, including redirect targets and subresources; the audit fails if the
+proxy cannot start.
+
 ### PDF Scanner
 
 | Variable              | Purpose                                                                        |
 | --------------------- | ------------------------------------------------------------------------------ |
 | `PDF_SCANNER_URL`     | Base URL of the veraPDF REST microservice (default: `http://pdf-scanner:8080`) |
-| `PDF_SCANNER_TIMEOUT` | Max seconds per PDF scan request (default: `120`)                              |
+| `PDF_SCANNER_TIMEOUT` | Max seconds per validation request (default: `120`; capped at `85`)          |
 | `PDF_SCANNER_ENABLED` | Enable PDF accessibility scanning (`true` / `false`)                           |
 
 ### Screen Reader & Content Tracks
@@ -622,7 +627,7 @@ An authenticated search endpoint allows the UI to perform a unified cross-resour
 
 ### PDF Accessibility Scanning
 
-During each crawl the Node.js crawler collects all PDF links on the same domain. After the page batch completes, a `ScanPdfJob` is dispatched per PDF to the dedicated `pdf` queue. The job calls the veraPDF REST microservice which downloads the PDF and validates it against the full PDF/UA-1 rule set.
+During each crawl the Node.js crawler collects all PDF links on the same domain. After the page batch completes, a `ScanPdfJob` is dispatched per PDF to the dedicated `pdf` queue. The job downloads each PDF using a DNS-pinned public connection and uploads the bytes to the veraPDF REST microservice for PDF/UA-1 validation. Downloads are limited to 20 MiB and 20 seconds; redirects, compressed responses, and private or reserved destinations are rejected.
 
 The job maps veraPDF `ruleSummaries` and `checks` to flat `PdfViolation` records using a 30-clause `CLAUSE_META` lookup table:
 
@@ -892,7 +897,7 @@ Each page entry in `pages` includes:
 
 PDF accessibility validation is handled by [veraPDF REST](https://verapdf.org/) (`verapdf/rest:latest`), a standards-compliant PDF/UA-1 validator. It exposes:
 
-- `POST /api/validate/url/ua1` — accepts `{url}`, validates the PDF against PDF/UA-1, returns a JSON report with `ruleSummaries` and per-rule `checks`
+- `POST /api/validate/ua1` — accepts a multipart `file`, validates it against PDF/UA-1, and returns a JSON report with `ruleSummaries` and per-rule `checks`
 - `GET /api/info` — readiness probe (Dropwizard diagnostics)
 
 The service is declared in `docker-compose.yml` (port 8080). Run it with:

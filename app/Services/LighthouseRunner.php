@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Process;
 
 class LighthouseRunner
 {
+    public function __construct(private readonly LighthouseNetworkProxy $networkProxy) {}
+
     /**
      * Run the Lighthouse CLI against the given URL and return normalized metrics.
      *
@@ -29,27 +31,31 @@ class LighthouseRunner
         $tempDir = storage_path('app/lighthouse-tmp/'.uniqid('lh-', true));
         mkdir($tempDir, 0755, true);
 
-        $command = [
-            config('lighthouse.binary'),
-            $url,
-            '--output=json',
-            '--output-path=stdout',
-            '--quiet',
-            '--temp-path='.$tempDir,
-            '--chrome-flags=--headless --no-sandbox --disable-gpu',
-        ];
+        try {
+            $result = $this->networkProxy->withProxy($url, $timeout, function (int $port) use ($url, $timeout, $formFactor, $tempDir) {
+                $command = [
+                    config('lighthouse.binary'),
+                    $url,
+                    '--output=json',
+                    '--output-path=stdout',
+                    '--quiet',
+                    '--temp-path='.$tempDir,
+                    '--chrome-flags=--headless --no-sandbox --disable-gpu --disable-quic --disable-background-networking --force-webrtc-ip-handling-policy=disable_non_proxied_udp --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1" --proxy-server=http://127.0.0.1:'.$port.' --proxy-bypass-list=<-loopback>',
+                ];
 
-        if ($chromePath = config('lighthouse.chrome_path')) {
-            $command[] = '--chrome-path='.$chromePath;
+                if ($chromePath = config('lighthouse.chrome_path')) {
+                    $command[] = '--chrome-path='.$chromePath;
+                }
+
+                if ($formFactor === 'desktop') {
+                    $command[] = '--preset=desktop';
+                }
+
+                return Process::timeout($timeout)->run($command);
+            });
+        } finally {
+            $this->removeTempDir($tempDir);
         }
-
-        if ($formFactor === 'desktop') {
-            $command[] = '--preset=desktop';
-        }
-
-        $result = Process::timeout($timeout)->run($command);
-
-        $this->removeTempDir($tempDir);
 
         if ($result->failed()) {
             throw new ScanProcessException(

@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ScanProcessException;
+use App\Services\LighthouseNetworkProxy;
 use App\Services\LighthouseRunner;
 use Illuminate\Support\Facades\Process;
 
@@ -43,6 +44,11 @@ function lighthouseReport(array $overrides = []): array
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
 beforeEach(function (): void {
+    $proxy = Mockery::mock(LighthouseNetworkProxy::class);
+    $proxy->shouldReceive('withProxy')->andReturnUsing(
+        fn (string $url, int $timeout, callable $callback) => $callback(12345),
+    );
+    $this->app->instance(LighthouseNetworkProxy::class, $proxy);
     $this->runner = app(LighthouseRunner::class);
 });
 
@@ -86,6 +92,63 @@ it('applies the supplied timeout to the process', function (): void {
     $this->runner->run('https://example.com', 90);
 
     Process::assertRan(fn ($process) => $process->timeout === 90);
+});
+
+it('routes Chrome through the protected proxy without a loopback bypass', function (): void {
+    lighthouseOutput(lighthouseReport());
+
+    $this->runner->run('https://example.com', 60);
+
+    Process::assertRan(fn ($process) => collect($process->command)->contains(
+        fn (string $argument): bool => str_contains($argument, '--proxy-server=http://127.0.0.1:12345')
+            && str_contains($argument, '--proxy-bypass-list=<-loopback>')
+            && str_contains($argument, '--disable-quic')
+            && str_contains($argument, '--host-resolver-rules='),
+    ));
+});
+
+it('fails without starting Lighthouse when the network guard rejects the target', function (): void {
+    $proxy = Mockery::mock(LighthouseNetworkProxy::class);
+    $proxy->shouldReceive('withProxy')->once()->andThrow(new ScanProcessException('Unsafe target'));
+    $this->app->instance(LighthouseNetworkProxy::class, $proxy);
+    Process::fake();
+
+    expect(fn () => app(LighthouseRunner::class)->run('http://127.0.0.1', 60))
+        ->toThrow(ScanProcessException::class, 'Unsafe target');
+
+    Process::assertNothingRan();
+});
+
+it('rejects private addresses before starting the Lighthouse proxy', function (): void {
+    expect(fn () => (new LighthouseNetworkProxy)->withProxy(
+        'http://127.0.0.1',
+        10,
+        fn (int $port): int => $port,
+    ))->toThrow(ScanProcessException::class, 'private, reserved, or invalid');
+});
+
+it('starts and stops the Lighthouse network proxy around the audit', function (): void {
+    $port = null;
+    $result = (new LighthouseNetworkProxy)->withProxy(
+        'http://93.184.216.34',
+        10,
+        function (int $proxyPort) use (&$port): string {
+            $port = $proxyPort;
+            $socket = stream_socket_client("tcp://127.0.0.1:{$proxyPort}", timeout: 1);
+            expect($socket)->not->toBeFalse();
+            fclose($socket);
+
+            return 'completed';
+        },
+    );
+
+    expect($result)->toBe('completed')
+        ->and($port)->toBeInt();
+    $socket = @stream_socket_client("tcp://127.0.0.1:{$port}", timeout: 1);
+    if ($socket !== false) {
+        fclose($socket);
+    }
+    expect($socket)->toBeFalse();
 });
 
 // ─── Return value — scores ────────────────────────────────────────────────────
