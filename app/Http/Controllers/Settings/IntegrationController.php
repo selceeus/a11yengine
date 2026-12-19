@@ -10,6 +10,7 @@ use App\Enums\IntegrationProvider;
 use App\Enums\IntegrationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Integration;
+use App\Rules\NotPrivateUrl;
 use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +61,36 @@ class IntegrationController extends Controller
             'provider' => ['required', 'string'],
             'name' => ['required', 'string', 'max:255'],
             'credentials' => ['required', 'array'],
+            'credentials.base_url' => [
+                'required_if:provider,jira',
+                'nullable',
+                'string',
+                'url',
+                'starts_with:https://',
+                'max:2048',
+                new NotPrivateUrl,
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_string($value)) {
+                        return;
+                    }
+
+                    $parts = parse_url($value);
+                    $host = is_array($parts) ? strtolower($parts['host'] ?? '') : '';
+                    $port = is_array($parts) ? ($parts['port'] ?? 443) : null;
+                    if (! is_array($parts)
+                        || ! str_ends_with($host, '.atlassian.net')
+                        || $port !== 443
+                        || isset($parts['user'])
+                        || isset($parts['pass'])
+                        || isset($parts['query'])
+                        || isset($parts['fragment'])) {
+                        $fail('The Jira base URL must use a valid Atlassian Cloud hostname.');
+                    }
+                },
+            ],
+            'credentials.email' => ['required_if:provider,jira', 'nullable', 'email'],
+            'credentials.api_token' => ['required_if:provider,jira', 'nullable', 'string'],
+            'credentials.project_key' => ['required_if:provider,jira', 'nullable', 'string'],
             'property_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('properties', 'id')->where('agency_id', currentAgency()->id)],
         ]);
 

@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Integration;
 use App\Models\User;
+use App\Services\IpSafetyChecker;
 use Illuminate\Support\Facades\Http;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
@@ -73,6 +74,30 @@ it('does not call the Wrike webhook API when creating a non-Wrike integration', 
     $activity = ActivityLog::where('event', ActivityLogEvent::IntegrationConnected->value)->sole();
     expect($activity->metadata)->toBe(['provider' => 'monday'])
         ->and($activity->metadata)->not->toHaveKey('credentials');
+});
+
+it('rejects Jira base URLs outside the Atlassian Cloud allowlist', function (): void {
+    $this->partialMock(IpSafetyChecker::class, function ($mock): void {
+        $mock->shouldReceive('isSafe')
+            ->with('https://jira.attacker.example')
+            ->andReturnTrue();
+    });
+
+    $this->actingAs($this->actor)
+        ->post(route('integrations.store'), [
+            'provider' => 'jira',
+            'name' => 'Untrusted Jira',
+            'credentials' => [
+                'base_url' => 'https://jira.attacker.example',
+                'email' => 'jira@example.com',
+                'api_token' => 'jira-api-token',
+                'project_key' => 'A11Y',
+            ],
+        ])
+        ->assertSessionHasErrors('credentials.base_url');
+
+    expect(Integration::withoutGlobalScopes()->where('provider', IntegrationProvider::Jira)->exists())->toBeFalse();
+    Http::assertNothingSent();
 });
 
 // ── Wrike webhook cleanup on destroy ──────────────────────────────────────────
