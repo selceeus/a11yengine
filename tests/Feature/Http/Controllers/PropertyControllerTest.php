@@ -46,14 +46,32 @@ it('returns the properties index page', function (): void {
 
 it('passes properties belonging to the agency', function (): void {
     $this->get(route('properties.index'))
-        ->assertInertia(fn ($page) => $page->has('properties', 1));
+        ->assertInertia(fn ($page) => $page->has('properties.data', 1));
+});
+
+it('paginates properties', function (): void {
+    Property::factory()->count(20)->for($this->agency)->for($this->organization)->create();
+
+    $this->get(route('properties.index'))
+        ->assertInertia(fn ($page) => $page
+            ->has('properties.data', 20)
+            ->where('properties.current_page', 1)
+            ->where('properties.last_page', 2)
+            ->where('properties.total', 21)
+        );
+
+    $this->get(route('properties.index', ['page' => 2]))
+        ->assertInertia(fn ($page) => $page
+            ->where('properties.current_page', 2)
+            ->has('properties.data', 1)
+        );
 });
 
 it('does not expose properties from another agency on the index', function (): void {
     Property::factory()->create();
 
     $this->get(route('properties.index'))
-        ->assertInertia(fn ($page) => $page->has('properties', 1));
+        ->assertInertia(fn ($page) => $page->has('properties.data', 1));
 });
 
 it('combines property filters while keeping filter options tenant scoped', function (): void {
@@ -76,7 +94,7 @@ it('combines property filters while keeping filter options tenant scoped', funct
         ['risk' => 'high'],
         ['status' => 'active'],
     ] as $filter) {
-        expect(collect($this->get(route('properties.index', $filter))->inertiaProps('properties'))->pluck('id'))->toContain($this->property->id);
+        expect(collect($this->get(route('properties.index', $filter))->inertiaProps('properties')['data'])->pluck('id'))->toContain($this->property->id);
     }
 
     $this->get(route('properties.index', [
@@ -86,21 +104,21 @@ it('combines property filters while keeping filter options tenant scoped', funct
         'risk' => 'high',
         'status' => 'active',
     ]))->assertInertia(fn ($page) => $page
-        ->has('properties', 1)
-        ->where('properties.0.id', $this->property->id)
+        ->has('properties.data', 1)
+        ->where('properties.data.0.id', $this->property->id)
         ->where('filters.risk', 'high')
         ->has('organizations', 1)
         ->has('statuses', 2)
     );
 
     $this->get(route('properties.index', ['organization' => $foreign->organization_id]))
-        ->assertInertia(fn ($page) => $page->has('properties', 0));
+        ->assertInertia(fn ($page) => $page->has('properties.data', 0));
 
     $this->get(route('properties.index', ['industry' => 'retail', 'risk' => 'low']))
-        ->assertInertia(fn ($page) => $page->has('properties', 0));
+        ->assertInertia(fn ($page) => $page->has('properties.data', 0));
 
     $this->get(route('properties.index', ['risk' => 'low']))
-        ->assertInertia(fn ($page) => $page->has('properties', 1)->where('properties.0.id', $other->id));
+        ->assertInertia(fn ($page) => $page->has('properties.data', 1)->where('properties.data.0.id', $other->id));
 });
 
 it('filters properties without an industry or legal risk level', function (): void {
@@ -109,7 +127,7 @@ it('filters properties without an industry or legal risk level', function (): vo
 
     foreach (['industry' => 'none', 'risk' => 'none'] as $filter => $value) {
         $this->get(route('properties.index', [$filter => $value]))
-            ->assertInertia(fn ($page) => $page->has('properties', 1)->where('properties.0.id', $this->property->id));
+            ->assertInertia(fn ($page) => $page->has('properties.data', 1)->where('properties.data.0.id', $this->property->id));
     }
 });
 
@@ -118,7 +136,7 @@ it('filters legal risk using the industry risk level', function (): void {
     Property::factory()->for($this->agency)->for($this->organization)->create(['industry' => PropertyIndustry::Retail]);
 
     $this->get(route('properties.index', ['risk' => 'medium']))
-        ->assertInertia(fn ($page) => $page->has('properties', 1)->where('properties.0.id', $this->property->id));
+        ->assertInertia(fn ($page) => $page->has('properties.data', 1)->where('properties.data.0.id', $this->property->id));
 });
 
 it('searches properties for a zero character', function (): void {
@@ -129,7 +147,7 @@ it('searches properties for a zero character', function (): void {
     ]);
 
     $this->get(route('properties.index', ['search' => '0']))
-        ->assertInertia(fn ($page) => $page->has('properties', 1)->where('properties.0.id', $this->property->id));
+        ->assertInertia(fn ($page) => $page->has('properties.data', 1)->where('properties.data.0.id', $this->property->id));
 });
 
 it('redirects unauthenticated users from the index', function (): void {

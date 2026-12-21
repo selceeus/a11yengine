@@ -49,12 +49,10 @@ type AuthProfile = {
 
 export default function Edit({
     property,
-    organizations,
     industries,
     authProfiles,
 }: {
     property: Property;
-    organizations: Organization[];
     industries: Industry[];
     authProfiles: AuthProfile[];
 }) {

@@ -89,6 +89,15 @@ type PropertyGroup = {
     scans: Scan[];
 };
 
+type PaginatedScans = {
+    data: Scan[];
+    current_page: number;
+    last_page: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+    total: number;
+};
+
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Scans', href: ScanController.index().url },
 ];
@@ -97,9 +106,10 @@ export default function Index({
     scans,
     properties,
 }: {
-    scans: Scan[];
+    scans: PaginatedScans;
     properties: Property[];
 }) {
+    const scanRows = scans.data;
     const { rememberOpener, restoreFocus } = useDialogFocusReturn();
     const formRef = useRef<HTMLFormElement>(null);
     const journeyRequest = useRef(0);
@@ -148,7 +158,7 @@ export default function Index({
         for (const property of properties) {
             options.set(property.id, property);
         }
-        for (const scan of scans) {
+        for (const scan of scanRows) {
             if (scan.property) {
                 options.set(scan.property.id, scan.property);
             }
@@ -157,11 +167,11 @@ export default function Index({
         return Array.from(options.values()).sort((a, b) =>
             a.name.localeCompare(b.name),
         );
-    }, [properties, scans]);
+    }, [properties, scanRows]);
     const filteredScans = useMemo(() => {
         const query = scanSearch.trim().toLocaleLowerCase();
 
-        return scans.filter((scan) => {
+        return scanRows.filter((scan) => {
             const propertyName = scan.property?.name ?? 'Unknown Property';
             const matchesProperty =
                 propertyFilter === 'all' ||
@@ -178,7 +188,7 @@ export default function Index({
                         .includes(query))
             );
         });
-    }, [scans, scanSearch, propertyFilter, statusFilter]);
+    }, [scanRows, scanSearch, propertyFilter, statusFilter]);
     const hasFilters =
         Boolean(scanSearch.trim()) ||
         propertyFilter !== 'all' ||
@@ -262,7 +272,7 @@ export default function Index({
         setScheduleOpen(true);
     }
 
-    const hasActiveScans = scans.some(
+    const hasActiveScans = scanRows.some(
         (s) => s.status === 'pending' || s.status === 'running',
     );
     const scanFormStatus = !data.property_id
@@ -857,7 +867,7 @@ export default function Index({
                                 <SelectItem value="all">
                                     All properties
                                 </SelectItem>
-                                {scans.some((scan) => !scan.property) && (
+                                {scanRows.some((scan) => !scan.property) && (
                                     <SelectItem value="unknown">
                                         Unknown Property
                                     </SelectItem>
@@ -918,7 +928,7 @@ export default function Index({
                 <p role="status" className="text-sm text-muted-foreground">
                     {filterAnnouncement}
                 </p>
-                {scans.length === 0 ? (
+                {scanRows.length === 0 ? (
                     <div className="rounded border px-4 py-10 text-center text-sm text-muted-foreground">
                         No scans yet. Run one above.
                     </div>
@@ -1152,6 +1162,38 @@ export default function Index({
                             </AccordionItem>
                         ))}
                     </Accordion>
+                )}
+                {scans.last_page > 1 && (
+                    <nav
+                        aria-label="Scans pagination"
+                        className="flex items-center justify-between gap-3"
+                    >
+                        {scans.prev_page_url ? (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => router.get(scans.prev_page_url!)}
+                            >
+                                Previous
+                            </Button>
+                        ) : (
+                            <span />
+                        )}
+                        <span className="text-sm text-muted-foreground">
+                            Page {scans.current_page} of {scans.last_page}
+                        </span>
+                        {scans.next_page_url ? (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => router.get(scans.next_page_url!)}
+                            >
+                                Next
+                            </Button>
+                        ) : (
+                            <span />
+                        )}
+                    </nav>
                 )}
             </div>
 

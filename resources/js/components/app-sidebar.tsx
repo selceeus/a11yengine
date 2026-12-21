@@ -1,13 +1,11 @@
 import { Link } from '@inertiajs/react';
 import {
     BarChart2,
-    BookOpen,
     CalendarClock,
     File,
     Building2,
     CircleAlert,
     FileText,
-    Folder,
     Globe,
     Boxes,
     KeyRound,
@@ -20,7 +18,12 @@ import {
     Users,
     Webhook,
 } from 'lucide-react';
-import { NavFooter } from '@/components/nav-footer';
+import ConformanceReportController from '@/actions/App/Http/Controllers/ConformanceReportController';
+import IssueController from '@/actions/App/Http/Controllers/IssueController';
+import OrganizationController from '@/actions/App/Http/Controllers/OrganizationController';
+import PropertyController from '@/actions/App/Http/Controllers/PropertyController';
+import ScanController from '@/actions/App/Http/Controllers/ScanController';
+import TeamController from '@/actions/App/Http/Controllers/TeamController';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -32,20 +35,14 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import type { NavItem } from '@/types';
-import AppLogo from './app-logo';
 import { dashboard } from '@/routes';
-import { index as scheduledScansIndex } from '@/routes/scheduled-scans';
-import { index as integrationsIndex } from '@/routes/integrations';
 import { index as apiKeysIndex } from '@/routes/api-keys';
+import { index as integrationsIndex } from '@/routes/integrations';
 import { index as notificationEmailRoutesIndex } from '@/routes/notification-email-routes';
 import { index as notificationWebhookRoutesIndex } from '@/routes/notification-webhook-routes';
-import IssueController from '@/actions/App/Http/Controllers/IssueController';
-import OrganizationController from '@/actions/App/Http/Controllers/OrganizationController';
-import PropertyController from '@/actions/App/Http/Controllers/PropertyController';
-import ScanController from '@/actions/App/Http/Controllers/ScanController';
-import TeamController from '@/actions/App/Http/Controllers/TeamController';
-import ConformanceReportController from '@/actions/App/Http/Controllers/ConformanceReportController';
+import { index as scheduledScansIndex } from '@/routes/scheduled-scans';
+import type { NavItem } from '@/types';
+import AppLogo from './app-logo';
 
 const overviewNavItems: NavItem[] = [
     {
@@ -162,19 +159,6 @@ const primaryNavItems: NavItem[] = [
     ...auditNavItems,
     ...riskNavItems,
     ...appSettingsNavItems,
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: Folder,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
 ];
 
 export function AppSidebar() {

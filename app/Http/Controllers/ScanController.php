@@ -46,7 +46,8 @@ class ScanController extends Controller
                 fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
             )
             ->latest()
-            ->get();
+            ->paginate(25)
+            ->withQueryString();
 
         $properties = $this->agency->properties()
             ->select(['id', 'name', 'base_url', 'organization_id', 'scan_config'])
@@ -70,7 +71,7 @@ class ScanController extends Controller
             });
 
         return Inertia::render('scans/index', [
-            'scans' => $scans->map(fn (Scan $scan) => array_merge($scan->toArray(), [
+            'scans' => $scans->through(fn (Scan $scan) => array_merge($scan->toArray(), [
                 'canDelete' => Gate::allows('delete', $scan),
             ])),
             'properties' => $properties,

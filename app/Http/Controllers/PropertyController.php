@@ -58,7 +58,8 @@ class PropertyController extends Controller
                 : $q->whereIn('industry', $riskIndustries))
             ->when(request('status'), fn ($q, $status) => $q->where('status', $status))
             ->orderBy('name')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
         $canCreateProperty = request()->user()->can('create', Property::class);
 
@@ -266,14 +267,8 @@ class PropertyController extends Controller
 
         $property->load('organization:id,name');
 
-        $organizations = $this->agency->organizations()
-            ->select(['id', 'name'])
-            ->orderBy('name')
-            ->get();
-
         return Inertia::render('properties/edit', [
             'property' => $property,
-            'organizations' => $organizations,
             'authProfiles' => $property->authProfiles()
                 ->orderBy('id')
                 ->get()

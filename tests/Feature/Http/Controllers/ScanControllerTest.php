@@ -42,7 +42,27 @@ it('passes existing scans to the index page', function (): void {
     Scan::factory()->for($this->agency)->for($this->organization)->for($this->property)->create();
 
     $this->get(route('scans.index'))
-        ->assertInertia(fn ($page) => $page->has('scans', 1));
+        ->assertInertia(fn ($page) => $page->has('scans.data', 1));
+});
+
+it('paginates scans', function (): void {
+    Scan::factory()->count(25)->for($this->agency)->for($this->organization)->for($this->property)->create();
+
+    $this->get(route('scans.index'))
+        ->assertInertia(fn ($page) => $page
+            ->has('scans.data', 25)
+            ->where('scans.current_page', 1)
+            ->where('scans.last_page', 2)
+            ->where('scans.total', 25)
+        );
+
+    Scan::factory()->for($this->agency)->for($this->organization)->for($this->property)->create();
+
+    $this->get(route('scans.index', ['page' => 2]))
+        ->assertInertia(fn ($page) => $page
+            ->where('scans.current_page', 2)
+            ->has('scans.data', 1)
+        );
 });
 
 it('passes the agency properties to the index page for the trigger form', function (): void {
@@ -75,7 +95,7 @@ it('does not expose scans from another agency on the index', function (): void {
     Scan::factory()->create();
 
     $this->get(route('scans.index'))
-        ->assertInertia(fn ($page) => $page->has('scans', 0));
+        ->assertInertia(fn ($page) => $page->has('scans.data', 0));
 });
 
 it('neutralizes spreadsheet formulas in CSV finding fields', function (): void {
@@ -491,7 +511,7 @@ it('passes canDelete true to the index page for a propAdmin', function (): void 
 
     $this->actingAs($actor)
         ->get(route('scans.index'))
-        ->assertInertia(fn ($page) => $page->where('scans.0.canDelete', true));
+        ->assertInertia(fn ($page) => $page->where('scans.data.0.canDelete', true));
 });
 
 it('passes canDelete false to the index page for an editor', function (): void {
@@ -500,5 +520,5 @@ it('passes canDelete false to the index page for an editor', function (): void {
 
     $this->actingAs($editor)
         ->get(route('scans.index'))
-        ->assertInertia(fn ($page) => $page->where('scans.0.canDelete', false));
+        ->assertInertia(fn ($page) => $page->where('scans.data.0.canDelete', false));
 });

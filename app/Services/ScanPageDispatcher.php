@@ -136,12 +136,14 @@ class ScanPageDispatcher
                     return;
                 }
 
-                $pages = ScanPageModel::withoutGlobalScopes()
+                $pagesQuery = ScanPageModel::withoutGlobalScopes()
                     ->where('scan_id', $scanId)
-                    ->where('status', ScanPageStatus::Scanned)
-                    ->get();
+                    ->where('status', ScanPageStatus::Scanned);
 
-                (new ScanDomain)->complete($scan, $pages->count(), $pages->sum('violations_count'));
+                $scannedPages = $pagesQuery->count();
+                $totalViolations = (int) $pagesQuery->sum('violations_count');
+
+                (new ScanDomain)->complete($scan, $scannedPages, $totalViolations);
 
                 app(CalculateScanMetrics::class)->handle($scan->fresh() ?? $scan);
                 app(RecordPropertyRiskSnapshot::class)->handle($scan->property_id);

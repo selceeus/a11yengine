@@ -48,6 +48,15 @@ type Filters = {
     status?: string;
 };
 
+type PaginatedProperties = {
+    data: Property[];
+    current_page: number;
+    last_page: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+    total: number;
+};
+
 function riskVariant(
     risk: 'high' | 'medium' | 'low' | null,
 ): 'destructive' | 'default' | 'secondary' | 'outline' {
@@ -77,7 +86,7 @@ export default function Index({
     canCreateProperty,
     openCreateDialog,
 }: {
-    properties: Property[];
+    properties: PaginatedProperties;
     filters?: Filters;
     organizations: Organization[];
     industries: { value: string; label: string }[];
@@ -344,8 +353,8 @@ export default function Index({
                     )}
                 </div>
                 <p role="status" className="text-sm text-muted-foreground">
-                    {properties.length}{' '}
-                    {properties.length === 1 ? 'property' : 'properties'} found.
+                    {properties.total}{' '}
+                    {properties.total === 1 ? 'property' : 'properties'} found.
                     {filterSummary
                         ? ` Filters: ${filterSummary}.`
                         : ' All properties.'}
@@ -385,7 +394,7 @@ export default function Index({
                             </tr>
                         </thead>
                         <tbody className="divide-y">
-                            {properties.length === 0 ? (
+                            {properties.data.length === 0 ? (
                                 <tr>
                                     <td
                                         colSpan={7}
@@ -415,7 +424,7 @@ export default function Index({
                                     </td>
                                 </tr>
                             ) : (
-                                properties.map((property) => (
+                                properties.data.map((property) => (
                                     <tr
                                         key={property.id}
                                         className="transition-colors hover:bg-muted/30"
@@ -476,6 +485,38 @@ export default function Index({
                         </tbody>
                     </table>
                 </div>
+                {properties.last_page > 1 && (
+                    <nav
+                        aria-label="Properties pagination"
+                        className="flex items-center justify-between gap-3"
+                    >
+                        {properties.prev_page_url ? (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => router.get(properties.prev_page_url!)}
+                            >
+                                Previous
+                            </Button>
+                        ) : (
+                            <span />
+                        )}
+                        <span className="text-sm text-muted-foreground">
+                            Page {properties.current_page} of {properties.last_page}
+                        </span>
+                        {properties.next_page_url ? (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => router.get(properties.next_page_url!)}
+                            >
+                                Next
+                            </Button>
+                        ) : (
+                            <span />
+                        )}
+                    </nav>
+                )}
             </div>
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                 <DialogContent
