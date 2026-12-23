@@ -40,6 +40,32 @@ type PaginatedResponse = {
     last_page: number;
 };
 
+const pendingReadRequests = new Set<Promise<Response>>();
+
+async function saveReadStatus(url: string, method: 'PATCH' | 'POST') {
+    const token = document.cookie
+        .split('; ')
+        .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+        ?.slice('XSRF-TOKEN='.length);
+    const request = fetch(url, {
+        method,
+        headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-XSRF-TOKEN': token ? decodeURIComponent(token) : '',
+        },
+    });
+    pendingReadRequests.add(request);
+    try {
+        const response = await request;
+        if (!response.ok) {
+            throw new Error(`Notification update failed: ${response.status}`);
+        }
+    } finally {
+        pendingReadRequests.delete(request);
+    }
+}
+
 function notificationTitle(n: Notification): string {
     if (n.type.includes('ActivityCompleted')) {
         return n.data.title ?? 'Activity completed';
@@ -98,16 +124,21 @@ export function NotificationBell() {
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
     const [open, setOpen] = useState(false);
+    const [error, setError] = useState('');
     const [announcement, setAnnouncement] = useState<{
         key: string;
         text: string;
     } | null>(null);
     const seenIds = useRef<Set<string> | null>(null);
+    const fetchVersion = useRef(0);
     const agencyId = usePage().props.auth?.agencyId;
 
     const fetchNotifications = useCallback(async () => {
+        const version = ++fetchVersion.current;
         try {
+            await Promise.allSettled([...pendingReadRequests]);
             const res = await fetch('/api/notifications', {
+                cache: 'no-store',
                 headers: {
                     Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
@@ -117,6 +148,9 @@ export function NotificationBell() {
                 throw new Error(`Notification request failed: ${res.status}`);
             }
             const data: PaginatedResponse = await res.json();
+            if (version !== fetchVersion.current) {
+                return;
+            }
             if (seenIds.current !== null) {
                 const newCompletions = data.data.filter(
                     (n) =>
@@ -145,6 +179,9 @@ export function NotificationBell() {
             setUnreadCount(data.data.filter((n) => !n.read_at).length);
         } catch (error) {
             console.error('Unable to load notifications.', error);
+            if (version === fetchVersion.current) {
+                setError('Unable to load notifications. Please try again.');
+            }
         }
     }, []);
 
@@ -162,48 +199,34 @@ export function NotificationBell() {
     });
 
     const markAsRead = async (id: string) => {
-        await fetch(`/api/notifications/${id}/read`, {
-            method: 'PATCH',
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN':
-                    document.querySelector<HTMLMetaElement>(
-                        'meta[name="csrf-token"]',
-                    )?.content ?? '',
-            },
-        });
-        setNotifications((prev) =>
-            prev.map((n) =>
-                n.id === id ? { ...n, read_at: new Date().toISOString() } : n,
-            ),
-        );
-        setUnreadCount((c) => Math.max(0, c - 1));
+        ++fetchVersion.current;
+        setError('');
+        try {
+            await saveReadStatus(`/api/notifications/${id}/read`, 'PATCH');
+            await fetchNotifications();
+        } catch (error) {
+            console.error('Unable to mark notification as read.', error);
+            setError('Unable to mark notification as read. Please try again.');
+        }
     };
 
     const markAllAsRead = async () => {
-        await fetch('/api/notifications/read-all', {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN':
-                    document.querySelector<HTMLMetaElement>(
-                        'meta[name="csrf-token"]',
-                    )?.content ?? '',
-            },
-        });
-        setNotifications((prev) =>
-            prev.map((n) => ({
-                ...n,
-                read_at: n.read_at ?? new Date().toISOString(),
-            })),
-        );
-        setUnreadCount(0);
+        ++fetchVersion.current;
+        setError('');
+        try {
+            await saveReadStatus('/api/notifications/read-all', 'POST');
+            await fetchNotifications();
+        } catch (error) {
+            console.error('Unable to mark notifications as read.', error);
+            setError('Unable to mark notifications as read. Please try again.');
+        }
     };
 
     return (
         <>
+            <span role="alert" className="text-sm text-destructive">
+                {error}
+            </span>
             <span className="sr-only" role="status">
                 {announcement && (
                     <span key={announcement.key}>{announcement.text}</span>
