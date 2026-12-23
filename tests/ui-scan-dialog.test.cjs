@@ -20,10 +20,12 @@ test('closing a scan overview restores focus and a late response does not reopen
                     }), {status: 200}));
                 });
                 const property = {id: 1, name: 'Example', base_url: 'https://example.test'};
-                createRoot(document.getElementById('root')).render(<Scans properties={[property]} scans={[{
+                createRoot(document.getElementById('root')).render(<Scans properties={[property]}
+                    filters={{search: '', property: 'all', status: 'all'}}
+                    scans={{data: [{
                     id: 1, status: 'completed', pages_scanned: 1, pages_discovered: 1, total_violations: 0,
                     created_at: '2025-01-02T00:00:00Z', target_url: null, scan_journey_id: null, property, canDelete: false
-                }]} />);
+                }], total: 1, current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null}} />);
             `,
             resolveDir: root,
             loader: 'tsx',

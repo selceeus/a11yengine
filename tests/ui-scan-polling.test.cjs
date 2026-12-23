@@ -52,10 +52,27 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                     return <ScanShow {...props} />;
                 }
                 const scans = ['pending', 'running', 'completed', 'failed'].map((status, index) => ({...initial.scan, id: index + 10, status, canDelete: false}));
+                const remoteProperty = {id: 20, name: 'Remote Archive', base_url: 'https://remote.test'};
+                const remoteScan = {...initial.scan, id: 99, status: 'completed', property: remoteProperty, canDelete: false};
                 function IndexPage() {
                     const [currentScans, setCurrentScans] = useState(scans);
+                    const [filters, setFilters] = useState({search: '', property: 'all', status: 'all'});
+                    const [total, setTotal] = useState(null);
+                    window.updateIndexTotal = setTotal;
                     window.updateIndexScans = (limit) => setCurrentScans(scans.slice(0, limit));
-                    return <ScanIndex properties={[property]} scans={currentScans} />;
+                    window.applyIndexFilters = (query) => {
+                        const next = {search: '', property: 'all', status: 'all', ...query};
+                        setFilters(next);
+                        setCurrentScans([...scans, remoteScan].filter((scan) =>
+                            (next.status === 'all' || scan.status === next.status)
+                            && (next.property === 'all' || String(scan.property.id) === next.property)
+                            && (!next.search || scan.property.name.toLowerCase().includes(next.search.toLowerCase()))
+                        ));
+                    };
+                    return <ScanIndex properties={[property, remoteProperty]} filters={filters} scans={{
+                        data: currentScans, total: total ?? currentScans.length, current_page: 1, last_page: 1,
+                        prev_page_url: null, next_page_url: null
+                    }} />;
                 }
                 function App({name, status}) {
                     window.currentPage = name;
@@ -114,6 +131,15 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                             export const Head = () => null;
                             export const Link = ({children, href, ...props}) => <a href={href} {...props}>{children}</a>;
                             export const router = {
+                                get: (url, query, options) => {
+                                    window.calls.push({url, data: query, preserveState: options?.preserveState, preserveScroll: options?.preserveScroll});
+                                    options?.onStart?.();
+                                    if (window.failIndexFilters) {
+                                        options?.onError?.({search: 'Unable to filter scans. Please try again.'});
+                                        return;
+                                    }
+                                    window.applyIndexFilters(query);
+                                },
                                 post: (url, data) => window.calls.push({url, data}),
                                 delete: (url) => window.calls.push({url}),
                                 visit: (url) => window.calls.push({url}),
@@ -345,6 +371,37 @@ test('scan polling, submission, focus and access review actions', async (t) => {
             await page.getByRole('status').filter({ hasText: 'All filters cleared.' }).waitFor();
             assert.equal(await page.getByRole('row').filter({ hasText: 'running' }).count(), 1);
             assert.ok((await page.evaluate(() => window.pollEvents)).includes('index:start'));
+        });
+
+        await t.test('requests older scans outside the loaded page and announces the server total', async () => {
+            await page.evaluate(() => window.mount('review'));
+            await page.getByRole('heading', { name: /Access review/i }).waitFor();
+            await page.evaluate(() => window.mount('index'));
+            await page.getByRole('heading', { name: 'Scans', exact: true }).waitFor();
+            assert.equal(await page.getByRole('button', { name: /Remote Archive/ }).count(), 0);
+
+            const search = page.getByRole('searchbox', { name: 'Search properties' });
+            await search.fill('Remote');
+            await page.getByRole('button', { name: /Remote Archive/ }).waitFor();
+            const request = (await page.evaluate(() => window.calls)).at(-1);
+            assert.deepEqual(request.data, {search: 'Remote'});
+            assert.equal(request.preserveState, true);
+            assert.equal(request.preserveScroll, true);
+            assert.equal(await search.evaluate((element) => element === document.activeElement), true);
+
+            await page.evaluate(() => window.updateIndexTotal(40));
+            await page.getByRole('status').filter({ hasText: '40 scans found.' }).waitFor();
+            assert.equal(await page.getByRole('row').filter({ hasText: 'completed' }).count(), 1);
+
+            await page.evaluate(() => {window.failIndexFilters = true;});
+            await search.fill('Remote Archive');
+            await page.getByRole('alert').filter({hasText: 'Unable to filter scans.'}).waitFor();
+            assert.equal(await page.getByRole('row').filter({ hasText: 'completed' }).count(), 1);
+            await page.evaluate(() => {window.failIndexFilters = false;});
+            await search.fill('Remote');
+            await page.waitForFunction(() => document.querySelector('p[role="alert"]').textContent === '');
+            await page.evaluate(() => window.mount('review'));
+            await page.getByRole('heading', { name: /Access review/i }).waitFor();
         });
 
         await t.test(

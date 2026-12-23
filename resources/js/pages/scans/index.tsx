@@ -98,6 +98,12 @@ type PaginatedScans = {
     total: number;
 };
 
+type ScanFilters = {
+    search: string;
+    property: string;
+    status: string;
+};
+
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Scans', href: ScanController.index().url },
 ];
@@ -105,9 +111,11 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function Index({
     scans,
     properties,
+    filters,
 }: {
     scans: PaginatedScans;
     properties: Property[];
+    filters: ScanFilters;
 }) {
     const scanRows = scans.data;
     const { rememberOpener, restoreFocus } = useDialogFocusReturn();
@@ -134,12 +142,16 @@ export default function Index({
         'idle' | 'loading' | 'error'
     >('idle');
     const [overview, setOverview] = useState<OverviewState>({ open: false });
-    const [scanSearch, setScanSearch] = useState('');
-    const [propertyFilter, setPropertyFilter] = useState('all');
-    const [statusFilter, setStatusFilter] = useState('all');
+    const [activeFilters, setActiveFilters] = useState(filters);
+    const [expandedGroups, setExpandedGroups] = useState<{
+        signature: string;
+        values: string[];
+    } | null>(null);
+    const firstFilterRender = useRef(true);
     const [filterAnnouncement, setFilterAnnouncement] = useState('');
+    const [filterError, setFilterError] = useState('');
     const filterSearchRef = useRef<HTMLInputElement>(null);
-    const previousFilterSignature = useRef(JSON.stringify(['', 'all', 'all']));
+    const previousFilterSignature = useRef(JSON.stringify(filters));
     const pendingClearAnnouncement = useRef(false);
     const selectedJourney = journeys.find(
         (journey) => String(journey.id) === data.scan_journey_id,
@@ -168,76 +180,103 @@ export default function Index({
             a.name.localeCompare(b.name),
         );
     }, [properties, scanRows]);
-    const filteredScans = useMemo(() => {
-        const query = scanSearch.trim().toLocaleLowerCase();
+    useEffect(() => {
+        if (firstFilterRender.current) {
+            firstFilterRender.current = false;
+            return;
+        }
 
-        return scanRows.filter((scan) => {
-            const propertyName = scan.property?.name ?? 'Unknown Property';
-            const matchesProperty =
-                propertyFilter === 'all' ||
-                (propertyFilter === 'unknown'
-                    ? !scan.property
-                    : String(scan.property?.id) === propertyFilter);
-            return (
-                matchesProperty &&
-                (statusFilter === 'all' || scan.status === statusFilter) &&
-                (!query ||
-                    propertyName.toLocaleLowerCase().includes(query) ||
-                    (scan.property?.base_url ?? '')
-                        .toLocaleLowerCase()
-                        .includes(query))
+        let cancel: (() => void) | undefined;
+        const timeout = window.setTimeout(() => {
+            const query = Object.fromEntries(
+                Object.entries(activeFilters).filter(
+                    ([, value]) => value.trim() !== '' && value !== 'all',
+                ),
             );
-        });
-    }, [scanRows, scanSearch, propertyFilter, statusFilter]);
+            router.get(ScanController.index().url, query, {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setFilterError(''),
+                onError: (errors) => {
+                    setFilterError(Object.values(errors).join(' '));
+                },
+                onCancelToken: (token) => {
+                    cancel = () => token.cancel();
+                },
+            });
+        }, 350);
+
+        return () => {
+            window.clearTimeout(timeout);
+            cancel?.();
+        };
+    }, [activeFilters]);
+
+    const {
+        search: scanSearch,
+        property: propertyFilter,
+        status: statusFilter,
+    } = activeFilters;
+    function updateFilter(key: keyof ScanFilters, value: string) {
+        setActiveFilters((current) => ({ ...current, [key]: value }));
+    }
+
     const hasFilters =
         Boolean(scanSearch.trim()) ||
         propertyFilter !== 'all' ||
         statusFilter !== 'all';
-    const filterSignature = JSON.stringify([
-        scanSearch,
-        propertyFilter,
-        statusFilter,
-    ]);
+    const filterSignature = JSON.stringify(filters);
+    const hasAppliedFilters =
+        Boolean(filters.search) ||
+        filters.property !== 'all' ||
+        filters.status !== 'all';
+    const filtersPending =
+        scanSearch.trim() !== filters.search ||
+        propertyFilter !== filters.property ||
+        statusFilter !== filters.status;
 
     useEffect(() => {
+        if (filtersPending) {
+            return;
+        }
         const filtersChanged =
             previousFilterSignature.current !== filterSignature;
         previousFilterSignature.current = filterSignature;
         if (filtersChanged) {
-            pendingClearAnnouncement.current = !hasFilters;
+            pendingClearAnnouncement.current = !hasAppliedFilters;
         }
-        if (!hasFilters && !pendingClearAnnouncement.current) {
+        if (!hasAppliedFilters && !pendingClearAnnouncement.current) {
             return;
         }
         const timeout = window.setTimeout(() => {
             pendingClearAnnouncement.current = false;
             const details = [
-                scanSearch.trim() && `search: ${scanSearch.trim()}`,
-                propertyFilter !== 'all' &&
-                    `property: ${scanProperties.find((property) => String(property.id) === propertyFilter)?.name ?? 'Unknown Property'}`,
-                statusFilter !== 'all' && `status: ${statusFilter}`,
+                filters.search && `search: ${filters.search}`,
+                filters.property !== 'all' &&
+                    `property: ${scanProperties.find((property) => String(property.id) === filters.property)?.name ?? 'Unknown Property'}`,
+                filters.status !== 'all' && `status: ${filters.status}`,
             ]
                 .filter(Boolean)
                 .join(', ');
             setFilterAnnouncement(
-                `${filteredScans.length} ${filteredScans.length === 1 ? 'scan' : 'scans'} found. ${details ? `Filters: ${details}.` : 'All filters cleared.'}`,
+                `${scans.total} ${scans.total === 1 ? 'scan' : 'scans'} found. ${details ? `Filters: ${details}.` : 'All filters cleared.'}`,
             );
         }, 500);
         return () => window.clearTimeout(timeout);
     }, [
-        filteredScans.length,
-        scanSearch,
-        propertyFilter,
-        statusFilter,
+        scans.total,
+        filters,
         scanProperties,
         filterSignature,
-        hasFilters,
+        hasAppliedFilters,
+        filtersPending,
     ]);
 
     const propertyGroups = useMemo<PropertyGroup[]>(() => {
         const map = new Map<number | null, PropertyGroup>();
 
-        for (const scan of filteredScans) {
+        for (const scan of scanRows) {
             const key = scan.property?.id ?? null;
             if (!map.has(key)) {
                 map.set(key, {
@@ -259,9 +298,10 @@ export default function Index({
         });
 
         return groups;
-    }, [filteredScans]);
+    }, [scanRows]);
 
     const firstGroupId = propertyGroups[0]?.propertyId;
+    const accordionSignature = `${filterSignature}:${scans.current_page}`;
 
     const [scanDialogOpen, setScanDialogOpen] = useState(false);
     const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -294,11 +334,11 @@ export default function Index({
         { autoStart: false },
     );
     useEffect(() => {
-        if (hasActiveScans) {
+        if (hasActiveScans && !filtersPending) {
             start();
             return () => stop();
         }
-    }, [hasActiveScans, start, stop]);
+    }, [hasActiveScans, filtersPending, start, stop]);
 
     async function loadJourneys(propertyId: string) {
         const requestId = ++journeyRequest.current;
@@ -842,11 +882,12 @@ export default function Index({
                             id="scan-list-search"
                             ref={filterSearchRef}
                             type="search"
+                            maxLength={255}
                             className="w-56 max-w-full"
                             placeholder="Search properties…"
                             value={scanSearch}
                             onChange={(event) =>
-                                setScanSearch(event.target.value)
+                                updateFilter('search', event.target.value)
                             }
                         />
                     </div>
@@ -854,7 +895,9 @@ export default function Index({
                         <Label htmlFor="scan-list-property">Property</Label>
                         <Select
                             value={propertyFilter}
-                            onValueChange={setPropertyFilter}
+                            onValueChange={(value) =>
+                                updateFilter('property', value)
+                            }
                         >
                             <SelectTrigger
                                 id="scan-list-property"
@@ -867,11 +910,9 @@ export default function Index({
                                 <SelectItem value="all">
                                     All properties
                                 </SelectItem>
-                                {scanRows.some((scan) => !scan.property) && (
-                                    <SelectItem value="unknown">
-                                        Unknown Property
-                                    </SelectItem>
-                                )}
+                                <SelectItem value="unknown">
+                                    Unknown Property
+                                </SelectItem>
                                 {scanProperties.map((property) => (
                                     <SelectItem
                                         key={property.id}
@@ -887,7 +928,9 @@ export default function Index({
                         <Label htmlFor="scan-list-status">Status</Label>
                         <Select
                             value={statusFilter}
-                            onValueChange={setStatusFilter}
+                            onValueChange={(value) =>
+                                updateFilter('status', value)
+                            }
                         >
                             <SelectTrigger
                                 id="scan-list-status"
@@ -915,9 +958,11 @@ export default function Index({
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                                setScanSearch('');
-                                setPropertyFilter('all');
-                                setStatusFilter('all');
+                                setActiveFilters({
+                                    search: '',
+                                    property: 'all',
+                                    status: 'all',
+                                });
                                 filterSearchRef.current?.focus();
                             }}
                         >
@@ -928,26 +973,35 @@ export default function Index({
                 <p role="status" className="text-sm text-muted-foreground">
                     {filterAnnouncement}
                 </p>
+                <p role="alert" className="text-sm text-destructive">
+                    {filterError}
+                </p>
                 {scanRows.length === 0 ? (
                     <div className="rounded border px-4 py-10 text-center text-sm text-muted-foreground">
-                        No scans yet. Run one above.
-                    </div>
-                ) : filteredScans.length === 0 ? (
-                    <div className="rounded border px-4 py-10 text-center text-sm text-muted-foreground">
-                        No scans match your filters.
+                        {hasAppliedFilters
+                            ? 'No scans match your filters.'
+                            : 'No scans yet. Run one above.'}
                     </div>
                 ) : (
                     <Accordion
-                        key={filterSignature}
                         type="multiple"
-                        defaultValue={
-                            hasFilters
-                                ? propertyGroups.map((group) =>
-                                      String(group.propertyId),
-                                  )
-                                : firstGroupId !== undefined
-                                  ? [String(firstGroupId)]
-                                  : []
+                        aria-busy={filtersPending}
+                        value={
+                            expandedGroups?.signature === accordionSignature
+                                ? expandedGroups.values
+                                : hasAppliedFilters
+                                  ? propertyGroups.map((group) =>
+                                        String(group.propertyId),
+                                    )
+                                  : firstGroupId !== undefined
+                                    ? [String(firstGroupId)]
+                                    : []
+                        }
+                        onValueChange={(values) =>
+                            setExpandedGroups({
+                                signature: accordionSignature,
+                                values,
+                            })
                         }
                         className="divide-y rounded border"
                     >

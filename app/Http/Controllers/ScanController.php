@@ -7,8 +7,8 @@ use App\Domain\Scans\QueueScan;
 use App\Domain\Scans\ScanConfig;
 use App\Enums\ScanPageStatus;
 use App\Enums\ScanStatus;
+use App\Http\Requests\ListScansRequest;
 use App\Http\Requests\StoreScanRequest;
-use App\Models\Agency;
 use App\Models\Finding;
 use App\Models\LighthouseResult;
 use App\Models\PdfDocument;
@@ -30,13 +30,18 @@ class ScanController extends Controller
     use Exportable;
 
     public function __construct(
-        private readonly Agency $agency,
         private readonly PdfScannerHealthService $pdfScannerHealth,
     ) {}
 
-    public function index(): Response
+    public function index(ListScansRequest $request): Response
     {
         $this->authorize('viewAny', Scan::class);
+
+        $filters = [
+            'search' => $request->string('search')->trim()->toString(),
+            'property' => $request->string('property', 'all')->toString(),
+            'status' => $request->string('status', 'all')->toString(),
+        ];
 
         $scans = Scan::query()
             ->with('property:id,name,base_url')
@@ -45,11 +50,20 @@ class ScanController extends Controller
                 fn ($q) => $q->whereIn('property_id', $propertyIds),
                 fn ($q) => $propertyIds === null ? $q : $q->whereRaw('1 = 0'),
             )
+            ->when($filters['search'] !== '', fn ($q) => $q->whereHas('property', fn ($propertyQuery) => $propertyQuery
+                ->where(fn ($query) => $query
+                    ->whereRaw('LOWER(name) like ?', ['%'.mb_strtolower($filters['search']).'%'])
+                    ->orWhereRaw('LOWER(base_url) like ?', ['%'.mb_strtolower($filters['search']).'%']))))
+            ->when($filters['property'] !== 'all', fn ($q) => $filters['property'] === 'unknown'
+                ? $q->whereDoesntHave('property')
+                : $q->where('property_id', $filters['property']))
+            ->when($filters['status'] !== 'all', fn ($q) => $q->where('status', $filters['status']))
             ->latest()
+            ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();
 
-        $properties = $this->agency->properties()
+        $properties = Property::query()
             ->select(['id', 'name', 'base_url', 'organization_id', 'scan_config'])
             ->when(
                 $propertyIds,
@@ -71,6 +85,7 @@ class ScanController extends Controller
             });
 
         return Inertia::render('scans/index', [
+            'filters' => $filters,
             'scans' => $scans->through(fn (Scan $scan) => array_merge($scan->toArray(), [
                 'canDelete' => Gate::allows('delete', $scan),
             ])),

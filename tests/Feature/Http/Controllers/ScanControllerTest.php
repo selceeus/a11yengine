@@ -52,7 +52,7 @@ it('paginates scans', function (): void {
         ->assertInertia(fn ($page) => $page
             ->has('scans.data', 25)
             ->where('scans.current_page', 1)
-            ->where('scans.last_page', 2)
+            ->where('scans.last_page', 1)
             ->where('scans.total', 25)
         );
 
@@ -96,6 +96,111 @@ it('does not expose scans from another agency on the index', function (): void {
 
     $this->get(route('scans.index'))
         ->assertInertia(fn ($page) => $page->has('scans.data', 0));
+});
+
+it('lists every agency scan and property for a super user across stable pages', function (): void {
+    $superUser = User::factory()->withRole(UserRoleEnum::SuperUser)
+        ->create(['agency_id' => $this->agency->id]);
+    $scans = Scan::factory()->completed()->count(26)
+        ->for($this->agency)->for($this->organization)->for($this->property)
+        ->create(['created_at' => now()->subDay()]);
+    $otherScan = Scan::factory()->completed()->create(['created_at' => now()]);
+
+    $this->actingAs($superUser);
+
+    $this->get(route('scans.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('properties', 2)
+            ->has('scans.data', 25)
+            ->where('scans.total', 27)
+            ->where('scans.data.0.id', $otherScan->id)
+            ->where('scans.data.0.property.id', $otherScan->property_id)
+            ->where('scans.data.24.id', $scans[2]->id));
+
+    $this->get(route('scans.index', ['page' => 2]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('scans.data', 2)
+            ->where('scans.data.0.id', $scans[1]->id)
+            ->where('scans.data.1.id', $scans[0]->id));
+
+    $this->get(route('scans.show', $otherScan))->assertOk();
+});
+
+it('filters completed scans across all pages and agencies for a super user', function (string $search, bool $filterProperty): void {
+    $superUser = User::factory()->withRole(UserRoleEnum::SuperUser)
+        ->create(['agency_id' => $this->agency->id]);
+    Scan::factory()->completed()->count(25)
+        ->for($this->agency)->for($this->organization)->for($this->property)
+        ->create();
+    $otherProperty = Property::factory()->create([
+        'name' => 'Archived Website',
+        'base_url' => 'https://archive.example.test',
+    ]);
+    $olderScan = Scan::factory()->completed()->create([
+        'agency_id' => $otherProperty->agency_id,
+        'organization_id' => $otherProperty->organization_id,
+        'property_id' => $otherProperty->id,
+        'created_at' => now()->subMonth(),
+    ]);
+    Scan::factory()->failed()->create([
+        'agency_id' => $otherProperty->agency_id,
+        'organization_id' => $otherProperty->organization_id,
+        'property_id' => $otherProperty->id,
+    ]);
+    $filters = ['search' => $search, 'property' => $filterProperty ? (string) $otherProperty->id : 'all', 'status' => 'completed'];
+
+    $this->actingAs($superUser)->get(route('scans.index', $filters))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('filters', $filters)
+            ->where('scans.total', 1)
+            ->has('scans.data', 1)
+            ->where('scans.data.0.id', $olderScan->id)
+            ->has('properties', 2));
+})->with([
+    'property name' => ['ARCHIVED', false],
+    'property URL' => ['ARCHIVE.EXAMPLE.TEST', false],
+    'property selector' => ['', true],
+]);
+
+it('preserves scan filters in pagination links', function (): void {
+    Scan::factory()->completed()->count(26)
+        ->for($this->agency)->for($this->organization)->for($this->property)->create();
+    Scan::factory()->failed()
+        ->for($this->agency)->for($this->organization)->for($this->property)->create();
+
+    $this->get(route('scans.index', ['status' => 'completed']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('scans.total', 26)
+            ->where('scans.next_page_url', fn ($url) => str_contains($url, 'status=completed') && str_contains($url, 'page=2')));
+});
+
+it('rejects invalid scan filters', function (): void {
+    $this->getJson(route('scans.index', ['property' => 'invalid', 'status' => 'invalid']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['property', 'status']);
+});
+
+it('keeps scan filters restricted to authorized properties', function (): void {
+    $viewer = User::factory()->withRole(UserRoleEnum::Viewer, propertyId: $this->property->id)
+        ->create(['agency_id' => $this->agency->id]);
+    $hiddenProperty = Property::factory()
+        ->for($this->agency)->for($this->organization)->create();
+    Scan::factory()->completed()
+        ->for($this->agency)->for($this->organization)->for($hiddenProperty)->create();
+
+    $this->actingAs($viewer)->get(route('scans.index', [
+        'property' => $hiddenProperty->id,
+        'status' => 'completed',
+    ]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('scans.total', 0)
+            ->has('properties', 1)
+            ->where('properties.0.id', $this->property->id));
 });
 
 it('neutralizes spreadsheet formulas in CSV finding fields', function (): void {
