@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { AuditFindingsTrendChart } from '@/components/charts/AuditFindingsTrendChart';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
@@ -35,6 +36,12 @@ export default function AuditsDashboard({
     properties: Property[];
     selectedPropertyId: number | null;
 }) {
+    const trendProperty =
+        selectedPropertyId !== null
+            ? properties.find((property) => property.id === selectedPropertyId)
+            : (audits.data.find((audit) => audit.property !== null)?.property ??
+              properties[0]);
+
     function filterByProperty(propertyId: string) {
         router.get(
             '/audits/dashboard',
@@ -53,7 +60,9 @@ export default function AuditsDashboard({
                         <h1 className="mb-4 text-2xl font-bold">
                             Audit Dashboard
                         </h1>
-                        <p className="text-sm">History of completed audits.</p>
+                        <p className="text-sm">
+                            Completed scan finding counts and audit history.
+                        </p>
                     </div>
                     <Link href="/audits">
                         <Button variant="outline" size="sm">
@@ -85,6 +94,30 @@ export default function AuditsDashboard({
                             </button>
                         ))}
                     </div>
+                )}
+
+                {trendProperty && (
+                    <section
+                        aria-labelledby="audit-finding-trend-heading"
+                        className="min-w-0 rounded border bg-card p-4 sm:p-6"
+                    >
+                        <h2
+                            id="audit-finding-trend-heading"
+                            className="mb-3 text-lg font-semibold"
+                        >
+                            Scan Finding Count History - {trendProperty.name}
+                        </h2>
+                        {selectedPropertyId === null && (
+                            <p className="mb-3 text-sm text-muted-foreground">
+                                Showing scan history for {trendProperty.name}.
+                                Select a property above to change the chart.
+                            </p>
+                        )}
+                        <AuditFindingsTrendChart
+                            key={trendProperty.id}
+                            propertyId={trendProperty.id}
+                        />
+                    </section>
                 )}
 
                 {/* Audit cards */}
