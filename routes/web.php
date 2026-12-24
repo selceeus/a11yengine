@@ -10,6 +10,9 @@ use App\Http\Controllers\Api\AgencyScanActivityController;
 use App\Http\Controllers\Api\AgencyTopRiskPropertiesController;
 use App\Http\Controllers\Api\AssignIssueController;
 use App\Http\Controllers\Api\BulkIssueController;
+use App\Http\Controllers\Api\CommandCenterConversationController;
+use App\Http\Controllers\Api\CommandCenterQueryController;
+use App\Http\Controllers\Api\CommandCenterScanController;
 use App\Http\Controllers\Api\GenerateContentAuditController;
 use App\Http\Controllers\Api\GenerateGovernanceReportController;
 use App\Http\Controllers\Api\GenerateIssueClustersController;
@@ -61,6 +64,20 @@ Route::get('/', function () {
 Route::get('dashboard', DashboardController::class)->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
+    Route::get('api/command-center/conversations', [CommandCenterConversationController::class, 'index'])
+        ->name('command-center.conversations.index');
+    Route::get('api/command-center/conversations/{conversation}', [CommandCenterConversationController::class, 'show'])
+        ->whereNumber('conversation')->name('command-center.conversations.show');
+    Route::post('api/command-center/messages', [CommandCenterConversationController::class, 'store'])
+        ->middleware('throttle:10,1')->name('command-center.conversations.store');
+    Route::get('api/command-center/query', CommandCenterQueryController::class)
+        ->middleware('throttle:30,1')->name('command-center.query');
+    Route::get('api/command-center/scans/{property}/preview', [CommandCenterScanController::class, 'preview'])
+        ->middleware('throttle:30,1')->name('command-center.scans.preview');
+    Route::post('api/command-center/scans', [CommandCenterScanController::class, 'store'])
+        ->middleware('throttle:10,1')->name('command-center.scans.store');
+    Route::get('api/command-center/scans/{scan}', [CommandCenterScanController::class, 'show'])
+        ->whereNumber('scan')->middleware('throttle:60,1')->name('command-center.scans.show');
     Route::get('api/insights/conversations', [InsightChatController::class, 'index'])
         ->name('insights.index');
     Route::get('api/insights/conversations/{conversation}', [InsightChatController::class, 'show'])
