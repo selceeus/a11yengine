@@ -5,8 +5,11 @@ use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
 use App\Models\Agency;
 use App\Models\ApiKey;
+use App\Models\Finding;
 use App\Models\Issue;
 use App\Models\Property;
+use App\Models\Scan;
+use App\Models\ScanPage;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
 
@@ -134,6 +137,124 @@ it('WordPress issues: returns 404 for an unknown property slug', function (): vo
     $this->getJson('/api/wordpress/properties/does-not-exist/issues', [
         'Authorization' => 'Bearer '.$token['plaintext'],
     ])->assertNotFound();
+});
+
+it('WordPress findings: returns locations from the latest completed scan for the issue', function (): void {
+    $agency = Agency::factory()->create();
+    $token = createWordPressApiKey($agency);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $issue = Issue::factory()->create([
+        'agency_id' => $agency->id,
+        'property_id' => $property->id,
+        'status' => IssueStatus::Open,
+        'page_url' => 'https://example.com/about/',
+    ]);
+    $attributes = ['agency_id' => $agency->id, 'property_id' => $property->id, 'issue_id' => $issue->id, 'page_url' => $issue->page_url];
+    $old = Scan::factory()->completed()->create(['agency_id' => $agency->id, 'property_id' => $property->id, 'completed_at' => now()->subDay()]);
+    $latest = Scan::factory()->completed()->create(['agency_id' => $agency->id, 'property_id' => $property->id, 'completed_at' => now()]);
+    $running = Scan::factory()->running()->create(['agency_id' => $agency->id, 'property_id' => $property->id]);
+    Finding::factory()->create($attributes + ['scan_id' => $old->id, 'element_identifier' => '#old']);
+    $first = Finding::factory()->create($attributes + ['scan_id' => $latest->id, 'element_identifier' => '#first', 'element_html' => '<input value="private">']);
+    Finding::factory()->create($attributes + ['scan_id' => $latest->id, 'element_identifier' => '#second']);
+    Finding::factory()->create($attributes + ['scan_id' => $running->id, 'element_identifier' => '#running']);
+
+    $this->getJson("/api/wordpress/properties/{$property->slug}/issues/{$issue->id}/findings", [
+        'Authorization' => 'Bearer '.$token['plaintext'],
+    ])->assertOk()
+        ->assertJsonPath('issue_id', $issue->id)
+        ->assertJsonPath('page_url', $issue->page_url)
+        ->assertJsonPath('scan.id', $latest->id)
+        ->assertJsonPath('scan.is_journey', false)
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.id', $first->id)
+        ->assertJsonPath('data.0.element_identifier', '#first')
+        ->assertJsonPath('truncated', false)
+        ->assertJsonMissingPath('data.0.element_html');
+});
+
+it('WordPress findings: reports unavailable completed findings without claiming a clear page', function (): void {
+    $agency = Agency::factory()->create();
+    $token = createWordPressApiKey($agency);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $issue = Issue::factory()->create(['agency_id' => $agency->id, 'property_id' => $property->id, 'status' => IssueStatus::Open]);
+
+    $this->getJson("/api/wordpress/properties/{$property->slug}/issues/{$issue->id}/findings", [
+        'Authorization' => 'Bearer '.$token['plaintext'],
+    ])->assertOk()
+        ->assertJsonPath('scan', null)
+        ->assertJsonCount(0, 'data')
+        ->assertJsonPath('truncated', false);
+});
+
+it('WordPress findings: marks deleted journeys and reports truncated locations', function (): void {
+    $agency = Agency::factory()->create();
+    $token = createWordPressApiKey($agency);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $issue = Issue::factory()->create(['agency_id' => $agency->id, 'property_id' => $property->id, 'status' => IssueStatus::Open]);
+    $scan = Scan::factory()->completed()->create([
+        'agency_id' => $agency->id,
+        'property_id' => $property->id,
+        'scan_journey_id' => null,
+        'scan_config' => ['journey_fingerprint' => 'previously-deleted-journey'],
+    ]);
+
+    foreach (range(1, 101) as $number) {
+        Finding::factory()->create([
+            'agency_id' => $agency->id,
+            'property_id' => $property->id,
+            'issue_id' => $issue->id,
+            'page_url' => $issue->page_url,
+            'scan_id' => $scan->id,
+            'element_identifier' => '#element-'.$number,
+        ]);
+    }
+
+    $this->getJson("/api/wordpress/properties/{$property->slug}/issues/{$issue->id}/findings", [
+        'Authorization' => 'Bearer '.$token['plaintext'],
+    ])->assertOk()
+        ->assertJsonPath('scan.is_journey', true)
+        ->assertJsonCount(100, 'data')
+        ->assertJsonPath('truncated', true);
+});
+
+it('WordPress findings: preserves journey state when the journey record is missing', function (): void {
+    $agency = Agency::factory()->create();
+    $token = createWordPressApiKey($agency);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $issue = Issue::factory()->create(['agency_id' => $agency->id, 'property_id' => $property->id, 'status' => IssueStatus::Open]);
+    $scan = Scan::factory()->completed()->create(['agency_id' => $agency->id, 'property_id' => $property->id, 'scan_journey_id' => null]);
+    $page = ScanPage::factory()->create(['agency_id' => $agency->id, 'scan_id' => $scan->id, 'url' => $issue->page_url]);
+    Finding::factory()->create([
+        'agency_id' => $agency->id,
+        'property_id' => $property->id,
+        'issue_id' => $issue->id,
+        'scan_id' => $scan->id,
+        'scan_page_id' => $page->id,
+        'page_url' => $issue->page_url,
+    ]);
+    $page->update(['journey_step_key' => '75cb90b6-6b7b-4ce0-95ab-c7fcf07fb953', 'journey_step_label' => 'Open menu']);
+
+    $this->getJson("/api/wordpress/properties/{$property->slug}/issues/{$issue->id}/findings", [
+        'Authorization' => 'Bearer '.$token['plaintext'],
+    ])->assertOk()
+        ->assertJsonPath('scan.is_journey', true)
+        ->assertJsonPath('data.0.journey_step_label', 'Open menu');
+});
+
+it('WordPress findings: enforces the agency, property and active issue boundaries', function (): void {
+    $agency = Agency::factory()->create();
+    $other = Agency::factory()->create();
+    $token = createWordPressApiKey($agency);
+    $property = Property::factory()->create(['agency_id' => $agency->id]);
+    $otherProperty = Property::factory()->create(['agency_id' => $other->id]);
+    $otherIssue = Issue::factory()->create(['agency_id' => $other->id, 'property_id' => $otherProperty->id, 'status' => IssueStatus::Open]);
+    $resolved = Issue::factory()->resolved()->create(['agency_id' => $agency->id, 'property_id' => $property->id]);
+    $headers = ['Authorization' => 'Bearer '.$token['plaintext']];
+
+    $this->getJson("/api/wordpress/properties/{$otherProperty->slug}/issues/{$otherIssue->id}/findings", $headers)->assertNotFound();
+    $this->getJson("/api/wordpress/properties/{$property->slug}/issues/{$otherIssue->id}/findings", $headers)->assertNotFound();
+    $this->getJson("/api/wordpress/properties/{$property->slug}/issues/{$resolved->id}/findings", $headers)->assertNotFound();
+    $this->getJson("/api/wordpress/properties/{$property->slug}/issues/{$resolved->id}/findings")->assertUnauthorized();
 });
 
 // ── GET /api/wordpress/properties/{slug}/risk-summary ────────────────────────

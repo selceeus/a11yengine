@@ -46,7 +46,7 @@ A web accessibility auditing and risk management platform. It automatically craw
 - **SOC2 Access Reviews** — Quarterly access review workflows allowing agency admins to confirm or revoke individual user access; reviewers are notified when a new review cycle opens; completed review history is exportable as CSV
 - **SOC2 Evidence Package** — Single-page evidence hub at **Settings → SOC2 Evidence** that bundles three point-in-time exports: user/role assignments, API key inventory, and access review history
 - **Failed Login Alerting** — Consecutive failed login attempts trigger a `SuspiciousLoginNotification` to the targeted user and agency admins; all failed attempts are recorded in the activity log
-- **WordPress Plugin API** — Dedicated REST endpoints (`GET /api/wordpress/properties`, `/issues`, `/risk-summary`, `POST /api/wordpress/scans`) authenticated via scoped `wordpress` API keys
+- **WordPress Plugin API** — Dedicated REST endpoints for properties, priority issues, issue findings, risk summaries, and scan requests, authenticated via scoped `wordpress` API keys. Finding locations come from the latest completed scan that detected the issue, may be stale, and are limited to 100 per issue.
 - **Versioned REST API** — Agency-scoped `/api/v1` endpoints for properties, scans and diffs, issues, and audit/governance reports; API keys use `scans:read`, `scans:trigger`, `issues:read`, and `reports:read` scopes; see [`docs/api/v1.yaml`](docs/api/v1.yaml)
 - **Multi-Tenant Architecture** — Agencies contain organisations which contain properties; all data is strictly tenant-isolated
 - **Six-Role RBAC** — SuperUser, AgencyAdmin, OrgAdmin, PropAdmin, Editor, and Viewer roles assignable at any scope level
@@ -614,8 +614,11 @@ A dedicated API surface under `/api/wordpress/` provides everything a WordPress 
 | ----------------------------------------------- | ------ | ------------------------------------- |
 | `/api/wordpress/properties`                     | `GET`  | List properties the key has access to |
 | `/api/wordpress/properties/{slug}/issues`       | `GET`  | Recent open issues for a property     |
+| `/api/wordpress/properties/{slug}/issues/{issue}/findings` | `GET` | Last detected locations for an active issue |
 | `/api/wordpress/properties/{slug}/risk-summary` | `GET`  | Current risk score and snapshot data  |
 | `/api/wordpress/properties/{slug}/scans`        | `POST` | Trigger a new accessibility scan      |
+
+The findings response includes the issue's `page_url`, the latest completed detecting `scan` (`id`, `completed_at`, and `is_journey`), and up to 100 locations in `data`. Each location includes an `element_identifier`, a message, detection time, and any journey step identity. `truncated` indicates additional locations. `scan` is `null` when no completed detecting scan exists; neither a stored location nor an empty list proves the current page state.
 
 ### Global Search
 

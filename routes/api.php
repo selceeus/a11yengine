@@ -58,6 +58,10 @@ Route::prefix('wordpress')
         Route::get('properties/{propertySlug}/issues', WordPressIssuesController::class)
             ->name('properties.issues');
 
+        Route::get('properties/{propertySlug}/issues/{issue}/findings', [WordPressIssuesController::class, 'findings'])
+            ->whereNumber('issue')
+            ->name('properties.issues.findings');
+
         Route::get('properties/{propertySlug}/risk-summary', WordPressRiskSummaryController::class)
             ->name('properties.risk-summary');
 
