@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
+import { useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,8 +15,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
-import type { BreadcrumbItem } from '@/types';
 import { index } from '@/routes/api-keys';
+import type { BreadcrumbItem } from '@/types';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'API Keys', href: index().url },
@@ -73,6 +73,10 @@ export default function ApiKeysIndex({
 }: Props) {
     const [open, setOpen] = useState(false);
     const [tokenVisible, setTokenVisible] = useState<string | null>(newToken);
+    const [creationStatus, setCreationStatus] = useState('');
+    const [copyStatus, setCopyStatus] = useState('');
+    const createButtonRef = useRef<HTMLButtonElement>(null);
+    const lastCopyStatus = useRef('');
 
     const expiringKeys = apiKeys.filter(
         (k) => k.is_active && getExpiryStatus(k) === 'expiring-soon',
@@ -99,11 +103,43 @@ export default function ApiKeysIndex({
     function submit(e: React.FormEvent) {
         e.preventDefault();
         post(index().url, {
-            onSuccess: () => {
+            onSuccess: (page) => {
+                const token = page.props.newToken;
+                if (typeof token === 'string' && token !== '') {
+                    setTokenVisible(token);
+                    setCreationStatus(
+                        'API key created. Copy it now; it will not be shown again.',
+                    );
+                } else {
+                    setTokenVisible(null);
+                    setCreationStatus(
+                        'API key was created, but its value could not be displayed. Revoke the key and create a new one.',
+                    );
+                }
+                setCopyStatus('');
+                lastCopyStatus.current = '';
                 reset();
                 setOpen(false);
             },
         });
+    }
+
+    function reportCopyStatus(message: string) {
+        const announcement =
+            message === lastCopyStatus.current ? `${message}\u00a0` : message;
+        lastCopyStatus.current = announcement;
+        setCopyStatus(announcement);
+    }
+
+    async function copyToken(token: string) {
+        try {
+            await navigator.clipboard.writeText(token);
+            reportCopyStatus('API key copied to clipboard.');
+        } catch {
+            reportCopyStatus(
+                'Unable to copy the API key. Select the key text and copy it manually.',
+            );
+        }
     }
 
     function revoke(id: number) {
@@ -126,7 +162,9 @@ export default function ApiKeysIndex({
                     </div>
                     <Dialog open={open} onOpenChange={setOpen}>
                         <DialogTrigger asChild>
-                            <Button size="sm">New API Key</Button>
+                            <Button ref={createButtonRef} size="sm">
+                                New API Key
+                            </Button>
                         </DialogTrigger>
                         <DialogContent className="sm:max-w-lg">
                             <DialogHeader>
@@ -232,6 +270,15 @@ export default function ApiKeysIndex({
                     </Dialog>
                 </div>
 
+                <p
+                    role="status"
+                    className={
+                        tokenVisible ? 'sr-only' : 'text-sm text-destructive'
+                    }
+                >
+                    {creationStatus}
+                </p>
+
                 {tokenVisible && (
                     <div className="bg-success/10 border-success/30 rounded border p-4">
                         <p className="text-success mb-1 text-sm font-semibold">
@@ -245,20 +292,27 @@ export default function ApiKeysIndex({
                             <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => {
-                                    navigator.clipboard.writeText(tokenVisible);
-                                }}
+                                onClick={() => copyToken(tokenVisible)}
                             >
                                 Copy
                             </Button>
                             <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => setTokenVisible(null)}
+                                onClick={() => {
+                                    setTokenVisible(null);
+                                    setCreationStatus('');
+                                    setCopyStatus('');
+                                    lastCopyStatus.current = '';
+                                    createButtonRef.current?.focus();
+                                }}
                             >
                                 Dismiss
                             </Button>
                         </div>
+                        <p role="status" className="mt-2 text-sm">
+                            {copyStatus}
+                        </p>
                     </div>
                 )}
 
