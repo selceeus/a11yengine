@@ -36,6 +36,7 @@ type ApiKey = {
     is_active: boolean;
     last_used_at: string | null;
     expires_at: string | null;
+    revoked_at: string | null;
     created_at: string | null;
     created_by: { id: number; name: string } | null;
 };
@@ -75,6 +76,7 @@ export default function ApiKeysIndex({
     const [tokenVisible, setTokenVisible] = useState<string | null>(newToken);
     const [creationStatus, setCreationStatus] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
+    const [deletionStatus, setDeletionStatus] = useState('');
     const createButtonRef = useRef<HTMLButtonElement>(null);
     const lastCopyStatus = useRef('');
 
@@ -145,6 +147,23 @@ export default function ApiKeysIndex({
     function revoke(id: number) {
         if (!confirm('Revoke this API key? This cannot be undone.')) return;
         router.delete(`/settings/api-keys/${id}`);
+    }
+
+    function deleteKey(key: ApiKey) {
+        if (
+            !confirm(
+                `Permanently delete "${key.name}"? It will be removed from the API key inventory. This cannot be undone.`,
+            )
+        )
+            return;
+
+        setDeletionStatus('');
+        router.delete(`/settings/api-keys/${key.id}/permanent`, {
+            onSuccess: () => {
+                setDeletionStatus(`API key "${key.name}" deleted.`);
+                createButtonRef.current?.focus();
+            },
+        });
     }
 
     return (
@@ -277,6 +296,10 @@ export default function ApiKeysIndex({
                     }
                 >
                     {creationStatus}
+                </p>
+
+                <p role="status" className="text-sm">
+                    {deletionStatus}
                 </p>
 
                 {tokenVisible && (
@@ -451,7 +474,7 @@ export default function ApiKeysIndex({
                                             )}
                                         </td>
                                         <td className="px-4 py-3">
-                                            {key.is_active && (
+                                            {!key.revoked_at && (
                                                 <Button
                                                     size="sm"
                                                     variant="destructive"
@@ -460,6 +483,18 @@ export default function ApiKeysIndex({
                                                     }
                                                 >
                                                     Revoke
+                                                </Button>
+                                            )}
+                                            {key.revoked_at && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="destructive"
+                                                    aria-label={`Delete ${key.name}`}
+                                                    onClick={() =>
+                                                        deleteKey(key)
+                                                    }
+                                                >
+                                                    Delete
                                                 </Button>
                                             )}
                                         </td>

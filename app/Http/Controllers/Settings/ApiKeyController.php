@@ -12,6 +12,7 @@ use App\Services\ActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -96,6 +97,30 @@ class ApiKeyController extends Controller
             subjectLabel: $apiKey->name,
             ipAddress: request()->ip(),
         );
+
+        return redirect()->route('api-keys.index');
+    }
+
+    public function permanentlyDelete(ApiKey $apiKey): RedirectResponse
+    {
+        $this->authorize('update', $apiKey->agency);
+
+        abort_if($apiKey->revoked_at === null, 409, 'Only revoked API keys can be deleted.');
+
+        DB::transaction(function () use ($apiKey): void {
+            ActivityLogger::log(
+                event: ActivityLogEvent::ApiKeyDeleted,
+                subject: $apiKey,
+                subjectLabel: $apiKey->name,
+                metadata: [
+                    'key_prefix' => $apiKey->key_prefix,
+                    'scopes' => $apiKey->scopes,
+                    'revoked_at' => $apiKey->revoked_at->toIso8601String(),
+                ],
+            );
+
+            $apiKey->delete();
+        });
 
         return redirect()->route('api-keys.index');
     }

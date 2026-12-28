@@ -66,6 +66,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('settings/api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])
         ->name('api-keys.destroy');
 
+    Route::delete('settings/api-keys/{apiKey}/permanent', [ApiKeyController::class, 'permanentlyDelete'])
+        ->name('api-keys.permanently-delete');
+
     Route::get('settings/integrations', [IntegrationController::class, 'index'])
         ->name('integrations.index');
 

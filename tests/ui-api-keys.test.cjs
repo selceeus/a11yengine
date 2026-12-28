@@ -14,8 +14,8 @@ test('new API keys remain copyable after Inertia updates and report clipboard fa
                 import { createRoot } from 'react-dom/client';
                 import ApiKeys from './resources/js/pages/settings/api-keys';
                 const root = createRoot(document.getElementById('root'));
-                window.renderApiKeys = (newToken) => root.render(<ApiKeys
-                    apiKeys={[]}
+                window.renderApiKeys = (newToken, apiKeys = []) => root.render(<ApiKeys
+                    apiKeys={apiKeys}
                     availableScopes={[{value: 'wordpress', label: 'WordPress', description: 'WordPress access'}]}
                     newToken={newToken}
                 />);
@@ -66,7 +66,13 @@ test('new API keys remain copyable after Inertia updates and report clipboard fa
                                 contents: `
                                 import React, { useState } from 'react';
                                 export const Head = () => null;
-                                export const router = {};
+                                export const router = {
+                                    delete: (url, options) => {
+                                        window.deletedUrl = url;
+                                        window.renderApiKeys(null, []);
+                                        options?.onSuccess?.();
+                                    },
+                                };
                                 export function useForm(initial) {
                                     const [data, setFormData] = useState(initial);
                                     return {
@@ -189,6 +195,63 @@ test('new API keys remain copyable after Inertia updates and report clipboard fa
 
         await page.goto(`http://127.0.0.1:${server.address().port}/?initial`);
         await page.getByText('test-token-initial', { exact: true }).waitFor();
+
+        await page.evaluate(() =>
+            window.renderApiKeys(null, [
+                {
+                    id: 42,
+                    name: 'Old key',
+                    key_prefix: 'old...',
+                    scopes: [],
+                    is_active: false,
+                    last_used_at: null,
+                    expires_at: null,
+                    revoked_at: '2025-01-01',
+                    created_at: null,
+                    created_by: null,
+                },
+                {
+                    id: 43,
+                    name: 'Expired key',
+                    key_prefix: 'expired...',
+                    scopes: [],
+                    is_active: false,
+                    last_used_at: null,
+                    expires_at: '2020-01-01',
+                    revoked_at: null,
+                    created_at: null,
+                    created_by: null,
+                },
+            ]),
+        );
+        const deleteButton = page.getByRole('button', {
+            name: 'Delete Old key',
+        });
+        await deleteButton.waitFor();
+        assert.equal(
+            await page.getByRole('button', { name: 'Revoke' }).count(),
+            1,
+        );
+        page.once('dialog', (dialog) => dialog.dismiss());
+        await deleteButton.focus();
+        await deleteButton.press('Enter');
+        assert.equal(await page.evaluate(() => window.deletedUrl), undefined);
+        assert.equal(await deleteButton.count(), 1);
+
+        page.once('dialog', (dialog) => dialog.accept());
+        await deleteButton.click();
+        await page.getByText('API key "Old key" deleted.').waitFor();
+        assert.equal(
+            await page.evaluate(() => window.deletedUrl),
+            '/settings/api-keys/42/permanent',
+        );
+        assert.equal(await deleteButton.count(), 0);
+        assert.equal(
+            await page
+                .getByRole('button', { name: 'New API Key' })
+                .evaluate((element) => element === document.activeElement),
+            true,
+        );
     } finally {
         if (browser) await browser.close();
         await new Promise((resolve, reject) =>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\UserRole;
 use App\Models\ActivityLog;
 use App\Models\Agency;
@@ -95,4 +96,77 @@ it('does not double-revoke already-revoked expired keys', function (): void {
 
     // revoked_at should remain unchanged — no new log entry
     expect(ActivityLog::where('event', 'api_key.revoked')->count())->toBe(0);
+});
+
+it('permanently deletes a revoked key and retains a deletion audit entry', function (): void {
+    $apiKey = ApiKey::factory()->create([
+        'agency_id' => $this->agency->id,
+        'created_by' => $this->admin->id,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->delete(route('api-keys.destroy', $apiKey))
+        ->assertRedirect(route('api-keys.index'));
+
+    $this->actingAs($this->admin)
+        ->delete(route('api-keys.permanently-delete', $apiKey))
+        ->assertRedirect(route('api-keys.index'));
+
+    $this->assertDatabaseMissing('api_keys', ['id' => $apiKey->id]);
+    $log = ActivityLog::where('event', ActivityLogEvent::ApiKeyDeleted->value)->firstOrFail();
+    expect($log->subject_id)->toBe($apiKey->id)
+        ->and($log->subject_label)->toBe($apiKey->name)
+        ->and($log->metadata['key_prefix'])->toBe($apiKey->key_prefix)
+        ->and(ActivityLog::where('event', ActivityLogEvent::ApiKeyRevoked->value)->exists())->toBeTrue();
+});
+
+it('does not delete keys that have not been revoked', function (?string $expiry): void {
+    $apiKey = ApiKey::factory()->create([
+        'agency_id' => $this->agency->id,
+        'created_by' => $this->admin->id,
+        'expires_at' => $expiry,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->delete(route('api-keys.permanently-delete', $apiKey))
+        ->assertStatus(409);
+
+    $this->assertDatabaseHas('api_keys', ['id' => $apiKey->id]);
+    expect(ActivityLog::where('event', ActivityLogEvent::ApiKeyDeleted->value)->exists())->toBeFalse();
+})->with([null, '2020-01-01']);
+
+it('does not allow a viewer to delete a revoked key', function (): void {
+    $apiKey = ApiKey::factory()->create([
+        'agency_id' => $this->agency->id,
+        'created_by' => $this->admin->id,
+        'revoked_at' => now(),
+    ]);
+    $viewer = User::factory()
+        ->withRole(UserRole::Viewer, agencyId: $this->agency->id)
+        ->create(['agency_id' => $this->agency->id]);
+    $this->actingAs($viewer)
+        ->delete(route('api-keys.permanently-delete', $apiKey))
+        ->assertForbidden();
+
+    $this->assertDatabaseHas('api_keys', ['id' => $apiKey->id]);
+    expect(ActivityLog::where('event', ActivityLogEvent::ApiKeyDeleted->value)->exists())->toBeFalse();
+});
+
+it('does not allow another agency to delete a revoked key', function (): void {
+    $apiKey = ApiKey::factory()->create([
+        'agency_id' => $this->agency->id,
+        'created_by' => $this->admin->id,
+        'revoked_at' => now(),
+    ]);
+    $otherAgency = Agency::factory()->create();
+    $otherAdmin = User::factory()
+        ->withRole(UserRole::AgencyAdmin, agencyId: $otherAgency->id)
+        ->create(['agency_id' => $otherAgency->id]);
+
+    $this->actingAs($otherAdmin)
+        ->delete(route('api-keys.permanently-delete', $apiKey))
+        ->assertNotFound();
+
+    $this->assertDatabaseHas('api_keys', ['id' => $apiKey->id]);
+    expect(ActivityLog::where('event', ActivityLogEvent::ApiKeyDeleted->value)->exists())->toBeFalse();
 });

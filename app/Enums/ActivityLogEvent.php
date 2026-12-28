@@ -18,6 +18,7 @@ enum ActivityLogEvent: string
     // ── API keys ────────────────────────────────────────────────────────────
     case ApiKeyCreated = 'api_key.created';
     case ApiKeyRevoked = 'api_key.revoked';
+    case ApiKeyDeleted = 'api_key.deleted';
     case ApiKeyUsed = 'api_key.used';
     case ApiKeyExpiringSoon = 'api_key.expiring_soon';
     case ApiKeyAutoRevoked = 'api_key.auto_revoked';
@@ -100,6 +101,7 @@ enum ActivityLogEvent: string
             self::UserRoleChanged => 'Role changed',
             self::ApiKeyCreated => 'Created API key',
             self::ApiKeyRevoked => 'Revoked API key',
+            self::ApiKeyDeleted => 'Deleted API key',
             self::ApiKeyUsed => 'API key used',
             self::ScanStarted => 'Scan started',
             self::ScanCompleted => 'Scan completed',
@@ -163,6 +165,7 @@ enum ActivityLogEvent: string
 
             self::ApiKeyCreated,
             self::ApiKeyRevoked,
+            self::ApiKeyDeleted,
             self::ApiKeyUsed,
             self::ApiKeyExpiringSoon,
             self::ApiKeyAutoRevoked => 'api',
