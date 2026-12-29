@@ -8,6 +8,7 @@ jest.mock('../crawlUtils', () => ({
     discoverSitemapUrls: jest.fn().mockResolvedValue({ urls: [], errors: [] }),
 }));
 jest.mock('../urlSafety', () => ({
+    isAllowedLocalUrl: jest.fn().mockReturnValue(false),
     resolvePublicUrl: jest.fn().mockResolvedValue({
         hostname: 'example.com',
         address: '93.184.216.34',
@@ -20,6 +21,7 @@ jest.mock('../urlSafety', () => ({
 const { chromium } = require('playwright');
 const { runAxe } = require('../axeRunner');
 const { fetchRobotsTxt, discoverSitemapUrls } = require('../crawlUtils');
+const { isAllowedLocalUrl } = require('../urlSafety');
 const config = require('../config');
 const { scan, scanUrlList, parseArgs } = require('../scan');
 
@@ -70,6 +72,7 @@ beforeEach(() => {
     mockContext = mockBrowser.context;
 
     chromium.launch.mockResolvedValue(mockBrowser);
+    isAllowedLocalUrl.mockReturnValue(false);
     runAxe.mockResolvedValue({ url: 'https://example.com/', violations: [] });
     fetchRobotsTxt.mockClear();
     fetchRobotsTxt.mockResolvedValue('');
@@ -146,6 +149,12 @@ describe('parseArgs', () => {
 // ─── Browser lifecycle ────────────────────────────────────────────────────────
 
 describe('scan — browser lifecycle', () => {
+    test.each([false, true])('relaxes browser certificates only for an approved local target: %s', async (local) => {
+        isAllowedLocalUrl.mockReturnValue(local);
+        await scan();
+        expect(mockBrowser.newContext.mock.calls[0][0].ignoreHTTPSErrors).toBe(local ? true : undefined);
+        expect(mockBrowser.newContext.mock.calls[0][0].serviceWorkers).toBe(local ? 'block' : undefined);
+    });
     test('launches Playwright chromium with the config options', async () => {
         await scan();
 

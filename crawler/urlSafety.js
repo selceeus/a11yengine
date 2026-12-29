@@ -46,6 +46,21 @@ async function lookupHost(hostname) {
     return dns.lookup(hostname, { all: true, verbatim: true });
 }
 
+function isAllowedLocalUrl(rawUrl) {
+    if (process.env.A11YENGINE_CRAWLER_ENVIRONMENT !== 'local' || !process.env.A11YENGINE_CRAWLER_LOCAL_ORIGIN) {
+        return false;
+    }
+
+    const url = new URL(rawUrl);
+    const origin = new URL(process.env.A11YENGINE_CRAWLER_LOCAL_ORIGIN);
+    if (!['http:', 'https:'].includes(origin.protocol) || !origin.hostname.endsWith('.local')
+        || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) {
+        throw new Error('The configured local crawler origin must be an HTTP(S) .local origin without a path or credentials.');
+    }
+
+    return url.origin === origin.origin;
+}
+
 async function resolvePublicUrl(rawUrl, lookup = lookupHost) {
     let url;
     try {
@@ -64,7 +79,12 @@ async function resolvePublicUrl(rawUrl, lookup = lookupHost) {
         ? [{ address: hostname, family: literalFamily }]
         : await lookup(hostname);
 
-    if (!addresses.length || addresses.some(({ address, family }) => !isPublicAddress(address, family))) {
+    const localUrl = isAllowedLocalUrl(url);
+    const localLoopback = localUrl && addresses.every(({ address, family }) =>
+        (family === 4 && address === '127.0.0.1') || (family === 6 && address === '::1'));
+
+    if (!addresses.length || (localUrl && !localLoopback)
+        || (!localLoopback && addresses.some(({ address, family }) => !isPublicAddress(address, family)))) {
         throw new Error('URL resolves to a private, reserved, or invalid address.');
     }
 
@@ -96,6 +116,9 @@ function pinnedLookup(resolution) {
 }
 
 async function guardPublicNetwork(context, allowedHostname, lookup = lookupHost) {
+    const localOrigin = process.env.A11YENGINE_CRAWLER_LOCAL_ORIGIN;
+    const localScan = localOrigin && isAllowedLocalUrl(localOrigin)
+        && new URL(localOrigin).hostname.toLowerCase() === allowedHostname.toLowerCase();
     const handleRoute = async (route) => {
         const rawUrl = route.request().url();
         if (/^(?:about:|blob:|data:)/i.test(rawUrl)) {
@@ -104,6 +127,9 @@ async function guardPublicNetwork(context, allowedHostname, lookup = lookupHost)
         }
 
         try {
+            if (localScan && !isAllowedLocalUrl(rawUrl)) {
+                throw new Error('Local development requests must stay on the approved origin.');
+            }
             const hostname = new URL(rawUrl).hostname.replace(/^\[|\]$/g, '');
             if (hostname.toLowerCase() !== allowedHostname.toLowerCase() && !net.isIP(hostname)) {
                 throw new Error('Cross-host requests are not allowed.');
@@ -127,6 +153,7 @@ async function guardPublicNetwork(context, allowedHostname, lookup = lookupHost)
 
 module.exports = {
     guardPublicNetwork,
+    isAllowedLocalUrl,
     isPublicAddress,
     pinnedLookup,
     resolvePublicUrl,

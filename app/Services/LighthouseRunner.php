@@ -33,14 +33,21 @@ class LighthouseRunner
 
         try {
             $result = $this->networkProxy->withProxy($url, $timeout, function (int $port) use ($url, $timeout, $formFactor, $tempDir) {
+                $binary = config('lighthouse.binary');
+                $bundledBinary = str_replace('\\', '/', base_path('node_modules/.bin/lighthouse'));
+                $executable = PHP_OS_FAMILY === 'Windows'
+                    && in_array(str_replace('\\', '/', $binary), [$bundledBinary, $bundledBinary.'.cmd'], true)
+                        ? ['node', base_path('node_modules/lighthouse/cli/index.js')]
+                        : [$binary];
+
                 $command = [
-                    config('lighthouse.binary'),
+                    ...$executable,
                     $url,
                     '--output=json',
                     '--output-path=stdout',
                     '--quiet',
                     '--temp-path='.$tempDir,
-                    '--chrome-flags=--headless --no-sandbox --disable-gpu --disable-quic --disable-background-networking --force-webrtc-ip-handling-policy=disable_non_proxied_udp --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1" --proxy-server=http://127.0.0.1:'.$port.' --proxy-bypass-list=<-loopback>',
+                    '--chrome-flags=--headless --no-sandbox --disable-gpu --disable-quic --disable-background-networking --force-webrtc-ip-handling-policy=disable_non_proxied_udp --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1" --proxy-server=http://127.0.0.1:'.$port.' --proxy-bypass-list=<-loopback>'.($this->relaxesLocalTls($url) ? ' --ignore-certificate-errors' : ''),
                 ];
 
                 if ($chromePath = config('lighthouse.chrome_path')) {
@@ -76,6 +83,23 @@ class LighthouseRunner
         }
 
         return $this->normalize($url, $report);
+    }
+
+    private function relaxesLocalTls(string $url): bool
+    {
+        if (config('crawler.process_env.A11YENGINE_CRAWLER_ENVIRONMENT') !== 'local') {
+            return false;
+        }
+
+        $origin = parse_url(config('crawler.process_env.A11YENGINE_CRAWLER_LOCAL_ORIGIN', ''));
+        $target = parse_url($url);
+
+        return is_array($origin) && is_array($target)
+            && strtolower($origin['scheme'] ?? '') === 'https'
+            && strtolower($target['scheme'] ?? '') === 'https'
+            && str_ends_with(strtolower($origin['host'] ?? ''), '.local')
+            && strtolower($origin['host'] ?? '') === strtolower($target['host'] ?? '')
+            && ($origin['port'] ?? 443) === ($target['port'] ?? 443);
     }
 
     /**

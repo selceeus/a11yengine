@@ -2,7 +2,7 @@
 
 const http = require('http');
 const https = require('https');
-const { pinnedLookup, resolvePublicUrl } = require('./urlSafety');
+const { isAllowedLocalUrl, pinnedLookup, resolvePublicUrl } = require('./urlSafety');
 
 const MAX_SITEMAP_DOCUMENTS = 20;
 const MAX_SITEMAP_BYTES = 50 * 1024 * 1024;
@@ -26,6 +26,7 @@ async function fetchRobotsTxt(baseUrl) {
             const req = lib.get(robotsUrl, {
                 timeout: 5000,
                 lookup: pinnedLookup(resolution),
+                ...(isAllowedLocalUrl(robotsUrl) ? { rejectUnauthorized: false } : {}),
             }, (res) => {
                 if (res.statusCode !== 200) {
                     res.resume();
@@ -171,6 +172,7 @@ async function fetchSitemapResponse(url, { timeoutMs = 8000 } = {}) {
         const request = lib.get(url, {
             timeout: timeoutMs,
             lookup: pinnedLookup(resolution),
+            ...(isAllowedLocalUrl(url) ? { rejectUnauthorized: false } : {}),
         }, resolve);
 
         request.on('timeout', () => request.destroy(new Error('Sitemap request timed out.')));

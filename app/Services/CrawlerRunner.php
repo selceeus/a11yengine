@@ -99,7 +99,7 @@ class CrawlerRunner
                 $input = $journeySteps === null ? $auth : ['auth' => $auth, 'steps' => $journeySteps];
                 $process = Process::input(json_encode($input, JSON_THROW_ON_ERROR))->timeout($timeout);
             }
-            $result = $process->run($cmd);
+            $result = $process->env(config('crawler.process_env'))->run($cmd);
         } catch (Throwable $exception) {
             if (! $private) {
                 throw $exception;

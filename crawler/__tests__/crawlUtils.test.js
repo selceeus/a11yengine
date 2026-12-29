@@ -1,6 +1,54 @@
 'use strict';
 
-const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, isAllowedByRobots, discoverSitemapUrls } = require('../crawlUtils');
+const { promises: dns } = require('node:dns');
+const { EventEmitter } = require('node:events');
+const https = require('node:https');
+const { Readable } = require('node:stream');
+const { normaliseUrl, isSameDomain, extractLinks, extractPdfLinks, isAllowedByRobots, discoverSitemapUrls, fetchRobotsTxt } = require('../crawlUtils');
+
+test.each([
+    ['local', 'https://site.local', false],
+    ['local', 'https://example.com', undefined],
+    ['production', 'https://example.com', undefined],
+])('applies discovery TLS relaxation only to the approved local origin (%s, %s)', async (environment, baseUrl, rejectUnauthorized) => {
+    const originalEnvironment = process.env.A11YENGINE_CRAWLER_ENVIRONMENT;
+    const originalOrigin = process.env.A11YENGINE_CRAWLER_LOCAL_ORIGIN;
+    process.env.A11YENGINE_CRAWLER_ENVIRONMENT = environment;
+    process.env.A11YENGINE_CRAWLER_LOCAL_ORIGIN = 'https://site.local';
+    const lookup = jest.spyOn(dns, 'lookup').mockResolvedValue([
+        { address: baseUrl.includes('site.local') ? '127.0.0.1' : '93.184.216.34', family: 4 },
+    ]);
+    const get = jest.spyOn(https, 'get').mockImplementation((url, _options, callback) => {
+        const response = Readable.from([`<urlset><url><loc>${baseUrl}/page</loc></url></urlset>`]);
+        response.statusCode = url.endsWith('/robots.txt') ? 404 : 200;
+        response.headers = {};
+        callback(response);
+        return new EventEmitter();
+    });
+
+    try {
+        const robots = await fetchRobotsTxt(baseUrl);
+        const sitemap = await discoverSitemapUrls(baseUrl, robots, 1);
+        expect(sitemap.urls).toEqual([`${baseUrl}/page`]);
+        expect(get).toHaveBeenCalledTimes(2);
+        for (const [, options] of get.mock.calls) {
+            expect(options.rejectUnauthorized).toBe(rejectUnauthorized);
+        }
+    } finally {
+        lookup.mockRestore();
+        get.mockRestore();
+        if (originalEnvironment === undefined) {
+            delete process.env.A11YENGINE_CRAWLER_ENVIRONMENT;
+        } else {
+            process.env.A11YENGINE_CRAWLER_ENVIRONMENT = originalEnvironment;
+        }
+        if (originalOrigin === undefined) {
+            delete process.env.A11YENGINE_CRAWLER_LOCAL_ORIGIN;
+        } else {
+            process.env.A11YENGINE_CRAWLER_LOCAL_ORIGIN = originalOrigin;
+        }
+    }
+});
 
 // ─── normaliseUrl ─────────────────────────────────────────────────────────────
 

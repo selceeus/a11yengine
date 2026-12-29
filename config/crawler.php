@@ -31,4 +31,9 @@ return [
 
     'journey_actions_enabled' => (bool) env('JOURNEY_ACTIONS_ENABLED', false),
 
+    'process_env' => [
+        'A11YENGINE_CRAWLER_ENVIRONMENT' => env('APP_ENV', 'production'),
+        'A11YENGINE_CRAWLER_LOCAL_ORIGIN' => env('APP_ENV') === 'local' ? env('CRAWLER_LOCAL_ORIGIN', '') : '',
+    ],
+
 ];

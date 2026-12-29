@@ -251,7 +251,20 @@ Set `AI_DRIVER=openai` (or `anthropic`) and provide the corresponding API key. A
 | `CRAWLER_REQUEST_DELAY_MS` | Delay between page requests (default: `500`)                                   |
 | `CRAWLER_LOG_LEVEL`        | Crawler stderr verbosity: `silent`, `error`, `warn`, `info` (default: `error`) |
 | `CRAWLER_PDF_TIMEOUT`      | Max seconds for a PDF export render (default: `60`)                            |
+| `CRAWLER_LOCAL_ORIGIN`     | Optional exact `.local` scan origin; loopback only and ignored outside `APP_ENV=local` |
 | `JOURNEY_ACTIONS_ENABLED`  | Enable interactive journey execution after configuring a safe queue (default: `false`) |
+
+To scan an isolated Laragon WordPress test site, set `APP_ENV=local` and explicitly approve the site's origin:
+
+```dotenv
+CRAWLER_LOCAL_ORIGIN=https://carbonbasedcreative.local
+```
+
+The configured origin must resolve only to `127.0.0.1` or `::1`. For that isolated development target, certificate validation is intentionally relaxed in the crawler browser, robots/sitemap requests, and Lighthouse, allowing self-signed certificates. Local browser and proxy traffic is confined to the exact approved origin, including redirects and subresources; other hosts, schemes, ports, LAN addresses and metadata endpoints remain blocked. Public-address DNS pinning and production certificate checks remain unchanged. Do not enable these settings in production. After changing configuration, clear any cached Laravel configuration and restart long-running queue workers before retrying the failed scan.
+
+TLS protocol failures still require a valid server certificate. In particular, Chromium rejects certificates with incompatible RSA key usage (`ERR_SSL_KEY_USAGE_INCOMPATIBLE`) even with certificate verification relaxed; the affected local site's certificate must allow digital signatures.
+
+On Windows, the bundled Lighthouse CLI runs directly through Node rather than its npm batch wrapper, preserving quoted Chrome network and certificate flags. Custom `LIGHTHOUSE_BINARY` executables remain supported.
 
 ### Lighthouse
 

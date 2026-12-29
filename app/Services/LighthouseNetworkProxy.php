@@ -16,6 +16,7 @@ class LighthouseNetworkProxy
     public function withProxy(string $url, int $timeout, callable $callback): mixed
     {
         $proxy = new Process(['node', base_path('crawler/lighthouseProxy.js'), $url, (string) $timeout]);
+        $proxy->setEnv(config('crawler.process_env'));
         $proxy->setTimeout(10);
 
         try {

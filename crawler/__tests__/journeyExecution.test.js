@@ -4,6 +4,7 @@ const http = require('http');
 const { Readable } = require('node:stream');
 
 jest.mock('../urlSafety', () => ({
+    isAllowedLocalUrl: jest.requireActual('../urlSafety').isAllowedLocalUrl,
     resolvePublicUrl: jest.fn(async (rawUrl) => ({
         hostname: new URL(rawUrl).hostname,
         address: '127.0.0.1',

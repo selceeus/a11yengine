@@ -96,6 +96,24 @@ describe('Lighthouse network proxy', () => {
         expect(requests).toEqual(['/asset']);
     });
 
+    test('confines a development proxy to the exact origin while TLS checks are relaxed', async () => {
+        await close(proxy);
+        const resolve = jest.fn(async () => ({ hostname: 'safe.example', address: '127.0.0.1', family: 4 }));
+        proxy = createProxy(resolve, `http://safe.example:${originPort}`);
+        await listen(proxy);
+        proxyPort = proxy.address().port;
+
+        await expect(proxyRequest(proxyPort, `http://safe.example:${originPort}/page`))
+            .resolves.toMatchObject({ status: 200 });
+        await expect(proxyRequest(proxyPort, `http://cdn.example:${originPort}/asset`))
+            .resolves.toMatchObject({ status: 403 });
+        await expect(proxyRequest(proxyPort, `http://safe.example:${originPort + 1}/page`))
+            .resolves.toMatchObject({ status: 403 });
+        await expect(proxyConnect(proxyPort, `safe.example:${originPort}`)).resolves.toBe(403);
+        expect(resolve).toHaveBeenCalledTimes(1);
+        expect(requests).toEqual(['/page']);
+    });
+
     test.each([
         'http://127.0.0.1/',
         'http://169.254.169.254/',

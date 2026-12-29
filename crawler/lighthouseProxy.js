@@ -2,15 +2,15 @@
 
 const http = require('node:http');
 const net = require('node:net');
-const { resolvePublicUrl } = require('./urlSafety');
+const { isAllowedLocalUrl, resolvePublicUrl } = require('./urlSafety');
 
-function createProxy(resolve = resolvePublicUrl) {
+function createProxy(resolve = resolvePublicUrl, allowedOrigin = null) {
     const server = http.createServer(async (request, response) => {
         let target;
         let resolution;
         try {
             target = new URL(request.url);
-            if (target.protocol !== 'http:') {
+            if (target.protocol !== 'http:' || (allowedOrigin && target.origin !== allowedOrigin)) {
                 throw new Error('Forbidden destination');
             }
             resolution = await resolve(target.href);
@@ -51,7 +51,11 @@ function createProxy(resolve = resolvePublicUrl) {
 
         let resolution;
         try {
-            resolution = await resolve(`https://${request.url}`);
+            const target = new URL(`https://${request.url}`);
+            if (allowedOrigin && target.origin !== allowedOrigin) {
+                throw new Error('Forbidden destination');
+            }
+            resolution = await resolve(target.href);
         } catch {
             client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
             return;
@@ -82,7 +86,7 @@ async function main() {
         throw new Error('Invalid proxy timeout.');
     }
 
-    const server = createProxy();
+    const server = createProxy(resolvePublicUrl, isAllowedLocalUrl(process.argv[2]) ? new URL(process.argv[2]).origin : null);
     server.on('error', (error) => {
         process.stderr.write(`Lighthouse network proxy failed: ${error.message}\n`);
         process.exit(1);

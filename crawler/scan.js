@@ -7,7 +7,7 @@ const { auditPage } = require('./pageAuditor');
 const { configureAuth, contextOptionsForAuth, originsMatch, redactData, redactSecrets } = require('./authenticator');
 const { executeJourneyAction } = require('./journeyActions');
 const { guardJourneyNavigation } = require('./journeyGuard');
-const { guardPublicNetwork, resolvePublicUrl } = require('./urlSafety');
+const { guardPublicNetwork, isAllowedLocalUrl, resolvePublicUrl } = require('./urlSafety');
 
 let activeAuth = null;
 let activeSensitiveValues = [];
@@ -390,9 +390,11 @@ async function scan() {
     const discoveredPdfs = new Set();
 
     try {
+        const localScan = isAllowedLocalUrl(baseUrl);
         const contextOptions = {
             ...contextOptionsForAuth(activeAuth, baseUrl),
-            ...(journeyStdin ? { serviceWorkers: 'block' } : {}),
+            ...(localScan ? { ignoreHTTPSErrors: true } : {}),
+            ...(journeyStdin || localScan ? { serviceWorkers: 'block' } : {}),
         };
         context = await browser.newContext(contextOptions);
         networkGuard = await guardPublicNetwork(context, baseResolution.hostname);
