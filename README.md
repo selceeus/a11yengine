@@ -150,7 +150,6 @@ cp .env.example .env
 php artisan key:generate
 
 php artisan migrate
-php artisan wayfinder:generate
 npm run build
 ```
 
@@ -934,6 +933,10 @@ npm run lint            # ESLint with auto-fix
 npm run format          # Prettier format
 npm run types           # TypeScript type check
 ```
+
+Vite generates Wayfinder actions, named routes, and form variants during development and production builds. Generation is queued to prevent overlapping updates from corrupting imports. Do not edit the generated TypeScript files; regenerate them through Vite. Restart the development process after updating the Wayfinder Vite plugin so the running server loads the new version.
+
+Run the concurrent-generation regression test with `node --test tests/wayfinder-generation.test.mjs`.
 
 ---
 
