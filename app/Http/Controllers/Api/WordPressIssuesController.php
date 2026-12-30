@@ -3,18 +3,22 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\WordPress\PageUrlKey;
+use App\Enums\ActivityLogEvent;
 use App\Enums\IssueStatus;
 use App\Enums\ScanPageStatus;
 use App\Enums\ScanStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\WordPressIssuesRequest;
+use App\Http\Requests\Api\WordPressIssueStatusRequest;
 use App\Http\Requests\Api\WordPressPageCountsRequest;
 use App\Models\Agency;
+use App\Models\ApiKey;
 use App\Models\Finding;
 use App\Models\Issue;
 use App\Models\Property;
 use App\Models\Scan;
 use App\Models\ScanPage;
+use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
@@ -89,6 +93,43 @@ class WordPressIssuesController extends Controller
                 'journey_step_label' => $finding->scanPage?->journey_step_label,
             ])->values()->all(),
             'truncated' => $findings->count() > 100,
+            'generated_at' => now()->toISOString(),
+        ]);
+    }
+
+    /**
+     * Terminal issues are accepted too, so a change made from WordPress can be undone.
+     */
+    public function updateStatus(WordPressIssueStatusRequest $request, string $propertySlug, string $issue): JsonResponse
+    {
+        $property = $this->property($propertySlug);
+        $issueModel = Issue::withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->where('agency_id', $property->agency_id)
+            ->where('property_id', $property->id)
+            ->findOrFail($issue);
+
+        $previous = $issueModel->status;
+        $status = IssueStatus::from($request->validated('status'));
+
+        if ($status !== $previous) {
+            $issueModel->update([
+                'status' => $status,
+                'resolved_at' => $issueModel->resolvedAtForStatus($status),
+            ]);
+
+            ActivityLogger::logForApiKey(
+                app(ApiKey::class),
+                ActivityLogEvent::IssueStatusChanged,
+                subject: $issueModel,
+                subjectLabel: $issueModel->description ? mb_substr($issueModel->description, 0, 80) : "Issue #{$issueModel->id}",
+                metadata: ['from' => $previous->value, 'to' => $status->value, 'via' => 'wordpress'],
+            );
+        }
+
+        return response()->json([
+            'property' => $this->propertyPayload($property),
+            'issue' => ['id' => $issueModel->id, 'status' => $issueModel->status->value],
             'generated_at' => now()->toISOString(),
         ]);
     }

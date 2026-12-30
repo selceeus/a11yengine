@@ -1,6 +1,9 @@
 <?php
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\IssueSeverity;
+use App\Enums\IssueStatus;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\ContentAudit;
 use App\Models\Finding;
@@ -196,6 +199,44 @@ it('returns content audit suggestions and a not-generated state', function (): v
         ->assertJsonPath('report.items.0.problem', 'Link text "Read more" is ambiguous and does not describe the destination.')
         ->assertJsonPath('report.items.1.severity', 'critical')
         ->assertJsonPath('report.reading_metrics.0.word_count', 690);
+});
+
+it('changes an issue status from WordPress and logs it against the API key', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $issue = wordPressIssue($property, ['status' => IssueStatus::Open, 'resolved_at' => null]);
+    $url = "/api/wordpress/properties/site/issues/{$issue->id}/status";
+
+    $this->postJson($url, ['status' => 'resolved'], $headers)
+        ->assertOk()
+        ->assertJsonPath('property.slug', 'site')
+        ->assertJsonPath('issue.id', $issue->id)
+        ->assertJsonPath('issue.status', 'resolved');
+
+    expect($issue->refresh()->resolved_at)->not->toBeNull();
+    $log = ActivityLog::withoutGlobalScopes()->where('event', ActivityLogEvent::IssueStatusChanged)->sole();
+    expect($log->metadata)->toMatchArray(['from' => 'open', 'to' => 'resolved', 'via' => 'wordpress']);
+
+    $this->postJson($url, ['status' => 'open'], $headers)->assertOk();
+
+    expect($issue->refresh()->status)->toBe(IssueStatus::Open)
+        ->and($issue->resolved_at)->toBeNull();
+});
+
+it('rejects invalid statuses and issues outside the property', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $issue = wordPressIssue($property, ['status' => IssueStatus::Open]);
+    $other = Property::factory()->create(['agency_id' => $property->agency_id, 'slug' => 'other']);
+    $foreign = wordPressIssue($other, ['status' => IssueStatus::Open]);
+
+    $this->postJson("/api/wordpress/properties/site/issues/{$issue->id}/status", ['status' => 'deleted'], $headers)
+        ->assertJsonValidationErrors('status');
+    $this->postJson("/api/wordpress/properties/site/issues/{$foreign->id}/status", ['status' => 'ignored'], $headers)
+        ->assertNotFound();
+    $this->postJson("/api/wordpress/properties/site/issues/{$issue->id}/status", ['status' => 'ignored'])
+        ->assertUnauthorized();
+
+    expect($issue->refresh()->status)->toBe(IssueStatus::Open)
+        ->and($foreign->refresh()->status)->toBe(IssueStatus::Open);
 });
 
 it('scopes remediation endpoints to the API key agency', function (): void {
