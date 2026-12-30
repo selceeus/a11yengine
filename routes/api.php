@@ -81,8 +81,16 @@ Route::prefix('wordpress')
         Route::get('properties/{propertySlug}/content-audit', [WordPressReportsController::class, 'contentAudit'])
             ->name('properties.content-audit');
 
-        Route::post('properties/{propertySlug}/scans', WordPressScansController::class)
+        Route::get('properties/{propertySlug}/scans', [WordPressScansController::class, 'index'])
+            ->name('properties.scans.index');
+
+        Route::post('properties/{propertySlug}/scans', [WordPressScansController::class, 'store'])
             ->name('properties.scans');
+
+        Route::post('properties/{propertySlug}/{report}/generate', [WordPressReportsController::class, 'generate'])
+            ->whereIn('report', ['issue-clusters', 'risk-priorities', 'content-audit'])
+            ->middleware('throttle:10,1,wordpress-generate')
+            ->name('properties.reports.generate');
     });
 
 // Versioned API routes are registered before the catch-all tenant routes below.

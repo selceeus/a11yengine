@@ -2,8 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\WordPress\PageUrlKey;
+use App\Enums\ClusterStatus;
+use App\Enums\ContentAuditStatus;
 use App\Enums\IssueStatus;
+use App\Enums\RiskAdvisoryStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\WordPressReportRequest;
+use App\Jobs\GenerateContentAuditJob;
+use App\Jobs\GenerateIssueClusteringJob;
+use App\Jobs\GenerateRiskAdvisoryJob;
 use App\Models\Agency;
 use App\Models\ContentAudit;
 use App\Models\Issue;
@@ -13,9 +21,10 @@ use App\Models\RiskAdvisory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /**
- * Read-only AI reports for the WordPress plugin. Reports are historical snapshots,
+ * AI reports for the WordPress plugin. Reports are historical snapshots,
  * so linked issues are re-checked against the property and counts are derived now.
  * Prompts, raw responses, error messages and numeric scores are never returned.
  */
@@ -25,21 +34,75 @@ class WordPressReportsController extends Controller
 
     private const MAX_ISSUES_PER_CLUSTER = 25;
 
-    public function clusters(string $propertySlug): JsonResponse
+    /**
+     * An unfinished generation older than this is treated as stalled and may be requested again.
+     */
+    private const ACTIVE_MINUTES = 30;
+
+    public function generate(string $propertySlug, string $report): JsonResponse
     {
         $property = $this->property($propertySlug);
+        [$model, $job, $pending, $processing] = match ($report) {
+            'issue-clusters' => [IssueCluster::class, GenerateIssueClusteringJob::class, ClusterStatus::Pending, ClusterStatus::Processing],
+            'risk-priorities' => [RiskAdvisory::class, GenerateRiskAdvisoryJob::class, RiskAdvisoryStatus::Pending, RiskAdvisoryStatus::Processing],
+            'content-audit' => [ContentAudit::class, GenerateContentAuditJob::class, ContentAuditStatus::Pending, ContentAuditStatus::Processing],
+        };
+
+        [$attempt, $duplicate] = Cache::lock("wordpress-report:{$report}:{$property->id}", 30)->block(5, function () use ($property, $model, $job, $pending, $processing): array {
+            $active = $model::withoutGlobalScopes()
+                ->where('property_id', $property->id)
+                ->whereIn('status', [$pending, $processing])
+                ->where('created_at', '>=', now()->subMinutes(self::ACTIVE_MINUTES))
+                ->latest('id')
+                ->first();
+
+            if ($active !== null) {
+                return [$active, true];
+            }
+
+            $attempt = $model::withoutGlobalScopes()->create([
+                'agency_id' => $property->agency_id,
+                'organization_id' => $property->organization_id,
+                'property_id' => $property->id,
+                'status' => $pending,
+                ...($model === ContentAudit::class ? ['wcag_version' => $property->defaultScanConfig()->toArray()['wcag_version']] : []),
+            ]);
+            $job::dispatch($attempt);
+
+            return [$attempt, false];
+        });
+
+        return response()->json([
+            'id' => $attempt->getKey(),
+            'status' => $attempt->getAttribute('status')->value,
+            'duplicate' => $duplicate,
+            'message' => $duplicate ? 'This analysis is already queued or running.' : 'Analysis queued.',
+        ], $duplicate ? 200 : 202);
+    }
+
+    public function clusters(WordPressReportRequest $request, string $propertySlug): JsonResponse
+    {
+        $property = $this->property($propertySlug);
+        $pageKey = $this->pageKey($request);
         [$attempt, $report] = $this->latest(IssueCluster::class, $property);
 
         $clusters = $this->items($report?->clusters);
         $ids = $clusters->flatMap(fn (array $cluster): array => $this->ids($cluster['issue_ids'] ?? null))->unique()->values();
         $issues = $this->issuesById($property, $ids);
 
+        if ($pageKey !== null) {
+            $onPage = $issues->filter(fn (Issue $issue): bool => $this->isActive($issue) && PageUrlKey::for($issue->page_url) === $pageKey);
+        }
+
         return $this->respond($property, $attempt, $report, $report === null ? null : [
             'issues_analyzed' => (int) $report->open_issues_analyzed,
-            'items' => $clusters->map(function (array $cluster) use ($issues): array {
+            'items' => $clusters->when($pageKey !== null, fn (Collection $items): Collection => $items->filter(
+                fn (array $cluster): bool => $onPage->hasAny($this->ids($cluster['issue_ids'] ?? null))
+            ))->map(function (array $cluster) use ($issues, $pageKey): array {
                 $linkedIds = $this->ids($cluster['issue_ids'] ?? null);
                 $linked = collect($linkedIds)->map(fn (int $id): ?Issue => $issues->get($id))->filter();
                 $active = $linked->filter(fn (Issue $issue): bool => $this->isActive($issue))->values();
+                $listed = $pageKey === null ? $active : $active->filter(fn (Issue $issue): bool => PageUrlKey::for($issue->page_url) === $pageKey)->values();
 
                 return [
                     'name' => $this->text($cluster['cluster_name'] ?? null) ?? 'Unnamed cluster',
@@ -53,16 +116,17 @@ class WordPressReportsController extends Controller
                     'resolved_issue_count' => $linked->count() - $active->count(),
                     'missing_issue_count' => count($linkedIds) - $linked->count(),
                     'active_page_count' => $active->pluck('page_url')->unique()->count(),
-                    'issues' => $active->take(self::MAX_ISSUES_PER_CLUSTER)->map(fn (Issue $issue): array => $this->issueLink($issue))->values()->all(),
-                    'issues_truncated' => $active->count() > self::MAX_ISSUES_PER_CLUSTER,
+                    'issues' => $listed->take(self::MAX_ISSUES_PER_CLUSTER)->map(fn (Issue $issue): array => $this->issueLink($issue))->values()->all(),
+                    'issues_truncated' => $listed->count() > self::MAX_ISSUES_PER_CLUSTER,
                 ];
             })->values()->all(),
-        ]);
+        ], count($this->items($report?->clusters)) >= self::MAX_ITEMS);
     }
 
-    public function priorities(string $propertySlug): JsonResponse
+    public function priorities(WordPressReportRequest $request, string $propertySlug): JsonResponse
     {
         $property = $this->property($propertySlug);
+        $pageKey = $this->pageKey($request);
         [$attempt, $report] = $this->latest(RiskAdvisory::class, $property);
 
         $priorities = $this->items($report?->priorities)->sortBy(fn (array $item): int => (int) ($item['rank'] ?? PHP_INT_MAX))->values();
@@ -80,15 +144,27 @@ class WordPressReportsController extends Controller
             ->groupBy('rule_key')
             ->map(fn (Collection $rows): Collection => $rows->pluck('page_url')->unique()->values());
 
+        $priorities = $priorities->map(fn (array $item, int $index): array => [...$item, 'rank' => $index + 1]);
+
+        if ($pageKey !== null) {
+            $priorities = $priorities->filter(fn (array $item): bool => $rulePages
+                ->get($this->text($item['rule_key'] ?? null) ?? '', collect())
+                ->contains(fn (string $page): bool => PageUrlKey::for($page) === $pageKey))->values();
+        }
+
         return $this->respond($property, $attempt, $report, $report === null ? null : [
             'issues_analyzed' => (int) $report->issues_analyzed,
-            'items' => $priorities->map(function (array $item, int $index) use ($issues, $rulePages): array {
+            'items' => $priorities->map(function (array $item) use ($issues, $rulePages, $pageKey): array {
                 $issue = is_numeric($item['issue_id'] ?? null) ? $issues->get((int) $item['issue_id']) : null;
                 $ruleKey = $this->text($item['rule_key'] ?? null);
                 $pages = $rulePages->get($ruleKey ?? '', collect());
 
+                if ($pageKey !== null && $issue !== null && PageUrlKey::for($issue->page_url) !== $pageKey) {
+                    $issue = null;
+                }
+
                 return [
-                    'rank' => $index + 1,
+                    'rank' => $item['rank'],
                     'title' => $this->text($item['title'] ?? null) ?? ($ruleKey ?? 'Untitled recommendation'),
                     'rule_key' => $ruleKey,
                     'severity' => $this->severity($item['severity'] ?? null),
@@ -102,15 +178,16 @@ class WordPressReportsController extends Controller
                     'pages' => $pages->take(10)->all(),
                 ];
             })->values()->all(),
-        ]);
+        ], count($this->items($report?->priorities)) >= self::MAX_ITEMS);
     }
 
-    public function contentAudit(string $propertySlug): JsonResponse
+    public function contentAudit(WordPressReportRequest $request, string $propertySlug): JsonResponse
     {
         $property = $this->property($propertySlug);
+        $pageKey = $this->pageKey($request);
         [$attempt, $report] = $this->latest(ContentAudit::class, $property);
 
-        $items = $this->items($report?->content_issues);
+        $items = $this->onPage($this->items($report?->content_issues), $pageKey);
         $issues = $this->issuesById($property, $items->pluck('issue_id')->filter(fn ($id): bool => is_numeric($id))->map(fn ($id): int => (int) $id)->unique()->values());
 
         return $this->respond($property, $attempt, $report, $report === null ? null : [
@@ -136,13 +213,31 @@ class WordPressReportsController extends Controller
                     'issue' => $issue === null ? null : $this->issueLink($issue),
                 ];
             })->values()->all(),
-            'reading_metrics' => $this->items($report->reading_metrics)->map(fn (array $metric): array => [
+            'reading_metrics' => $this->onPage($this->items($report->reading_metrics), $pageKey)->map(fn (array $metric): array => [
                 'page_url' => $this->text($metric['page_url'] ?? null),
                 'reading_level' => $this->text($metric['reading_level'] ?? null),
                 'reading_time' => $this->text($metric['reading_time'] ?? null),
                 'word_count' => is_numeric($metric['word_count'] ?? null) ? (int) $metric['word_count'] : null,
             ])->filter(fn (array $metric): bool => $metric['page_url'] !== null)->values()->all(),
-        ]);
+        ], count($this->items($report?->content_issues)) >= self::MAX_ITEMS);
+    }
+
+    private function pageKey(WordPressReportRequest $request): ?string
+    {
+        $url = $request->validated('page_url');
+
+        return $url === null ? null : (PageUrlKey::for($url) ?? '');
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $items
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function onPage(Collection $items, ?string $pageKey): Collection
+    {
+        return $pageKey === null ? $items : $items->filter(
+            fn (array $item): bool => is_string($item['page_url'] ?? null) && PageUrlKey::for($item['page_url']) === $pageKey
+        )->values();
     }
 
     private function property(string $slug): Property
@@ -177,7 +272,7 @@ class WordPressReportsController extends Controller
     /**
      * @param  array<string, mixed>|null  $payload
      */
-    private function respond(Property $property, ?Model $attempt, ?Model $report, ?array $payload): JsonResponse
+    private function respond(Property $property, ?Model $attempt, ?Model $report, ?array $payload, bool $truncated): JsonResponse
     {
         return response()->json([
             'property' => ['id' => $property->id, 'name' => $property->name, 'slug' => $property->slug],
@@ -188,7 +283,7 @@ class WordPressReportsController extends Controller
             'report' => $report === null || $payload === null ? null : [
                 'generated_at' => $report->getAttribute('generated_at')?->toISOString(),
                 ...$payload,
-                'truncated' => count($payload['items']) >= self::MAX_ITEMS,
+                'truncated' => $truncated,
             ],
             'generated_at' => now()->toISOString(),
         ]);
