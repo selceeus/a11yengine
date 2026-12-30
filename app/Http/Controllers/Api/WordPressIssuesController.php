@@ -2,19 +2,25 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\WordPress\PageUrlKey;
 use App\Enums\IssueStatus;
 use App\Enums\ScanStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\WordPressIssuesRequest;
+use App\Http\Requests\Api\WordPressPageCountsRequest;
 use App\Models\Agency;
 use App\Models\Finding;
 use App\Models\Issue;
 use App\Models\Property;
 use App\Models\Scan;
 use App\Models\ScanPage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 
 class WordPressIssuesController extends Controller
 {
+    private const ISSUE_COLUMNS = ['id', 'rule_key', 'page_url', 'severity', 'wcag_criteria', 'description', 'status', 'first_detected_at'];
+
     public function findings(string $propertySlug, string $issue): JsonResponse
     {
         $agency = app(Agency::class);
@@ -84,40 +90,160 @@ class WordPressIssuesController extends Controller
         ]);
     }
 
+    /**
+     * Paginated, filterable issue list. The legacy top-50 response stays on __invoke
+     * so that older plugin installs keep working.
+     */
+    public function index(WordPressIssuesRequest $request, string $propertySlug): JsonResponse
+    {
+        $property = $this->property($propertySlug);
+        $filters = $request->validated();
+        $perPage = (int) ($filters['per_page'] ?? 20);
+
+        $query = $this->activeIssues($property);
+
+        if (! empty($filters['severity'])) {
+            $query->where('severity', $filters['severity']);
+        }
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        if (! empty($filters['search'])) {
+            $term = '%'.addcslashes($filters['search'], '%_\\').'%';
+            $query->where(fn (Builder $inner) => $inner
+                ->where('rule_key', 'like', $term)
+                ->orWhere('description', 'like', $term)
+                ->orWhere('page_url', 'like', $term)
+                ->orWhere('wcag_criteria', 'like', $term));
+        }
+
+        if (! empty($filters['page_url'])) {
+            $key = PageUrlKey::for($filters['page_url']);
+            $ids = $this->activeIssues($property)->toBase()->get(['id', 'page_url'])
+                ->filter(fn (object $row): bool => $key !== null && PageUrlKey::for((string) $row->page_url) === $key)
+                ->pluck('id')
+                ->all();
+            $query->whereIn('id', $ids);
+        }
+
+        $paginator = $query
+            ->orderByDesc('risk_weight')
+            ->orderBy('id')
+            ->paginate($perPage, self::ISSUE_COLUMNS, 'page', (int) ($filters['page'] ?? 1));
+
+        return response()->json([
+            'property' => $this->propertyPayload($property),
+            'data' => collect($paginator->items())->map(fn (Issue $issue): array => $this->issuePayload($issue))->all(),
+            'meta' => [
+                'page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ],
+            'generated_at' => now()->toISOString(),
+        ]);
+    }
+
+    /**
+     * Active issue counts for a batch of page URLs, used by the WordPress page list.
+     */
+    public function pageCounts(WordPressPageCountsRequest $request, string $propertySlug): JsonResponse
+    {
+        $property = $this->property($propertySlug);
+
+        $requested = [];
+        foreach ($request->validated('urls') as $url) {
+            $requested[$url] = PageUrlKey::for($url);
+        }
+        $wanted = array_flip(array_filter($requested));
+
+        $counts = [];
+        $rows = $this->activeIssues($property)->toBase()->get(['page_url', 'severity']);
+
+        foreach ($rows as $row) {
+            $key = PageUrlKey::for((string) $row->page_url);
+
+            if ($key === null || ! isset($wanted[$key])) {
+                continue;
+            }
+
+            $counts[$key] ??= ['total' => 0, 'critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0];
+            $counts[$key]['total']++;
+            $counts[$key][$row->severity]++;
+        }
+
+        return response()->json([
+            'property' => $this->propertyPayload($property),
+            'data' => collect($requested)->map(fn (?string $key, string $url): array => [
+                'url' => $url,
+                'counts' => $counts[$key ?? ''] ?? ['total' => 0, 'critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0],
+            ])->values()->all(),
+            'generated_at' => now()->toISOString(),
+        ]);
+    }
+
+    private function property(string $slug): Property
+    {
+        return Property::withoutGlobalScopes()
+            ->where('agency_id', app(Agency::class)->id)
+            ->where('slug', $slug)
+            ->firstOrFail();
+    }
+
+    /**
+     * @return Builder<Issue>
+     */
+    private function activeIssues(Property $property): Builder
+    {
+        return Issue::withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->where('agency_id', $property->agency_id)
+            ->where('property_id', $property->id)
+            ->whereIn('status', IssueStatus::activeStatusValues());
+    }
+
+    /**
+     * @return array{id: int, name: string, slug: string}
+     */
+    private function propertyPayload(Property $property): array
+    {
+        return ['id' => $property->id, 'name' => $property->name, 'slug' => $property->slug];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function issuePayload(Issue $issue): array
+    {
+        return [
+            'id' => $issue->id,
+            'rule_key' => $issue->rule_key,
+            'page_url' => $issue->page_url,
+            'severity' => $issue->severity->value,
+            'wcag_criteria' => $issue->wcag_criteria,
+            'description' => $issue->description,
+            'status' => $issue->status->value,
+            'first_detected_at' => $issue->first_detected_at?->toISOString(),
+        ];
+    }
+
     public function __invoke(string $propertySlug): JsonResponse
     {
-        $agency = app(Agency::class);
+        $property = $this->property($propertySlug);
 
-        $property = Property::withoutGlobalScopes()
-            ->where('agency_id', $agency->id)
-            ->where('slug', $propertySlug)
-            ->firstOrFail();
-
-        $issues = Issue::withoutGlobalScopes()
-            ->where('property_id', $property->id)
-            ->whereIn('status', IssueStatus::activeStatusValues())
+        $issues = $this->activeIssues($property)
             ->orderByDesc('risk_weight')
+            ->orderBy('id')
             ->limit(50)
-            ->get(['id', 'rule_key', 'page_url', 'severity', 'wcag_criteria', 'description', 'status', 'first_detected_at'])
-            ->map(fn (Issue $i) => [
-                'id' => $i->id,
-                'rule_key' => $i->rule_key,
-                'page_url' => $i->page_url,
-                'severity' => $i->severity->value,
-                'wcag_criteria' => $i->wcag_criteria,
-                'description' => $i->description,
-                'status' => $i->status->value,
-                'first_detected_at' => $i->first_detected_at?->toISOString(),
-            ])
+            ->get(self::ISSUE_COLUMNS)
+            ->map(fn (Issue $issue): array => $this->issuePayload($issue))
             ->values()
             ->all();
 
         return response()->json([
-            'property' => [
-                'id' => $property->id,
-                'name' => $property->name,
-                'slug' => $property->slug,
-            ],
+            'property' => $this->propertyPayload($property),
             'data' => $issues,
             'generated_at' => now()->toISOString(),
         ]);

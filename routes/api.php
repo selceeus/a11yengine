@@ -65,6 +65,12 @@ Route::prefix('wordpress')
         Route::get('properties/{propertySlug}/risk-summary', WordPressRiskSummaryController::class)
             ->name('properties.risk-summary');
 
+        Route::get('properties/{propertySlug}/issue-list', [WordPressIssuesController::class, 'index'])
+            ->name('properties.issue-list');
+
+        Route::post('properties/{propertySlug}/page-counts', [WordPressIssuesController::class, 'pageCounts'])
+            ->name('properties.page-counts');
+
         Route::post('properties/{propertySlug}/scans', WordPressScansController::class)
             ->name('properties.scans');
     });
