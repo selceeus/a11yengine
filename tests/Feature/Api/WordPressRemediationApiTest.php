@@ -79,3 +79,77 @@ it('returns batched page counts matching URLs like the plugin', function (): voi
         ->assertJsonPath('data.0.counts.high', 1)
         ->assertJsonPath('data.1.counts.total', 0);
 });
+
+it('returns cluster counts from current issues and ignores foreign IDs', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $open = wordPressIssue($property, ['page_url' => 'https://site.test/a/']);
+    $resolved = Issue::factory()->resolved()->create([
+        'agency_id' => $property->agency_id,
+        'organization_id' => $property->organization_id,
+        'property_id' => $property->id,
+    ]);
+    $foreign = Issue::factory()->create();
+
+    wordPressReport(IssueCluster::class, $property)->completed()->create([
+        'clusters' => [
+            ['cluster_name' => 'Alt text', 'severity' => 'serious', 'priority' => 'high', 'issue_ids' => [$open->id, $resolved->id, $foreign->id]],
+            'not-a-cluster',
+        ],
+    ]);
+    wordPressReport(IssueCluster::class, $property)->failed()->create();
+
+    $response = $this->getJson('/api/wordpress/properties/site/issue-clusters', $headers)
+        ->assertOk()
+        ->assertJsonPath('attempt.status', 'failed')
+        ->assertJsonCount(1, 'report.items')
+        ->assertJsonPath('report.items.0.severity', 'high')
+        ->assertJsonPath('report.items.0.active_issue_count', 1)
+        ->assertJsonPath('report.items.0.resolved_issue_count', 1)
+        ->assertJsonPath('report.items.0.missing_issue_count', 1)
+        ->assertJsonPath('report.items.0.issues.0.id', $open->id);
+
+    expect($response->getContent())->not->toContain('did not return valid JSON');
+});
+
+it('returns risk priorities without numeric scores', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $issue = wordPressIssue($property, ['rule_key' => 'image-alt', 'page_url' => 'https://site.test/a/']);
+
+    wordPressReport(RiskAdvisory::class, $property)->completed()->create([
+        'priorities' => [['rank' => 1, 'issue_id' => $issue->id, 'title' => 'Alt', 'rule_key' => 'image-alt', 'severity' => 'moderate', 'risk_reduction_score' => 99, 'ease_of_remediation' => 'easy', 'quick_win' => true]],
+    ]);
+
+    $response = $this->getJson('/api/wordpress/properties/site/risk-priorities', $headers)
+        ->assertOk()
+        ->assertJsonPath('report.items.0.severity', 'medium')
+        ->assertJsonPath('report.items.0.issue.id', $issue->id)
+        ->assertJsonPath('report.items.0.active_page_count', 1);
+
+    expect($response->getContent())->not->toContain('score');
+});
+
+it('returns content audit suggestions and a not-generated state', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+
+    $this->getJson('/api/wordpress/properties/site/content-audit', $headers)
+        ->assertOk()
+        ->assertJsonPath('attempt', null)
+        ->assertJsonPath('report', null);
+
+    wordPressReport(ContentAudit::class, $property)->completed()->create();
+
+    $this->getJson('/api/wordpress/properties/site/content-audit', $headers)
+        ->assertOk()
+        ->assertJsonPath('report.items.0.problem', 'Link text "Read more" is ambiguous and does not describe the destination.')
+        ->assertJsonPath('report.items.1.severity', 'critical')
+        ->assertJsonPath('report.reading_metrics.0.word_count', 690);
+});
+
+it('scopes remediation endpoints to the API key agency', function (): void {
+    [, $headers] = wordPressRemediationProperty();
+    Property::factory()->create(['slug' => 'foreign']);
+
+    foreach (['issue-list', 'issue-clusters', 'risk-priorities', 'content-audit'] as $resource) {
+        $this->getJson("/api/wordpress/properties/foreign/{$resource}", $headers)->assertNotFound();
+    }
+});

@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\ReportController as V1ReportController;
 use App\Http\Controllers\Api\V1\ScanController as V1ScanController;
 use App\Http\Controllers\Api\WordPressIssuesController;
 use App\Http\Controllers\Api\WordPressPropertiesController;
+use App\Http\Controllers\Api\WordPressReportsController;
 use App\Http\Controllers\Api\WordPressRiskSummaryController;
 use App\Http\Controllers\Api\WordPressScansController;
 use Illuminate\Support\Facades\Route;
@@ -70,6 +71,15 @@ Route::prefix('wordpress')
 
         Route::post('properties/{propertySlug}/page-counts', [WordPressIssuesController::class, 'pageCounts'])
             ->name('properties.page-counts');
+
+        Route::get('properties/{propertySlug}/issue-clusters', [WordPressReportsController::class, 'clusters'])
+            ->name('properties.issue-clusters');
+
+        Route::get('properties/{propertySlug}/risk-priorities', [WordPressReportsController::class, 'priorities'])
+            ->name('properties.risk-priorities');
+
+        Route::get('properties/{propertySlug}/content-audit', [WordPressReportsController::class, 'contentAudit'])
+            ->name('properties.content-audit');
 
         Route::post('properties/{propertySlug}/scans', WordPressScansController::class)
             ->name('properties.scans');
