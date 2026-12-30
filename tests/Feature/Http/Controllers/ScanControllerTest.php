@@ -45,23 +45,62 @@ it('passes existing scans to the index page', function (): void {
         ->assertInertia(fn ($page) => $page->has('scans.data', 1));
 });
 
-it('paginates scans', function (): void {
-    Scan::factory()->count(25)->for($this->agency)->for($this->organization)->for($this->property)->create();
+it('keeps a property scan history together instead of paginating individual scans', function (): void {
+    $scans = Scan::factory()->count(26)->for($this->agency)->for($this->organization)->for($this->property)
+        ->create(['created_at' => now()->subDay()]);
 
     $this->get(route('scans.index'))
         ->assertInertia(fn ($page) => $page
-            ->has('scans.data', 25)
-            ->where('scans.current_page', 1)
-            ->where('scans.last_page', 1)
-            ->where('scans.total', 25)
+            ->has('scans.data', 26)
+            ->where('scans.data.0.id', $scans[25]->id)
+            ->where('scans.data.25.id', $scans[0]->id)
+            ->where('scans.total', 26)
+            ->where('propertyPagination.current_page', 1)
+            ->where('propertyPagination.last_page', 1)
+            ->where('propertyPagination.total', 1)
         );
+});
 
-    Scan::factory()->for($this->agency)->for($this->organization)->for($this->property)->create();
+it('paginates properties alphabetically with stable name ties and complete scan groups', function (): void {
+    $properties = collect();
+    foreach (range(26, 1) as $number) {
+        $property = Property::factory()->for($this->agency)->for($this->organization)->create([
+            'name' => 'Website '.str_pad((string) $number, 2, '0', STR_PAD_LEFT),
+        ]);
+        $properties->prepend($property);
+        Scan::factory()->for($this->agency)->for($this->organization)->for($property)->create();
+    }
+    $firstProperty = $properties->first();
+    Scan::factory()->count(30)->for($this->agency)->for($this->organization)->for($firstProperty)->create();
+    $tiedProperty = Property::factory()->for($this->agency)->for($this->organization)->create([
+        'name' => 'website 25',
+    ]);
+    Scan::factory()->for($this->agency)->for($this->organization)->for($tiedProperty)->create();
+    Property::factory()->for($this->agency)->for($this->organization)->create(['name' => 'No scans']);
+
+    $this->get(route('scans.index'))
+        ->assertInertia(fn ($page) => $page
+            ->has('scans.data', 55)
+            ->where('scans.data.0.property_id', $firstProperty->id)
+            ->where('scans.total', 57)
+            ->where('propertyPagination.total', 27)
+            ->where('propertyPagination.last_page', 2)
+            ->where('scans.data', function ($rows) use ($properties, $firstProperty): bool {
+                $rows = collect($rows);
+
+                return $rows->pluck('property_id')->unique()->sort()->values()->all()
+                    === $properties->take(25)->pluck('id')->sort()->values()->all()
+                    && $rows->where('property_id', $firstProperty->id)->count() === 31;
+            }));
 
     $this->get(route('scans.index', ['page' => 2]))
         ->assertInertia(fn ($page) => $page
-            ->where('scans.current_page', 2)
-            ->has('scans.data', 1)
+            ->where('propertyPagination.current_page', 2)
+            ->has('scans.data', 2)
+            ->where('scans.data.0.property_id', $tiedProperty->id)
+            ->where('scans.data.1.property_id', $properties->last()->id)
+            ->where('scans.data', fn ($rows) => collect($rows)->pluck('property_id')->sort()->values()->all()
+                === collect([$tiedProperty->id, $properties->last()->id])->sort()->values()->all())
         );
 });
 
@@ -98,7 +137,8 @@ it('does not expose scans from another agency on the index', function (): void {
         ->assertInertia(fn ($page) => $page->has('scans.data', 0));
 });
 
-it('lists every agency scan and property for a super user across stable pages', function (): void {
+it('lists every agency scan and property for a super user without splitting property groups', function (): void {
+    $this->property->update(['name' => 'Zulu Website']);
     $superUser = User::factory()->withRole(UserRoleEnum::SuperUser)
         ->create(['agency_id' => $this->agency->id]);
     $scans = Scan::factory()->completed()->count(26)
@@ -107,23 +147,20 @@ it('lists every agency scan and property for a super user across stable pages', 
     $otherScan = Scan::factory()->completed()->create(['created_at' => now()]);
 
     $this->actingAs($superUser);
+    $otherScan->property->update(['name' => 'Alpha Website']);
 
     $this->get(route('scans.index'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('properties', 2)
-            ->has('scans.data', 25)
+            ->has('scans.data', 27)
             ->where('scans.total', 27)
+            ->where('propertyPagination.total', 2)
+            ->where('propertyPagination.last_page', 1)
             ->where('scans.data.0.id', $otherScan->id)
             ->where('scans.data.0.property.id', $otherScan->property_id)
-            ->where('scans.data.24.id', $scans[2]->id));
-
-    $this->get(route('scans.index', ['page' => 2]))
-        ->assertOk()
-        ->assertInertia(fn ($page) => $page
-            ->has('scans.data', 2)
-            ->where('scans.data.0.id', $scans[1]->id)
-            ->where('scans.data.1.id', $scans[0]->id));
+            ->where('scans.data.25.id', $scans[1]->id)
+            ->where('scans.data.26.id', $scans[0]->id));
 
     $this->get(route('scans.show', $otherScan))->assertOk();
 });
@@ -166,8 +203,11 @@ it('filters completed scans across all pages and agencies for a super user', fun
 ]);
 
 it('preserves scan filters in pagination links', function (): void {
-    Scan::factory()->completed()->count(26)
-        ->for($this->agency)->for($this->organization)->for($this->property)->create();
+    foreach (range(1, 26) as $number) {
+        $property = Property::factory()->for($this->agency)->for($this->organization)->create();
+        Scan::factory()->completed()
+            ->for($this->agency)->for($this->organization)->for($property)->create();
+    }
     Scan::factory()->failed()
         ->for($this->agency)->for($this->organization)->for($this->property)->create();
 
@@ -175,7 +215,9 @@ it('preserves scan filters in pagination links', function (): void {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('scans.total', 26)
-            ->where('scans.next_page_url', fn ($url) => str_contains($url, 'status=completed') && str_contains($url, 'page=2')));
+            ->has('scans.data', 25)
+            ->where('propertyPagination.total', 26)
+            ->where('propertyPagination.next_page_url', fn ($url) => str_contains($url, 'status=completed') && str_contains($url, 'page=2')));
 });
 
 it('rejects invalid scan filters', function (): void {

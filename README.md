@@ -368,6 +368,8 @@ Any scan can be scoped to a single URL by setting a `target_url` on the scan rec
 
 The **scans index** (`/scans`) offers a toggle to enable single-page mode and a URL input field. Scans created in this mode display a **Single Page** badge alongside the scan entry.
 
+The scans index paginates 25 property groups per page, ordered alphabetically by property name with property ID as a stable tie-breaker. Each property's matching scan history stays together, newest first. Search, property and status filters apply before pagination; properties without matching scans are excluded. Property pagination totals are separate from the total number of matching scans.
+
 The **scan detail page** (`/scans/{id}`) includes a **Generate Reports** panel that provides one-click dispatch of on-demand AI analysis jobs directly from the scan view:
 
 | Button                 | Job dispatched            |

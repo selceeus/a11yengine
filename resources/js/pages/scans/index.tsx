@@ -89,8 +89,12 @@ type PropertyGroup = {
     scans: Scan[];
 };
 
-type PaginatedScans = {
+type ScanResults = {
     data: Scan[];
+    total: number;
+};
+
+type PropertyPagination = {
     current_page: number;
     last_page: number;
     prev_page_url: string | null;
@@ -110,10 +114,12 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 export default function Index({
     scans,
+    propertyPagination,
     properties,
     filters,
 }: {
-    scans: PaginatedScans;
+    scans: ScanResults;
+    propertyPagination: PropertyPagination;
     properties: Property[];
     filters: ScanFilters;
 }) {
@@ -289,19 +295,11 @@ export default function Index({
             map.get(key)!.scans.push(scan);
         }
 
-        const groups = Array.from(map.values());
-
-        groups.sort((a, b) => {
-            if (a.propertyId === null) return 1;
-            if (b.propertyId === null) return -1;
-            return a.propertyName.localeCompare(b.propertyName);
-        });
-
-        return groups;
+        return Array.from(map.values());
     }, [scanRows]);
 
     const firstGroupId = propertyGroups[0]?.propertyId;
-    const accordionSignature = `${filterSignature}:${scans.current_page}`;
+    const accordionSignature = `${filterSignature}:${propertyPagination.current_page}`;
 
     const [scanDialogOpen, setScanDialogOpen] = useState(false);
     const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -330,7 +328,7 @@ export default function Index({
               : '';
     const { start, stop } = usePoll(
         3000,
-        { only: ['scans'] },
+        { only: ['scans', 'propertyPagination'] },
         { autoStart: false },
     );
     useEffect(() => {
@@ -976,6 +974,13 @@ export default function Index({
                 <p role="alert" className="text-sm text-destructive">
                     {filterError}
                 </p>
+                <p className="text-sm text-muted-foreground">
+                    {propertyPagination.total}{' '}
+                    {propertyPagination.total === 1 ? 'property' : 'properties'}{' '}
+                    with matching scans. Properties are paginated
+                    alphabetically; each property&apos;s matching scans stay
+                    together, newest first.
+                </p>
                 {scanRows.length === 0 ? (
                     <div className="rounded border px-4 py-10 text-center text-sm text-muted-foreground">
                         {hasAppliedFilters
@@ -1217,32 +1222,29 @@ export default function Index({
                         ))}
                     </Accordion>
                 )}
-                {scans.last_page > 1 && (
+                {propertyPagination.last_page > 1 && (
                     <nav
-                        aria-label="Scans pagination"
+                        aria-label="Scan properties pagination"
                         className="flex items-center justify-between gap-3"
                     >
-                        {scans.prev_page_url ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => router.get(scans.prev_page_url!)}
-                            >
-                                Previous
+                        {propertyPagination.prev_page_url ? (
+                            <Button variant="outline" asChild>
+                                <Link href={propertyPagination.prev_page_url}>
+                                    Previous
+                                </Link>
                             </Button>
                         ) : (
                             <span />
                         )}
                         <span className="text-sm text-muted-foreground">
-                            Page {scans.current_page} of {scans.last_page}
+                            Property page {propertyPagination.current_page} of{' '}
+                            {propertyPagination.last_page}
                         </span>
-                        {scans.next_page_url ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => router.get(scans.next_page_url!)}
-                            >
-                                Next
+                        {propertyPagination.next_page_url ? (
+                            <Button variant="outline" asChild>
+                                <Link href={propertyPagination.next_page_url}>
+                                    Next
+                                </Link>
                             </Button>
                         ) : (
                             <span />

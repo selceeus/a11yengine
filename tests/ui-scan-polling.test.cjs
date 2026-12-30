@@ -58,7 +58,9 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                     const [currentScans, setCurrentScans] = useState(scans);
                     const [filters, setFilters] = useState({search: '', property: 'all', status: 'all'});
                     const [total, setTotal] = useState(null);
+                    const [pagination, setPagination] = useState(null);
                     window.updateIndexTotal = setTotal;
+                    window.updateIndexPagination = setPagination;
                     window.updateIndexScans = (limit) => setCurrentScans(scans.slice(0, limit));
                     window.applyIndexFilters = (query) => {
                         const next = {search: '', property: 'all', status: 'all', ...query};
@@ -69,10 +71,12 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                             && (!next.search || scan.property.name.toLowerCase().includes(next.search.toLowerCase()))
                         ));
                     };
-                    return <ScanIndex properties={[property, remoteProperty]} filters={filters} scans={{
-                        data: currentScans, total: total ?? currentScans.length, current_page: 1, last_page: 1,
-                        prev_page_url: null, next_page_url: null
-                    }} />;
+                    return <ScanIndex properties={[property, remoteProperty]} filters={filters}
+                        propertyPagination={pagination ?? {
+                            total: new Set(currentScans.map(scan => scan.property.id)).size,
+                            current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null
+                        }}
+                        scans={{data: currentScans, total: total ?? currentScans.length}} />;
                 }
                 function App({name, status}) {
                     window.currentPage = name;
@@ -203,6 +207,32 @@ test('scan polling, submission, focus and access review actions', async (t) => {
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await page.goto(`http://127.0.0.1:${server.address().port}`);
+
+        await t.test('shows property pagination separately from the number of scans', async () => {
+            await page.evaluate(() => window.mount('index'));
+            await page.getByRole('heading', { name: 'Scans', exact: true }).waitFor();
+            await page.evaluate(() => {
+                window.updateIndexTotal(80);
+                window.updateIndexPagination({
+                    total: 26, current_page: 1, last_page: 2,
+                    prev_page_url: null, next_page_url: '/scans?status=completed&page=2',
+                });
+            });
+            const pagination = page.getByRole('navigation', { name: 'Scan properties pagination' });
+            await pagination.waitFor();
+            assert.match(await pagination.textContent(), /Property page 1 of 2/);
+            assert.equal(await pagination.getByRole('link', { name: 'Previous' }).count(), 0);
+            const next = pagination.getByRole('link', { name: 'Next' });
+            assert.equal(await next.getAttribute('href'), '/scans?status=completed&page=2');
+            await next.focus();
+            assert.equal(await next.evaluate(element => element === document.activeElement), true);
+            assert.match(await page.locator('main').textContent(), /26 properties with matching scans/);
+            await page.evaluate(() => {
+                window.updateIndexTotal(null);
+                window.updateIndexPagination(null);
+            });
+            await pagination.waitFor({ state: 'hidden' });
+        });
 
         await t.test(
             'polls all completed scan data and preserves focused page link',
@@ -529,7 +559,7 @@ test('scan polling, submission, focus and access review actions', async (t) => {
                 assert.deepEqual(
                     (await page.evaluate(() => window.polls.index)).request
                         .only,
-                    ['scans'],
+                    ['scans', 'propertyPagination'],
                 );
                 assert.ok(
                     (await page.evaluate(() => window.pollEvents)).includes(

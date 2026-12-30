@@ -43,8 +43,7 @@ class ScanController extends Controller
             'status' => $request->string('status', 'all')->toString(),
         ];
 
-        $scans = Scan::query()
-            ->with('property:id,name,base_url')
+        $scanQuery = Scan::query()
             ->when(
                 $propertyIds = request()->user()->accessiblePropertyIds(),
                 fn ($q) => $q->whereIn('property_id', $propertyIds),
@@ -57,11 +56,33 @@ class ScanController extends Controller
             ->when($filters['property'] !== 'all', fn ($q) => $filters['property'] === 'unknown'
                 ? $q->whereDoesntHave('property')
                 : $q->where('property_id', $filters['property']))
-            ->when($filters['status'] !== 'all', fn ($q) => $q->where('status', $filters['status']))
-            ->latest()
-            ->orderByDesc('id')
+            ->when($filters['status'] !== 'all', fn ($q) => $q->where('status', $filters['status']));
+
+        $scanCount = (clone $scanQuery)->count();
+        $propertyNameQuery = Property::query()->selectRaw('LOWER(name)')
+            ->whereColumn('properties.id', 'scans.property_id');
+        $propertyGroups = (clone $scanQuery)
+            ->select('property_id')
+            ->selectSub($propertyNameQuery, 'property_name')
+            ->groupBy('property_id')
+            ->orderByRaw('property_id IS NULL')
+            ->orderBy('property_name')
+            ->orderBy('property_id')
             ->paginate(25)
             ->withQueryString();
+
+        $groupIds = $propertyGroups->pluck('property_id');
+        $scans = (clone $scanQuery)
+            ->with('property:id,name,base_url')
+            ->where(fn ($query) => $query
+                ->whereIn('property_id', $groupIds->filter(fn ($id) => $id !== null))
+                ->when($groupIds->contains(null), fn ($query) => $query->orWhereNull('property_id')))
+            ->orderByRaw('property_id IS NULL')
+            ->orderBy($propertyNameQuery)
+            ->orderBy('property_id')
+            ->latest()
+            ->orderByDesc('id')
+            ->get();
 
         $properties = Property::query()
             ->select(['id', 'name', 'base_url', 'organization_id', 'scan_config'])
@@ -86,9 +107,19 @@ class ScanController extends Controller
 
         return Inertia::render('scans/index', [
             'filters' => $filters,
-            'scans' => $scans->through(fn (Scan $scan) => array_merge($scan->toArray(), [
-                'canDelete' => Gate::allows('delete', $scan),
-            ])),
+            'scans' => [
+                'data' => $scans->map(fn (Scan $scan) => array_merge($scan->toArray(), [
+                    'canDelete' => Gate::allows('delete', $scan),
+                ])),
+                'total' => $scanCount,
+            ],
+            'propertyPagination' => [
+                'current_page' => $propertyGroups->currentPage(),
+                'last_page' => $propertyGroups->lastPage(),
+                'prev_page_url' => $propertyGroups->previousPageUrl(),
+                'next_page_url' => $propertyGroups->nextPageUrl(),
+                'total' => $propertyGroups->total(),
+            ],
             'properties' => $properties,
         ]);
     }
