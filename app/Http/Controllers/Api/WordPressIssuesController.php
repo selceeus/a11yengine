@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\WordPress\PageUrlKey;
 use App\Enums\IssueStatus;
+use App\Enums\ScanPageStatus;
 use App\Enums\ScanStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\WordPressIssuesRequest;
@@ -16,6 +17,8 @@ use App\Models\Scan;
 use App\Models\ScanPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class WordPressIssuesController extends Controller
 {
@@ -133,9 +136,12 @@ class WordPressIssuesController extends Controller
             ->orderBy('id')
             ->paginate($perPage, self::ISSUE_COLUMNS, 'page', (int) ($filters['page'] ?? 1));
 
+        $issues = collect($paginator->items());
+        $checks = $this->lastChecks($property, $issues);
+
         return response()->json([
             'property' => $this->propertyPayload($property),
-            'data' => collect($paginator->items())->map(fn (Issue $issue): array => $this->issuePayload($issue))->all(),
+            'data' => $issues->map(fn (Issue $issue): array => [...$this->issuePayload($issue), 'last_check' => $checks[$issue->id] ?? null])->all(),
             'meta' => [
                 'page' => $paginator->currentPage(),
                 'per_page' => $paginator->perPage(),
@@ -182,6 +188,51 @@ class WordPressIssuesController extends Controller
             ])->values()->all(),
             'generated_at' => now()->toISOString(),
         ]);
+    }
+
+    /**
+     * Whether each issue was found again by the latest completed, non-journey scan of its page.
+     *
+     * @param  Collection<int, Issue>  $issues
+     * @return array<int, array{scan_id: int, completed_at: string|null, detected: bool}>
+     */
+    private function lastChecks(Property $property, Collection $issues): array
+    {
+        $scans = ScanPage::withoutGlobalScopes()
+            ->join('scans', 'scans.id', '=', 'scan_pages.scan_id')
+            ->where('scan_pages.agency_id', $property->agency_id)
+            ->where('scans.agency_id', $property->agency_id)
+            ->where('scans.property_id', $property->id)
+            ->where('scans.status', ScanStatus::Completed)
+            ->whereNull('scans.scan_journey_id')
+            ->whereNull('scan_pages.journey_step_key')
+            ->where('scan_pages.status', ScanPageStatus::Scanned)
+            ->whereIn('scan_pages.url', $issues->pluck('page_url')->unique()->values()->all())
+            ->orderByDesc('scans.completed_at')
+            ->orderByDesc('scans.id')
+            ->toBase()
+            ->get(['scan_pages.url', 'scans.id as scan_id', 'scans.completed_at'])
+            ->unique('url')
+            ->keyBy('url');
+
+        $found = Finding::withoutGlobalScopes()
+            ->where('agency_id', $property->agency_id)
+            ->where('property_id', $property->id)
+            ->whereIn('scan_id', $scans->pluck('scan_id')->unique()->values()->all())
+            ->whereIn('issue_id', $issues->pluck('id')->all())
+            ->toBase()
+            ->get(['scan_id', 'issue_id', 'page_url'])
+            ->keyBy(fn (object $row): string => "{$row->scan_id}|{$row->issue_id}|{$row->page_url}");
+
+        return $issues->mapWithKeys(function (Issue $issue) use ($scans, $found): array {
+            $scan = $scans->get($issue->page_url);
+
+            return $scan === null ? [] : [$issue->id => [
+                'scan_id' => (int) $scan->scan_id,
+                'completed_at' => $scan->completed_at === null ? null : Carbon::parse($scan->completed_at)->toISOString(),
+                'detected' => $found->has("{$scan->scan_id}|{$issue->id}|{$issue->page_url}"),
+            ]];
+        })->all();
     }
 
     private function property(string $slug): Property

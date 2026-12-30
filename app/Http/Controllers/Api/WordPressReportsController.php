@@ -39,6 +39,14 @@ class WordPressReportsController extends Controller
      */
     private const ACTIVE_MINUTES = 30;
 
+    /**
+     * Scanner rules, besides those prefixed "content-", that editors can usually fix in page content.
+     */
+    private const CONTENT_RULES = [
+        'area-alt', 'audio-caption', 'empty-heading', 'empty-table-header', 'heading-order', 'image-alt',
+        'input-image-alt', 'link-name', 'object-alt', 'page-has-heading-one', 'role-img-alt', 'svg-img-alt', 'video-caption',
+    ];
+
     public function generate(string $propertySlug, string $report): JsonResponse
     {
         $property = $this->property($propertySlug);
@@ -111,6 +119,7 @@ class WordPressReportsController extends Controller
                     'severity' => $this->severity($cluster['severity'] ?? null),
                     'priority' => $this->level($cluster['priority'] ?? null),
                     'wcag_criteria' => $this->strings($cluster['wcag_categories'] ?? null),
+                    'owner' => $this->owner($active->isEmpty() ? $linked : $active),
                     'notes' => $this->text($cluster['ai_notes'] ?? null),
                     'active_issue_count' => $active->count(),
                     'resolved_issue_count' => $linked->count() - $active->count(),
@@ -281,6 +290,7 @@ class WordPressReportsController extends Controller
                 'requested_at' => $attempt->getAttribute('created_at')?->toISOString(),
             ],
             'report' => $report === null || $payload === null ? null : [
+                'id' => $report->getKey(),
                 'generated_at' => $report->getAttribute('generated_at')?->toISOString(),
                 ...$payload,
                 'truncated' => $truncated,
@@ -326,6 +336,20 @@ class WordPressReportsController extends Controller
             ->whereIn('id', $ids->all())
             ->get(['id', 'rule_key', 'page_url', 'severity', 'status'])
             ->keyBy('id');
+    }
+
+    /**
+     * Who is likely to fix a cluster, derived from the rules of its linked issues.
+     *
+     * @param  Collection<int, Issue>  $issues
+     */
+    private function owner(Collection $issues): ?string
+    {
+        $owners = $issues
+            ->map(fn (Issue $issue): string => str_starts_with((string) $issue->rule_key, 'content-') || in_array($issue->rule_key, self::CONTENT_RULES, true) ? 'content' : 'developer')
+            ->unique();
+
+        return $owners->count() > 1 ? 'both' : $owners->first();
     }
 
     private function isActive(Issue $issue): bool

@@ -3,10 +3,13 @@
 use App\Enums\IssueSeverity;
 use App\Models\Agency;
 use App\Models\ContentAudit;
+use App\Models\Finding;
 use App\Models\Issue;
 use App\Models\IssueCluster;
 use App\Models\Property;
 use App\Models\RiskAdvisory;
+use App\Models\Scan;
+use App\Models\ScanPage;
 
 /** @return array{0: Property, 1: array<string, string>} */
 function wordPressRemediationProperty(): array
@@ -109,6 +112,56 @@ it('returns cluster counts from current issues and ignores foreign IDs', functio
         ->assertJsonPath('report.items.0.issues.0.id', $open->id);
 
     expect($response->getContent())->not->toContain('did not return valid JSON');
+});
+
+it('reports whether the latest page scan still detected each issue', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $found = wordPressIssue($property, ['page_url' => 'https://site.test/a/', 'risk_weight' => 3]);
+    $gone = wordPressIssue($property, ['page_url' => 'https://site.test/a/', 'risk_weight' => 2]);
+    wordPressIssue($property, ['page_url' => 'https://site.test/never-scanned/', 'risk_weight' => 1]);
+
+    $scan = Scan::factory()->completed()->create([
+        'agency_id' => $property->agency_id,
+        'organization_id' => $property->organization_id,
+        'property_id' => $property->id,
+    ]);
+    ScanPage::factory()->scanned()->create(['agency_id' => $property->agency_id, 'scan_id' => $scan->id, 'url' => 'https://site.test/a/']);
+    Finding::factory()->create([
+        'agency_id' => $property->agency_id,
+        'property_id' => $property->id,
+        'scan_id' => $scan->id,
+        'issue_id' => $found->id,
+        'page_url' => 'https://site.test/a/',
+    ]);
+
+    $this->getJson('/api/wordpress/properties/site/issue-list', $headers)
+        ->assertOk()
+        ->assertJsonPath('data.0.last_check.scan_id', $scan->id)
+        ->assertJsonPath('data.0.last_check.detected', true)
+        ->assertJsonPath('data.1.id', $gone->id)
+        ->assertJsonPath('data.1.last_check.detected', false)
+        ->assertJsonPath('data.2.last_check', null);
+});
+
+it('suggests who should fix a cluster and identifies the report', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $content = wordPressIssue($property, ['rule_key' => 'image-alt']);
+    $code = wordPressIssue($property, ['rule_key' => 'color-contrast']);
+
+    $report = wordPressReport(IssueCluster::class, $property)->completed()->create([
+        'clusters' => [
+            ['cluster_name' => 'Content', 'issue_ids' => [$content->id]],
+            ['cluster_name' => 'Code', 'issue_ids' => [$code->id]],
+            ['cluster_name' => 'Mixed', 'issue_ids' => [$content->id, $code->id]],
+        ],
+    ]);
+
+    $this->getJson('/api/wordpress/properties/site/issue-clusters', $headers)
+        ->assertOk()
+        ->assertJsonPath('report.id', $report->id)
+        ->assertJsonPath('report.items.0.owner', 'content')
+        ->assertJsonPath('report.items.1.owner', 'developer')
+        ->assertJsonPath('report.items.2.owner', 'both');
 });
 
 it('returns risk priorities without numeric scores', function (): void {
