@@ -591,6 +591,21 @@ export default function ApiKeysIndex({
                                     </p>
                                 </div>
                             </div>
+                            <div className="grid grid-cols-[auto_1fr] gap-x-4 px-4 py-3">
+                                <span className="shrink-0 rounded bg-green-100 px-2 py-0.5 font-mono text-xs text-green-700 dark:bg-green-950 dark:text-green-300">
+                                    POST
+                                </span>
+                                <div>
+                                    <code className="font-mono text-xs">
+                                        /api/wordpress/properties/
+                                        {'{propertySlug}'}/issues/{'{issue}'}
+                                        /status
+                                    </code>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                        Change the status of an issue.
+                                    </p>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
