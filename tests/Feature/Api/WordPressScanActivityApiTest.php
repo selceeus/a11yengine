@@ -41,6 +41,23 @@ it('queues one scan per scope and reuses an active one', function (): void {
     Queue::assertPushed(RunScanJob::class, 2);
 });
 
+it('queues a page scan for the configured local crawler origin', function (): void {
+    config(['crawler.process_env' => [
+        'A11YENGINE_CRAWLER_ENVIRONMENT' => 'local',
+        'A11YENGINE_CRAWLER_LOCAL_ORIGIN' => 'https://site.local',
+    ]]);
+    $checker = Mockery::mock(IpSafetyChecker::class)->makePartial()->shouldAllowMockingProtectedMethods();
+    $checker->shouldReceive('resolveHost')->andReturn(['127.0.0.1']);
+    $this->app->instance(IpSafetyChecker::class, $checker);
+    $this->property->update(['base_url' => 'https://site.local']);
+
+    $this->postJson('/api/wordpress/properties/site/scans', [
+        'target_url' => 'https://site.local/about/',
+    ], $this->headers)->assertCreated();
+
+    Queue::assertPushed(RunScanJob::class);
+});
+
 it('lists scans with scope and stalled state but no error details', function (): void {
     Scan::factory()->failed()->create([...$this->owned, 'error_message' => 'C:\secret\path']);
     Scan::factory()->create([...$this->owned, 'target_url' => 'https://site.test/a/', 'created_at' => now()->subDay()]);

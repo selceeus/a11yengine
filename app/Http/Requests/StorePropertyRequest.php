@@ -26,7 +26,7 @@ class StorePropertyRequest extends FormRequest
                 Rule::exists('organizations', 'id')->where('agency_id', $this->user()->agency_id),
             ],
             'name' => ['required', 'string', 'max:255'],
-            'base_url' => ['required', 'url', 'max:255', new NotPrivateUrl],
+            'base_url' => ['required', 'url', 'max:255', new NotPrivateUrl(allowLocalCrawlerOrigin: true)],
             'industry' => ['nullable', Rule::enum(PropertyIndustry::class)],
         ];
     }

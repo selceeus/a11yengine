@@ -9,7 +9,9 @@ use App\Models\Organization;
 use App\Models\Property;
 use App\Models\ScheduledScan;
 use App\Models\User;
+use App\Rules\NotPrivateUrl;
 use App\Services\IpSafetyChecker;
+use Illuminate\Support\Facades\Validator;
 
 uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
 
@@ -227,6 +229,49 @@ it('creates a property with the correct data', function (): void {
         ->and($property->agency_id)->toBe($this->agency->id)
         ->and($property->organization_id)->toBe($this->organization->id)
         ->and($property->base_url)->toBe('https://test.example.com');
+});
+
+it('allows only the approved loopback crawler origin when creating a local property', function (string $environment, string $url, array $addresses, bool $allowed): void {
+    config(['crawler.process_env' => [
+        'A11YENGINE_CRAWLER_ENVIRONMENT' => $environment,
+        'A11YENGINE_CRAWLER_LOCAL_ORIGIN' => 'https://site.local',
+    ]]);
+    $checker = Mockery::mock(IpSafetyChecker::class)->makePartial()->shouldAllowMockingProtectedMethods();
+    $checker->shouldReceive('resolveHost')->andReturn($addresses);
+    $this->app->instance(IpSafetyChecker::class, $checker);
+
+    $response = $this->post(route('properties.store'), [
+        'organization_id' => $this->organization->id,
+        'name' => 'Local Site',
+        'base_url' => $url,
+    ]);
+
+    if ($allowed) {
+        $response->assertSessionHasNoErrors();
+        expect(Property::query()->where('name', 'Local Site')->value('base_url'))->toBe($url);
+    } else {
+        $response->assertSessionHasErrors('base_url');
+    }
+})->with([
+    ['local', 'https://site.local', ['127.0.0.1'], true],
+    ['local', 'https://SITE.local:443/path', ['127.0.0.1'], true],
+    ['production', 'https://site.local', ['127.0.0.1'], false],
+    ['local', 'https://other.local', ['127.0.0.1'], false],
+    ['local', 'http://site.local', ['127.0.0.1'], false],
+    ['local', 'https://site.local:8443', ['127.0.0.1'], false],
+    ['local', 'https://site.local', ['127.0.0.1', '192.168.1.1'], false],
+]);
+
+it('continues to reject local addresses for other URL validation', function (): void {
+    config(['crawler.process_env' => [
+        'A11YENGINE_CRAWLER_ENVIRONMENT' => 'local',
+        'A11YENGINE_CRAWLER_LOCAL_ORIGIN' => 'https://site.local',
+    ]]);
+    $checker = Mockery::mock(IpSafetyChecker::class)->makePartial()->shouldAllowMockingProtectedMethods();
+    $checker->shouldReceive('resolveHost')->andReturn(['127.0.0.1']);
+    $this->app->instance(IpSafetyChecker::class, $checker);
+
+    expect(Validator::make(['url' => 'https://site.local'], ['url' => [new NotPrivateUrl]])->fails())->toBeTrue();
 });
 
 it('redirects to the new property after store', function (): void {

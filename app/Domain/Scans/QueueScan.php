@@ -36,7 +36,8 @@ class QueueScan
         bool $actionsAcknowledged = false,
         ?string $expectedJourneyFingerprint = null,
     ): Scan {
-        if ($targetUrl !== null && ! $this->ipSafetyChecker->isSafe($targetUrl, $errorMessage)) {
+        if ($targetUrl !== null && ! $this->ipSafetyChecker->isSafe($targetUrl, $errorMessage)
+            && ! $this->ipSafetyChecker->isAllowedLocalCrawlerUrl($targetUrl)) {
             throw ValidationException::withMessages([
                 'target_url' => $errorMessage ?? 'The target URL cannot be scanned.',
             ]);

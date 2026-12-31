@@ -8,6 +8,8 @@ use Illuminate\Contracts\Validation\ValidationRule;
 
 class NotPrivateUrl implements ValidationRule
 {
+    public function __construct(private readonly bool $allowLocalCrawlerOrigin = false) {}
+
     /**
      * Run the validation rule.
      *
@@ -21,7 +23,8 @@ class NotPrivateUrl implements ValidationRule
 
         $checker = app(IpSafetyChecker::class);
 
-        if (! $checker->isSafe($value, $reason)) {
+        if (! $checker->isSafe($value, $reason)
+            && ! ($this->allowLocalCrawlerOrigin && $checker->isAllowedLocalCrawlerUrl($value))) {
             $fail('The :attribute must not point to a private, reserved, or unresolvable address.');
         }
     }
