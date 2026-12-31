@@ -40,6 +40,22 @@ class WordPressScansController extends Controller
         ]);
     }
 
+    public function show(string $propertySlug, string $scan): JsonResponse
+    {
+        $property = $this->property($propertySlug);
+        abort_if((string) (int) $scan !== $scan, 404);
+        $scanModel = Scan::withoutGlobalScopes()
+            ->where('agency_id', $property->agency_id)
+            ->where('property_id', $property->id)
+            ->findOrFail($scan);
+
+        return response()->json([
+            'property' => $this->propertySummary($property),
+            'data' => $this->scanSummary($scanModel),
+            'generated_at' => now()->toISOString(),
+        ]);
+    }
+
     public function store(WordPressScanRequest $request, string $propertySlug, QueueScan $queueScan): JsonResponse
     {
         $property = $this->property($propertySlug);

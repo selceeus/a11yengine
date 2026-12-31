@@ -88,6 +88,10 @@ Route::prefix('wordpress')
         Route::get('properties/{propertySlug}/scans', [WordPressScansController::class, 'index'])
             ->name('properties.scans.index');
 
+        Route::get('properties/{propertySlug}/scans/{scan}', [WordPressScansController::class, 'show'])
+            ->whereNumber('scan')
+            ->name('properties.scans.show');
+
         Route::post('properties/{propertySlug}/scans', [WordPressScansController::class, 'store'])
             ->name('properties.scans');
 

@@ -74,6 +74,30 @@ it('lists scans with scope and stalled state but no error details', function ():
     expect($response->getContent())->not->toContain('secret');
 });
 
+it('returns one scan only within the selected property and agency', function (): void {
+    $scan = Scan::factory()->failed()->create([...$this->owned, 'target_url' => 'https://site.test/a/', 'error_message' => 'private failure']);
+    $other = Property::factory()->create(['agency_id' => $this->property->agency_id, 'slug' => 'other']);
+    $otherScan = Scan::factory()->completed()->create(['agency_id' => $other->agency_id, 'organization_id' => $other->organization_id, 'property_id' => $other->id]);
+    $foreign = Scan::factory()->completed()->create();
+    Scan::factory()->count(21)->create($this->owned);
+
+    $this->getJson('/api/wordpress/properties/site/scans', $this->headers)
+        ->assertOk()
+        ->assertJsonMissing(['id' => $scan->id]);
+    $response = $this->getJson("/api/wordpress/properties/site/scans/{$scan->id}", $this->headers)
+        ->assertOk()
+        ->assertJsonPath('data.id', $scan->id)
+        ->assertJsonPath('data.scope', 'page')
+        ->assertJsonPath('data.status', 'failed')
+        ->assertJsonPath('data.target_url', 'https://site.test/a/');
+    expect($response->getContent())->not->toContain('private failure');
+    $this->getJson("/api/wordpress/properties/site/scans/{$otherScan->id}", $this->headers)->assertNotFound();
+    $this->getJson("/api/wordpress/properties/site/scans/{$foreign->id}", $this->headers)->assertNotFound();
+    $this->getJson('/api/wordpress/properties/site/scans/999999999', $this->headers)->assertNotFound();
+    $this->getJson('/api/wordpress/properties/site/scans/999999999999999999999999', $this->headers)->assertNotFound();
+    $this->getJson("/api/wordpress/properties/site/scans/{$scan->id}")->assertUnauthorized();
+});
+
 it('generates an analysis once while it is queued', function (): void {
     $url = '/api/wordpress/properties/site/content-audit/generate';
 
