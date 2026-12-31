@@ -239,7 +239,28 @@ class WordPressIssuesController extends Controller
      */
     private function lastChecks(Property $property, Collection $issues): array
     {
-        $scans = ScanPage::withoutGlobalScopes()
+        $keys = $issues->mapWithKeys(function (Issue $issue): array {
+            $key = PageUrlKey::for($issue->page_url);
+
+            return $key === null ? [] : [$issue->id => $key];
+        });
+
+        if ($keys->isEmpty()) {
+            return [];
+        }
+
+        $origins = $issues->filter(fn (Issue $issue): bool => $keys->has($issue->id))
+            ->map(function (Issue $issue): string {
+                $parts = parse_url($issue->page_url);
+
+                return strtolower($parts['scheme'].'://'.$parts['host']);
+            })
+            ->unique()
+            ->values();
+
+        $scans = [];
+        $wanted = array_fill_keys($keys->values()->all(), true);
+        $pages = ScanPage::withoutGlobalScopes()
             ->join('scans', 'scans.id', '=', 'scan_pages.scan_id')
             ->where('scan_pages.agency_id', $property->agency_id)
             ->where('scans.agency_id', $property->agency_id)
@@ -248,30 +269,62 @@ class WordPressIssuesController extends Controller
             ->whereNull('scans.scan_journey_id')
             ->whereNull('scan_pages.journey_step_key')
             ->where('scan_pages.status', ScanPageStatus::Scanned)
-            ->whereIn('scan_pages.url', $issues->pluck('page_url')->unique()->values()->all())
+            ->where(function ($query) use ($origins): void {
+                foreach ($origins as $origin) {
+                    $prefix = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $origin).'%';
+                    $query->orWhereRaw("LOWER(scan_pages.url) LIKE LOWER(?) ESCAPE '!'", [$prefix]);
+                }
+            })
             ->orderByDesc('scans.completed_at')
             ->orderByDesc('scans.id')
             ->toBase()
-            ->get(['scan_pages.url', 'scans.id as scan_id', 'scans.completed_at'])
-            ->unique('url')
-            ->keyBy('url');
+            ->select(['scan_pages.url', 'scans.id as scan_id', 'scans.completed_at'])
+            ->cursor();
 
-        $found = Finding::withoutGlobalScopes()
+        foreach ($pages as $page) {
+            $key = PageUrlKey::for((string) $page->url);
+
+            if ($key !== null && isset($wanted[$key]) && ! isset($scans[$key])) {
+                $scans[$key] = $page;
+
+                if (count($scans) === count($wanted)) {
+                    break;
+                }
+            }
+        }
+
+        $found = [];
+        $findings = Finding::withoutGlobalScopes()
             ->where('agency_id', $property->agency_id)
             ->where('property_id', $property->id)
-            ->whereIn('scan_id', $scans->pluck('scan_id')->unique()->values()->all())
-            ->whereIn('issue_id', $issues->pluck('id')->all())
+            ->whereIn('scan_id', collect($scans)->pluck('scan_id')->unique()->values()->all())
+            ->where(fn (Builder $query) => $query
+                ->whereIn('issue_id', $issues->pluck('id')->all())
+                ->orWhereIn('rule_key', $issues->pluck('rule_key')->unique()->values()->all()))
             ->toBase()
-            ->get(['scan_id', 'issue_id', 'page_url'])
-            ->keyBy(fn (object $row): string => "{$row->scan_id}|{$row->issue_id}|{$row->page_url}");
+            ->select(['scan_id', 'issue_id', 'rule_key', 'page_url'])
+            ->cursor();
 
-        return $issues->mapWithKeys(function (Issue $issue) use ($scans, $found): array {
-            $scan = $scans->get($issue->page_url);
+        foreach ($findings as $finding) {
+            $key = PageUrlKey::for((string) $finding->page_url);
+
+            if ($key !== null && isset($scans[$key]) && (int) $scans[$key]->scan_id === (int) $finding->scan_id) {
+                $found[$finding->scan_id][$key]['rules'][$finding->rule_key] = true;
+                if ($finding->issue_id !== null) {
+                    $found[$finding->scan_id][$key]['issues'][$finding->issue_id] = true;
+                }
+            }
+        }
+
+        return $issues->mapWithKeys(function (Issue $issue) use ($keys, $scans, $found): array {
+            $key = $keys->get($issue->id);
+            $scan = $key === null ? null : ($scans[$key] ?? null);
 
             return $scan === null ? [] : [$issue->id => [
                 'scan_id' => (int) $scan->scan_id,
                 'completed_at' => $scan->completed_at === null ? null : Carbon::parse($scan->completed_at)->toISOString(),
-                'detected' => $found->has("{$scan->scan_id}|{$issue->id}|{$issue->page_url}"),
+                'detected' => isset($found[$scan->scan_id][$key]['issues'][$issue->id])
+                    || isset($found[$scan->scan_id][$key]['rules'][$issue->rule_key]),
             ]];
         })->all();
     }

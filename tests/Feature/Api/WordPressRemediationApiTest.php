@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\WordPress\PageUrlKey;
 use App\Enums\ActivityLogEvent;
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
@@ -42,6 +43,21 @@ function wordPressReport(string $factory, Property $property): mixed
         'property_id' => $property->id,
     ]);
 }
+
+it('normalizes WordPress page URLs without merging distinct pages', function (string $url, ?string $expected): void {
+    expect(PageUrlKey::for($url))->toBe($expected);
+})->with([
+    ['https://SITE.test:443/About/?a=1#section', 'https://site.test:443/About/?a=1'],
+    ['http://SITE.test:80', 'http://site.test:80/'],
+    ['https://site.test/About/', 'https://site.test:443/About/'],
+    ['https://site.test/about/', 'https://site.test:443/about/'],
+    ['https://site.test/about', 'https://site.test:443/about'],
+    ['https://site.test/%61bout/', 'https://site.test:443/%61bout/'],
+    ['https://site.test/about/?lang=fr', 'https://site.test:443/about/?lang=fr'],
+    ['https://other.test/about/', 'https://other.test:443/about/'],
+    ['https://user@site.test/about/', null],
+    ['ftp://site.test/about/', null],
+]);
 
 it('paginates and filters active issues without the top-50 cap', function (): void {
     [$property, $headers] = wordPressRemediationProperty();
@@ -144,6 +160,64 @@ it('reports whether the latest page scan still detected each issue', function ()
         ->assertJsonPath('data.1.id', $gone->id)
         ->assertJsonPath('data.1.last_check.detected', false)
         ->assertJsonPath('data.2.last_check', null);
+});
+
+it('matches the latest page scan and rule using normalized URLs without merging issues', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $found = wordPressIssue($property, ['page_url' => 'https://SITE.test:443/a/#old', 'rule_key' => 'image-alt', 'risk_weight' => 5]);
+    $gone = wordPressIssue($property, ['page_url' => 'https://site.test/a/', 'rule_key' => 'link-name', 'risk_weight' => 4]);
+    $otherPath = wordPressIssue($property, ['page_url' => 'https://site.test/A/', 'rule_key' => 'image-alt', 'risk_weight' => 3]);
+    $otherHost = wordPressIssue($property, ['page_url' => 'https://other.test/a/', 'rule_key' => 'image-alt', 'risk_weight' => 2]);
+    $newIssue = wordPressIssue($property, ['page_url' => 'https://site.test/a/', 'rule_key' => 'image-alt', 'risk_weight' => 1]);
+    $invalid = wordPressIssue($property, ['page_url' => 'not-a-url', 'rule_key' => 'image-alt', 'risk_weight' => 0]);
+
+    $older = Scan::factory()->completed()->create([
+        'agency_id' => $property->agency_id,
+        'organization_id' => $property->organization_id,
+        'property_id' => $property->id,
+        'completed_at' => now()->subDay(),
+    ]);
+    $latest = Scan::factory()->completed()->create([
+        'agency_id' => $property->agency_id,
+        'organization_id' => $property->organization_id,
+        'property_id' => $property->id,
+        'completed_at' => now(),
+    ]);
+    ScanPage::factory()->scanned()->create(['agency_id' => $property->agency_id, 'scan_id' => $older->id, 'url' => $found->page_url]);
+    ScanPage::factory()->scanned()->create(['agency_id' => $property->agency_id, 'scan_id' => $latest->id, 'url' => 'https://site.test/a/']);
+    Finding::factory()->create([
+        'agency_id' => $property->agency_id,
+        'property_id' => $property->id,
+        'scan_id' => $latest->id,
+        'issue_id' => $newIssue->id,
+        'rule_key' => 'image-alt',
+        'page_url' => 'https://site.test/a/',
+    ]);
+    Finding::factory()->create([
+        'agency_id' => $property->agency_id,
+        'property_id' => $property->id,
+        'scan_id' => $latest->id,
+        'rule_key' => 'link-name',
+        'page_url' => 'https://other.test/a/',
+    ]);
+    Finding::factory()->create([
+        'agency_id' => $property->agency_id,
+        'property_id' => $property->id,
+        'scan_id' => $latest->id,
+        'rule_key' => 'link-name',
+        'page_url' => 'https://site.test/A/',
+    ]);
+
+    $response = $this->getJson('/api/wordpress/properties/site/issue-list', $headers)->assertOk();
+    $issues = collect($response->json('data'))->keyBy('id');
+
+    expect($issues[$found->id]['last_check'])->toMatchArray(['scan_id' => $latest->id, 'detected' => true])
+        ->and($issues[$gone->id]['last_check'])->toMatchArray(['scan_id' => $latest->id, 'detected' => false])
+        ->and($issues[$otherPath->id]['last_check'])->toBeNull()
+        ->and($issues[$otherHost->id]['last_check'])->toBeNull()
+        ->and($issues[$invalid->id]['last_check'])->toBeNull()
+        ->and($issues[$newIssue->id]['last_check']['detected'])->toBeTrue();
+    expect(Issue::withoutGlobalScopes()->whereKey([$found->id, $newIssue->id])->count())->toBe(2);
 });
 
 it('suggests who should fix a cluster and identifies the report', function (): void {
