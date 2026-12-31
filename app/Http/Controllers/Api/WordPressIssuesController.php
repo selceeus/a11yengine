@@ -164,12 +164,16 @@ class WordPressIssuesController extends Controller
         }
 
         if (! empty($filters['page_url'])) {
-            $key = PageUrlKey::for($filters['page_url']);
-            $ids = $this->activeIssues($property)->toBase()->get(['id', 'page_url'])
-                ->filter(fn (object $row): bool => $key !== null && PageUrlKey::for((string) $row->page_url) === $key)
-                ->pluck('id')
-                ->all();
-            $query->whereIn('id', $ids);
+            $hash = PageUrlKey::hash($filters['page_url']);
+
+            if ($hash === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $unindexedIds = $this->unindexedPageIssueIds($property, $hash);
+                $query->where(fn (Builder $inner) => $inner
+                    ->where('wordpress_page_url_hash', $hash)
+                    ->orWhereIntegerInRaw('id', $unindexedIds));
+            }
         }
 
         $paginator = $query
@@ -204,18 +208,41 @@ class WordPressIssuesController extends Controller
         foreach ($request->validated('urls') as $url) {
             $requested[$url] = PageUrlKey::for($url);
         }
-        $wanted = array_flip(array_filter($requested));
+        $wanted = [];
+        foreach (array_filter($requested) as $key) {
+            $wanted[hash('sha256', $key)] = $key;
+        }
 
         $counts = [];
-        $rows = $this->activeIssues($property)->toBase()->get(['page_url', 'severity']);
+        $rows = $this->activeIssues($property)
+            ->whereIn('wordpress_page_url_hash', array_keys($wanted))
+            ->toBase()
+            ->select(['wordpress_page_url_hash', 'severity'])
+            ->selectRaw('count(*) as total')
+            ->groupBy('wordpress_page_url_hash', 'severity')
+            ->get();
 
         foreach ($rows as $row) {
-            $key = PageUrlKey::for((string) $row->page_url);
+            $key = $wanted[$row->wordpress_page_url_hash];
+            $counts[$key] ??= ['total' => 0, 'critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0];
+            $counts[$key]['total'] += (int) $row->total;
+            $counts[$key][$row->severity] += (int) $row->total;
+        }
 
-            if ($key === null || ! isset($wanted[$key])) {
+        $unindexed = $this->activeIssues($property)
+            ->whereNull('wordpress_page_url_hash')
+            ->toBase()
+            ->select(['id', 'page_url', 'severity'])
+            ->lazyById();
+
+        foreach ($unindexed as $row) {
+            $hash = PageUrlKey::hash((string) $row->page_url);
+
+            if ($hash === null || ! isset($wanted[$hash])) {
                 continue;
             }
 
+            $key = $wanted[$hash];
             $counts[$key] ??= ['total' => 0, 'critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0];
             $counts[$key]['total']++;
             $counts[$key][$row->severity]++;
@@ -229,6 +256,22 @@ class WordPressIssuesController extends Controller
             ])->values()->all(),
             'generated_at' => now()->toISOString(),
         ]);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function unindexedPageIssueIds(Property $property, string $hash): array
+    {
+        $ids = [];
+
+        foreach ($this->activeIssues($property)->whereNull('wordpress_page_url_hash')->toBase()->select(['id', 'page_url'])->lazyById() as $row) {
+            if (PageUrlKey::hash((string) $row->page_url) === $hash) {
+                $ids[] = (int) $row->id;
+            }
+        }
+
+        return $ids;
     }
 
     /**

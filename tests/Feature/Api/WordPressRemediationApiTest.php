@@ -14,6 +14,7 @@ use App\Models\Property;
 use App\Models\RiskAdvisory;
 use App\Models\Scan;
 use App\Models\ScanPage;
+use Illuminate\Support\Facades\DB;
 
 /** @return array{0: Property, 1: array<string, string>} */
 function wordPressRemediationProperty(): array
@@ -100,6 +101,80 @@ it('returns batched page counts matching URLs like the plugin', function (): voi
         ->assertJsonPath('data.0.counts.total', 2)
         ->assertJsonPath('data.0.counts.high', 1)
         ->assertJsonPath('data.1.counts.total', 0);
+});
+
+it('matches indexed and temporarily unindexed issues and updates the index when a URL changes', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $indexed = wordPressIssue($property, ['page_url' => 'https://SITE.test:443/about/#part', 'severity' => IssueSeverity::High]);
+    $unindexed = wordPressIssue($property, ['page_url' => 'https://site.test/about/', 'severity' => IssueSeverity::Low]);
+    wordPressIssue($property, ['page_url' => 'https://other.test/about/']);
+    Issue::withoutGlobalScopes()->whereKey($unindexed->id)->update(['wordpress_page_url_hash' => null]);
+
+    $url = '/api/wordpress/properties/site/issue-list?page_url='.urlencode('https://site.test/about/');
+    $this->getJson($url, $headers)
+        ->assertOk()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonMissingPath('data.0.wordpress_page_url_hash');
+
+    $this->postJson('/api/wordpress/properties/site/page-counts', ['urls' => ['https://site.test/about/']], $headers)
+        ->assertOk()
+        ->assertJsonPath('data.0.counts.total', 2)
+        ->assertJsonPath('data.0.counts.high', 1)
+        ->assertJsonPath('data.0.counts.low', 1);
+
+    $indexed->update(['page_url' => 'https://site.test/elsewhere/']);
+
+    $this->getJson($url, $headers)->assertOk()->assertJsonPath('meta.total', 1);
+    $this->postJson('/api/wordpress/properties/site/page-counts', ['urls' => ['https://site.test/about/']], $headers)
+        ->assertOk()
+        ->assertJsonPath('data.0.counts.total', 1);
+});
+
+it('backfills URL lookup keys for existing and deleted issues', function (): void {
+    [$property, $headers] = wordPressRemediationProperty();
+    $migration = require database_path('migrations/2026_12_31_144239_add_wordpress_page_url_hash_to_issues_table.php');
+    $migration->down();
+
+    [$existing, $deleted, $invalid] = Issue::withoutEvents(function () use ($property): array {
+        return [
+            wordPressIssue($property, ['page_url' => 'https://SITE.test:443/about/#part']),
+            wordPressIssue($property, ['page_url' => 'https://site.test/about/']),
+            wordPressIssue($property, ['page_url' => 'not-a-url']),
+        ];
+    });
+    $deleted->delete();
+    DB::table('issues')->insert(array_fill(0, 501, [
+        'agency_id' => $property->agency_id,
+        'organization_id' => $property->organization_id,
+        'property_id' => $property->id,
+        'page_url' => 'https://bulk.test/page/',
+        'rule_key' => 'image-alt',
+        'severity' => 'high',
+        'status' => 'open',
+        'occurrence_count' => 1,
+        'risk_weight' => 1,
+        'first_detected_at' => now(),
+        'last_detected_at' => now(),
+    ]));
+    $migration->up();
+
+    expect($existing->refresh()->wordpress_page_url_hash)->toBe(PageUrlKey::hash('https://site.test/about/'))
+        ->and(Issue::withoutGlobalScopes()->findOrFail($deleted->id)->wordpress_page_url_hash)->toBe(PageUrlKey::hash('https://site.test/about/'))
+        ->and($invalid->refresh()->wordpress_page_url_hash)->toBe('')
+        ->and(DB::table('issues')->where('wordpress_page_url_hash', PageUrlKey::hash('https://bulk.test/page/'))->count())->toBe(501);
+
+    $this->getJson('/api/wordpress/properties/site/issue-list?page_url='.urlencode('https://site.test/about/'), $headers)
+        ->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.id', $existing->id);
+    $this->getJson('/api/wordpress/properties/site/issue-list?per_page=50&page=11&page_url='.urlencode('https://bulk.test/page/'), $headers)
+        ->assertOk()
+        ->assertJsonPath('meta.total', 501)
+        ->assertJsonPath('meta.last_page', 11)
+        ->assertJsonCount(1, 'data');
+    $this->postJson('/api/wordpress/properties/site/page-counts', ['urls' => ['https://bulk.test/page/']], $headers)
+        ->assertOk()
+        ->assertJsonPath('data.0.counts.total', 501);
 });
 
 it('returns cluster counts from current issues and ignores foreign IDs', function (): void {

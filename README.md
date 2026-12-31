@@ -624,6 +624,8 @@ A tenant-scoped API surface is available for machine-to-machine clients that nee
 
 A dedicated API surface under `/api/wordpress/` provides everything a WordPress plugin needs to surface accessibility data in the CMS. All endpoints require a `wordpress`-scoped API key.
 
+Page-filtered issues and counts use an indexed normalized URL key. The migration backfills existing issues in batches and builds an index; plan a maintenance window for large issue tables because the migration can lock the table. Restart long-running queue workers after deployment. Issues created by older workers without a key remain visible through a slower fallback.
+
 | Endpoint                                        | Method | Description                           |
 | ----------------------------------------------- | ------ | ------------------------------------- |
 | `/api/wordpress/properties`                     | `GET`  | List properties the key has access to |

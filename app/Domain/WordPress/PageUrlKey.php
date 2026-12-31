@@ -8,6 +8,13 @@ namespace App\Domain\WordPress;
  */
 class PageUrlKey
 {
+    public static function hash(string $url): ?string
+    {
+        $key = self::for($url);
+
+        return $key === null ? null : hash('sha256', $key);
+    }
+
     public static function for(string $url): ?string
     {
         $parts = parse_url($url);

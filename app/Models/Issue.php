@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\WordPress\PageUrlKey;
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
 use App\Models\Scopes\TenantScope;
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Issue extends Model
 {
     use HasFactory, SoftDeletes;
+
+    protected $hidden = ['wordpress_page_url_hash'];
 
     protected $fillable = [
         'agency_id',
@@ -46,6 +49,12 @@ class Issue extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(new TenantScope);
+
+        static::saving(function (self $issue): void {
+            if (! $issue->exists || $issue->isDirty('page_url')) {
+                $issue->wordpress_page_url_hash = PageUrlKey::hash($issue->page_url) ?? '';
+            }
+        });
     }
 
     protected function casts(): array
