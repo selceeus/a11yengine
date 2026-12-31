@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import {
     Sheet,
     SheetContent,
+    SheetDescription,
     SheetHeader,
     SheetTitle,
     SheetTrigger,
@@ -46,7 +47,7 @@ const statusLabels: Record<string, string> = {
 
 function systemText(activity: Activity): string {
     const meta = activity.metadata ?? {};
-    const actor = activity.user?.name ?? 'Someone';
+    const actor = activity.user?.name ?? 'Unknown actor';
 
     switch (activity.type) {
         case 'status_change':
@@ -149,6 +150,11 @@ export default function IssueActivityLog({
             >
                 <SheetHeader>
                     <SheetTitle>Activity log</SheetTitle>
+                    <SheetDescription>
+                        WordPress status changes are recorded under the API key
+                        in the agency activity log, not the individual WordPress
+                        user. This issue history does not identify that user.
+                    </SheetDescription>
                 </SheetHeader>
 
                 {/* Timeline */}
